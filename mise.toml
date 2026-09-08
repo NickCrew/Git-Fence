@@ -1,0 +1,36 @@
+[tools]
+python = "3.13.11"
+uv = "0.9.26"
+
+[tasks.default]
+description = "List available project tasks"
+run = "mise tasks"
+
+[tasks.install]
+description = "Install pinned tools and project dependencies"
+run = "uv sync --extra dev"
+
+[tasks.test]
+description = "Run the maintained test suite"
+run = "uv run python -m pytest"
+
+[tasks.build]
+description = "Build the wheel and sdist"
+run = "uv build"
+
+[tasks.check]
+description = "Full local pre-merge gate"
+depends = ["test", "build"]
+run = "git diff --check"
+
+[tasks.ci]
+description = "The aggregate contract CI enforces"
+depends = ["check"]
+
+[tasks.clean]
+description = "Remove generated outputs"
+run = """
+rm -rf dist build .pytest_cache
+find . -name '__pycache__' -type d -prune -exec rm -rf {} +
+find . -name '*.egg-info' -type d -prune -exec rm -rf {} +
+"""

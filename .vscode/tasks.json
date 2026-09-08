@@ -1,0 +1,9 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "label": "install", "type": "shell", "command": "mise run install" },
+    { "label": "test", "type": "shell", "command": "mise run test", "group": "test" },
+    { "label": "build", "type": "shell", "command": "mise run build", "group": "build" },
+    { "label": "check", "type": "shell", "command": "mise run check" }
+  ]
+}
