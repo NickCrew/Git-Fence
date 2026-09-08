@@ -1,0 +1,45 @@
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "git-atomic"
+version = "0.1.0"
+description = "Transaction-safe ordinary Git command-line operations"
+requires-python = ">=3.9"
+readme = "README.md"
+license = "MIT"
+keywords = ["git", "atomic commits", "transaction", "cli"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Topic :: Software Development :: Version Control :: Git",
+]
+
+[project.scripts]
+git-atomic = "git_atomic.standalone_cli:main"
+
+[project.urls]
+Repository = "https://github.com/NickCrew/git-atomic"
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/git_atomic"]
+
+[tool.hatch.build.targets.sdist]
+include = ["README.md", "pyproject.toml", "src/git_atomic", "tests"]
+
+[tool.pytest.ini_options]
+minversion = "7.0"
+testpaths = ["tests"]
+python_files = ["test_*.py"]
+addopts = ["--strict-markers", "--tb=short"]
+markers = [
+  "unit: Unit tests for individual components",
+  "integration: Integration tests for CLI and workflows",
+  "slow: Tests that take longer to run",
+  "fast: Tests that run quickly (< 1 second)",
+]

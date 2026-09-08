@@ -1,0 +1,71 @@
+# git-atomic
+
+Transaction-safe Git operations from the command line. Stage and commit through an
+isolated index, publish refs with a compare-and-swap, and recover cleanly when a run
+is interrupted. It shells out to the installed `git` binary and uses nothing outside
+the Python standard library.
+
+Because the binary is named `git-atomic`, Git dispatches it as a subcommand:
+`git atomic commit` and `git-atomic commit` are the same thing.
+
+## Why
+
+`git add` plus `git commit` is not atomic. An interrupted run can leave a partially
+staged index, a half-written ref, or a stale `index.lock`, and the recovery is
+manual every time. `git-atomic` puts a transaction boundary around the operation:
+
+- Staging happens in an isolated index, so unrelated staged content survives.
+- Refs are published with a compare-and-swap, so a concurrent commit fails loudly
+  rather than silently winning.
+- An interrupted transaction leaves a durable journal that `recover` can finish or
+  roll back.
+- `patch` takes an explicit file allowlist and refuses to stage anything outside it.
+
+## Install
+
+```bash
+python -m pip install .
+# or, without touching the active environment
+uv tool install .
+```
+
+Requires Python 3.9 or newer and a `git` binary on PATH.
+
+## Use
+
+```bash
+git atomic commit "fix(auth): reject expired device codes" src/auth.py tests/test_auth.py
+git atomic patch  "refactor(auth): extract validator" --diff /tmp/hunks.diff src/auth.py
+git atomic status --json
+git atomic push origin feature/branch
+git atomic branch create feature/next
+git atomic stash save "wip: parser"
+```
+
+`commit` takes whole files. `patch` takes a diff and an allowlist, so a file holding
+two unrelated changes can be split across two commits. Every subcommand accepts
+`--dry-run` and `--json`.
+
+## Recovery
+
+```bash
+git atomic status          # transaction lock and journal state
+git atomic lock recover --confirm
+git atomic lock break --confirm   # only a confirmed stale lock
+```
+
+Recovery never removes Git's own `index.lock`. If a run reports `recovery_required`,
+stop making commits and inspect the journal before continuing.
+
+## Interoperability
+
+The on-disk lock and journal names (`.cortex.lock`, `.cortex-transaction.json`) are
+deliberately unchanged from the implementation this was extracted from, so a machine
+running both tools against the same repository still sees a single lock. Renaming
+them would disable that mutual exclusion silently.
+
+## Tests
+
+```bash
+uv run --with pytest python -m pytest
+```
