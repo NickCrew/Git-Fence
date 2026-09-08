@@ -49,7 +49,10 @@ version_toml = ["pyproject.toml:project.version"]
 tag_format = "v{version}"
 commit_parser = "conventional"
 commit_message = "chore(release): {version} [skip ci]"
-build_command = "python -m pip install --quiet build && python -m build"
+# uv.lock records the project's own version, so it goes stale on every
+# release unless it is regenerated and committed with the bump.
+build_command = "python -m pip install --quiet build uv && uv lock --quiet && python -m build"
+assets = ["uv.lock"]
 # Pre-1.0: a breaking change bumps the minor rather than declaring 1.0 by accident.
 major_on_zero = false
 allow_zero_version = true
