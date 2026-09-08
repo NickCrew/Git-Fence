@@ -32,8 +32,7 @@ bars the registry only for repositories that do not publish, and this one does.
 ## Local workflow
 
 ```bash
-mise trust && mise run install     # pinned tools and dependencies
-mise run test                      # the maintained test suite
+mise trust && mise run test        # installs dependencies, then runs the suite
 mise run check                     # the full local pre-merge gate
 ```
 

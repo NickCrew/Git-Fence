@@ -89,10 +89,12 @@ them would disable that mutual exclusion silently.
 ## Tests
 
 ```bash
-mise run install && mise run test
+mise run test
 ```
 
-Without mise, `pip install --editable ".[dev]"` then `python -m pytest`.
+The mise test and build tasks install their pinned dependencies automatically.
+
+Without mise, run `pip install --editable ".[dev]"` then `python -m pytest`.
 
 The suite shells out to a real `git` binary and needs `ps` (`procps` on slim
 container images). The SIGKILL recovery tests read a hook's process group, and

@@ -12,10 +12,12 @@ run = "uv sync --extra dev"
 
 [tasks.test]
 description = "Run the maintained test suite"
+depends = ["install"]
 run = "uv run python -m pytest"
 
 [tasks.build]
 description = "Build the wheel and sdist"
+depends = ["install"]
 run = "uv build"
 
 [tasks.check]
