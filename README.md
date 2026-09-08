@@ -1,3 +1,5 @@
+![git-atomic: Transaction-safe Git operations from the command line.](docs/assets/readme-banner.webp)
+
 # git-atomic
 
 Transaction-safe Git operations from the command line. Stage and commit through an
