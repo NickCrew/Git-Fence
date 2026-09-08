@@ -25,13 +25,22 @@ manual every time. `git-atomic` puts a transaction boundary around the operation
 
 ## Install
 
+From the project package registry:
+
 ```bash
-python -m pip install .
-# or, without touching the active environment
-uv tool install .
+uv tool install git-atomic \
+  --index "https://example.invalid"
 ```
 
-Requires Python 3.9 or newer and a `git` binary on PATH.
+From source:
+
+```bash
+uv tool install .          # or: python -m pip install .
+```
+
+Requires Python 3.9 or newer and a `git` binary on PATH. Releases publish to the
+GitLab package registry rather than Artifactory, which has no PyPI repository;
+see CONTRIBUTING.md.
 
 ## Use
 
@@ -69,5 +78,12 @@ them would disable that mutual exclusion silently.
 ## Tests
 
 ```bash
-uv run --with pytest python -m pytest
+mise run install && mise run test
 ```
+
+Without mise, `pip install --editable ".[dev]"` then `python -m pytest`.
+
+The suite shells out to a real `git` binary and needs `ps` (`procps` on slim
+container images). The SIGKILL recovery tests read a hook's process group, and
+without `ps` they fail on an unrelated parse error rather than on the behavior
+they cover.
