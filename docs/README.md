@@ -1,0 +1,18 @@
+# git-atomic documentation
+
+`git-atomic` gives scripts and developers narrow Git operations with explicit
+safety checks. Start with the task you need to complete.
+
+| Need | Read |
+| --- | --- |
+| Install the CLI and make a first commit | [Getting started](getting-started.md) |
+| Look up arguments, output, or exit behavior | [Command reference](command-reference.md) |
+| Understand what is atomic and what is only guarded | [Safety and recovery](safety-and-recovery.md) |
+| Follow a complete commit, patch, push, stash, branch, or worktree procedure | [Workflows](workflows.md) |
+| Configure remotes and worktree placement | [Configuration](configuration.md) |
+| Understand the isolated index and journal | [Architecture](architecture.md) |
+| Consume JSON output from a script | [Automation](automation.md) |
+| Add or change a command | [Extending the CLI](extending-the-cli.md) |
+
+The [repository README](../README.md) remains the shortest installation and use
+reference. These pages describe the operational boundaries that do not fit there.

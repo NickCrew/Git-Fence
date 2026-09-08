@@ -1,0 +1,139 @@
+# Automation
+
+Use JSON output for decisions and human output for terminal workflows. JSON
+contracts include `schema_version`; consumers should reject unknown major schema
+versions instead of guessing.
+
+## Repository status
+
+```bash
+git atomic status --json
+```
+
+Representative shape:
+
+```json
+{
+  "active_index": "/repo/.git/index",
+  "cleanup_complete": true,
+  "git_index_lock": {
+    "path": "/repo/.git/index.lock",
+    "present": false
+  },
+  "head": "0123456789abcdef",
+  "head_ref": "refs/heads/main",
+  "lock": {
+    "path": "/repo/.git/index.cortex.lock",
+    "present": false
+  },
+  "recovery": {
+    "path": "/repo/.git/index.cortex-transaction.json",
+    "present": false
+  },
+  "repository_root": "/repo",
+  "recommended_action": "none",
+  "schema_version": 1,
+  "staged_change_count": 0,
+  "unfinished_operation": "",
+  "unmerged_paths": [],
+  "upstream": "origin/main",
+  "ahead": 0,
+  "behind": 0,
+  "working_tree_change_count": 0,
+  "working_tree_paths": []
+}
+```
+
+Paths depend on repository layout and the active index. Treat them as opaque
+diagnostic values.
+
+## Commit preview
+
+```bash
+git atomic commit "fix(parser): reject empty input" src/parser.py \
+  --dry-run --json
+```
+
+```json
+{
+  "active_index": "/repo/.git/index",
+  "blockers": [],
+  "cleanup_complete": true,
+  "intended_paths": ["src/parser.py"],
+  "operation": "commit",
+  "outcome": "ready",
+  "recovery_artifacts": [],
+  "repository_root": "/repo",
+  "schema_version": 1,
+  "starting_head": "0123456789abcdef",
+  "starting_head_ref": "refs/heads/main",
+  "starting_index_fingerprint": "sha256-value",
+  "unrelated_staged_change_count": 0
+}
+```
+
+Rejected previews return a nonzero exit code and set `outcome` to `rejected`.
+Read `blockers` or `error` rather than parsing human messages.
+
+## Commit result
+
+Running `commit` or `patch` with `--json` returns a mutation record:
+
+```json
+{
+  "active_index": "/repo/.git/index",
+  "cleanup_complete": true,
+  "ending_head": "fedcba9876543210",
+  "exit_code": 0,
+  "intended_paths": ["src/parser.py"],
+  "message": "Committed \"fix(parser): reject empty input\" with 1 file(s)",
+  "operation": "commit",
+  "outcome": "committed",
+  "recovery_artifacts": [],
+  "repository_root": "/repo",
+  "schema_version": 1,
+  "starting_head": "0123456789abcdef"
+}
+```
+
+Possible mutation outcomes are `committed`, `rolled_back`, and
+`recovery_required`.
+
+## Guarded-operation result
+
+Push, fetch, merge, stash, branch, worktree, and lock actions use a smaller common
+record when `--json` is present:
+
+```json
+{
+  "cleanup_complete": true,
+  "ending_head": "fedcba9876543210",
+  "exit_code": 0,
+  "message": "Fast-forward merge ready: origin/main",
+  "operation": "merge",
+  "outcome": "ready",
+  "repository_root": "/repo",
+  "schema_version": 1,
+  "starting_head": "0123456789abcdef"
+}
+```
+
+A successful execution uses `succeeded`; a successful dry run uses `ready`; a
+failed preflight or operation uses `rejected`.
+
+## Shell example
+
+This example requires `jq` and refuses to proceed when cleanup is incomplete:
+
+```bash
+status_json=$(git atomic status --json) || exit $?
+cleanup_complete=$(printf '%s\n' "$status_json" | jq -r '.cleanup_complete')
+
+if [ "$cleanup_complete" != "true" ]; then
+  printf '%s\n' "git-atomic recovery is required" >&2
+  exit 2
+fi
+```
+
+Do not match success message text. Human messages may improve without a schema
+change; JSON field meaning is the automation contract.

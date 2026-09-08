@@ -44,18 +44,29 @@ see CONTRIBUTING.md.
 
 ## Use
 
+<!-- cli-examples:start -->
 ```bash
 git atomic commit "fix(auth): reject expired device codes" src/auth.py tests/test_auth.py
 git atomic patch  "refactor(auth): extract validator" --diff /tmp/hunks.diff src/auth.py
 git atomic status --json
 git atomic push origin feature/branch
+git atomic fetch origin --prune
+git atomic merge origin/main --ff-only
 git atomic branch create feature/next
 git atomic stash save "wip: parser"
 ```
+<!-- cli-examples:end -->
 
 `commit` takes whole files. `patch` takes a diff and an allowlist, so a file holding
-two unrelated changes can be split across two commits. Every subcommand accepts
-`--dry-run` and `--json`.
+two unrelated changes can be split across two commits. Mutating commands provide
+`--dry-run` and `--json`; inspection commands provide JSON where structured output
+is useful.
+
+## Documentation
+
+Start with the [documentation index](docs/README.md). It routes readers to the
+quick start, command reference, safety and recovery model, common workflows,
+configuration, architecture, automation contract, and contributor guide.
 
 ## Recovery
 

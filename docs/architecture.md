@@ -1,0 +1,74 @@
+# Architecture
+
+The core commit path separates preparation from publication. Git builds the new
+commit against an isolated index, then `git-atomic` publishes the branch ref only
+if HEAD still has the value observed at the start.
+
+## Components
+
+| Module | Responsibility |
+| --- | --- |
+| `standalone_cli.py` | Argument parsing, human output, and JSON adaptation. |
+| `run.py` | Git subprocess execution, repository discovery, and shared queries. |
+| `validate.py` | Commit-message and atomicity advice. |
+| `commit.py` | Whole-file input validation and transaction dispatch. |
+| `patch.py` | Patch input handling and transaction dispatch. |
+| `transaction.py` | Locks, isolated indexes, commit creation, compare-and-swap publication, cleanup, and recovery. |
+| `diagnostics.py` | Status, divergence, dry-run inspection, stale-lock handling, and recovery adapters. |
+| `safety.py` | Shared mutation preflight and lock wrapper for ordinary Git mutations. |
+| `push.py`, `fetch.py`, `merge.py` | Remote publication, fetch, and clean fast-forward behavior. |
+| `stash.py`, `branch.py`, `worktree.py` | Narrow safety wrappers around ordinary Git commands. |
+
+## Commit transaction
+
+The success path is:
+
+1. Resolve the repository root and active Git index.
+2. Canonicalize the explicit file allowlist.
+3. Reject unfinished Git operations, incompatible staged overlap, active locks,
+   and pending recovery.
+4. Acquire `.cortex.lock` next to the active index.
+5. Create and initialize a temporary index from HEAD.
+6. Stage only the intended complete files or supplied patch.
+7. Run Git's commit preparation and hooks against that index.
+8. Write a durable journal before publication.
+9. Update the current branch with `git update-ref <ref> <new> <expected>`.
+10. Reconcile the ordinary index while preserving unrelated staged entries.
+11. Verify HEAD, index fingerprints, and cleanup before removing the journal.
+
+The expected old object ID in step 9 is the compare-and-swap condition. If another
+process advances the branch after step 1, publication fails instead of replacing
+that process's commit.
+
+## Failure boundaries
+
+Failures before ref publication roll back temporary state. Failures after
+publication preserve the journal and prepared indexes, because deleting them
+would erase the evidence needed to reconcile the active index safely.
+
+The recovery routine rechecks the repository root, active index, target ref,
+commit object, prepared index, unrelated staging, and fingerprints. It returns
+exit code `2` when those checks cannot prove a single safe action.
+
+## Concurrency and interoperability
+
+The lock is scoped to the active index rather than the repository directory. This
+allows independent linked worktrees to use their own indexes while preventing two
+compatible tools from mutating the same one.
+
+Cortex uses the same `.cortex.lock`, `.cortex-transaction.json`, and temporary
+index naming scheme. Those names form a shared mutual-exclusion protocol. Renaming
+them in one project would make concurrent access invisible to the other.
+
+Guarded native commands use the same lock without writing a journal. They run
+preflight before and after lock acquisition to close the inspection-to-execution
+race. Transaction artifacts, Git's index lock, unfinished Git operations, and
+unmerged paths block the mutation. Commands that move HEAD also require a clean
+working tree.
+
+## Process handling
+
+Every Git subprocess runs in a process group. If Python is interrupted while
+waiting for Git, the runner terminates the group before returning control. This
+prevents a child Git or hook process from continuing to mutate repository state
+after the caller believes the transaction has stopped.
