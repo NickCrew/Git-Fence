@@ -174,8 +174,65 @@ class TestDiagnostics:
         assert status["repository_root"] == str(repo)
         assert status["head"] == _git("rev-parse", "HEAD", cwd=repo)
         assert status["staged_change_count"] == 0
+        assert status["working_tree_change_count"] == 0
+        assert status["unfinished_operation"] == ""
+        assert status["recommended_action"] == "none"
         assert status["git_index_lock"]["present"] is False
         assert status["cleanup_complete"] is True
+
+    def test_repository_status_reports_working_paths_and_recovery_action(
+        self, tmp_path: Path
+    ) -> None:
+        repo = _repo(tmp_path)
+        (repo / "intended.txt").write_text("dirty\n", encoding="utf-8")
+        code, status = repository_status(repo)
+        assert code == 0
+        assert status["working_tree_change_count"] == 1
+        assert status["working_tree_paths"] == ["intended.txt"]
+
+        active_index, error = resolve_active_index(repo)
+        assert error is None and active_index is not None
+        _journal(
+            repo,
+            active_index,
+            starting_head=_git("rev-parse", "HEAD", cwd=repo),
+            starting_fingerprint=fingerprint_index(active_index),
+            phase="preparing",
+        )
+        code, status = repository_status(repo)
+        assert code == 0
+        assert status["cleanup_complete"] is False
+        assert "lock recover" in status["recommended_action"]
+
+    def test_repository_status_does_not_refresh_index_bytes(
+        self, tmp_path: Path
+    ) -> None:
+        repo = _repo(tmp_path)
+        intended = repo / "intended.txt"
+        stat = intended.stat()
+        os.utime(
+            intended,
+            ns=(stat.st_atime_ns, stat.st_mtime_ns + 2_000_000_000),
+        )
+        active_index, error = resolve_active_index(repo)
+        assert error is None and active_index is not None
+        before = active_index.read_bytes()
+
+        assert repository_status(repo)[0] == 0
+
+        assert active_index.read_bytes() == before
+
+    def test_repository_status_parses_porcelain_rename_record(
+        self, tmp_path: Path
+    ) -> None:
+        repo = _repo(tmp_path)
+        _git("mv", "intended.txt", "renamed.txt", cwd=repo)
+
+        code, status = repository_status(repo)
+
+        assert code == 0
+        assert status["working_tree_change_count"] == 1
+        assert status["working_tree_paths"] == ["renamed.txt"]
 
     def test_dry_run_is_read_only_and_reports_paths(self, tmp_path: Path) -> None:
         repo = _repo(tmp_path)

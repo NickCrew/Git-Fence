@@ -30,21 +30,75 @@ from .transaction import (
 )
 
 DIAGNOSTICS_SCHEMA_VERSION = 1
+_READ_ONLY_GIT_ENV = {"GIT_OPTIONAL_LOCKS": "0"}
 
 
 def _head(repo_root: Path) -> Tuple[str, str]:
-    code, out, _err = run_git(["rev-parse", "--verify", "HEAD"], repo_root)
+    code, out, _err = run_git(
+        ["rev-parse", "--verify", "HEAD"], repo_root, env=_READ_ONLY_GIT_ENV
+    )
     oid = out.strip() if code == 0 else ""
-    code, out, _err = run_git(["symbolic-ref", "-q", "HEAD"], repo_root)
+    code, out, _err = run_git(
+        ["symbolic-ref", "-q", "HEAD"], repo_root, env=_READ_ONLY_GIT_ENV
+    )
     ref = out.strip() if code == 0 else ""
     return oid, ref
 
 
 def _staged_count(repo_root: Path) -> int:
-    code, out, _err = run_git(["diff", "--cached", "--name-only", "-z"], repo_root)
+    code, out, _err = run_git(
+        ["diff", "--cached", "--name-only", "-z"],
+        repo_root,
+        env=_READ_ONLY_GIT_ENV,
+    )
     if code != 0:
         return 0
     return len([item for item in out.split("\0") if item])
+
+
+def _working_tree(repo_root: Path) -> Tuple[List[str], List[str]]:
+    code, out, _err = run_git(
+        ["status", "--porcelain", "-z"], repo_root, env=_READ_ONLY_GIT_ENV
+    )
+    if code != 0:
+        return [], []
+    entries = [item for item in out.split("\0") if item]
+    paths: List[str] = []
+    unmerged: List[str] = []
+    unmerged_codes = {"DD", "AU", "UD", "UA", "DU", "AA", "UU"}
+    index = 0
+    while index < len(entries):
+        entry = entries[index]
+        status_code = entry[:2]
+        path = entry[3:]
+        paths.append(path)
+        if status_code in unmerged_codes:
+            unmerged.append(path)
+        index += 2 if "R" in status_code or "C" in status_code else 1
+    return paths, unmerged
+
+
+def _upstream_divergence(repo_root: Path) -> Tuple[str, Optional[int], Optional[int]]:
+    code, out, _err = run_git(
+        ["rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{upstream}"],
+        repo_root,
+        env=_READ_ONLY_GIT_ENV,
+    )
+    if code != 0:
+        return "", None, None
+    upstream = out.strip()
+    code, out, _err = run_git(
+        ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"],
+        repo_root,
+        env=_READ_ONLY_GIT_ENV,
+    )
+    if code != 0:
+        return upstream, None, None
+    try:
+        ahead, behind = (int(value) for value in out.split())
+    except (TypeError, ValueError):
+        return upstream, None, None
+    return upstream, ahead, behind
 
 
 def lock_status(repo_root: Path) -> Tuple[int, Dict[str, Any]]:
@@ -119,14 +173,39 @@ def repository_status(repo_root: Path) -> Tuple[int, Dict[str, Any]]:
     if code != 0:
         return code, status
     head_oid, head_ref = _head(repo_root)
+    working_paths, unmerged_paths = _working_tree(repo_root)
+    unfinished = _unfinished_git_operation(repo_root)
+    upstream, ahead, behind = _upstream_divergence(repo_root)
+    if status["recovery"]["present"]:
+        recommended_action = "run git atomic lock recover --confirm"
+    elif status["lock"]["present"]:
+        recommended_action = "inspect with git atomic lock status"
+    elif status["git_index_lock"]["present"]:
+        recommended_action = "inspect Git index.lock ownership"
+    elif unfinished:
+        recommended_action = f"finish or abort the Git {unfinished}"
+    elif unmerged_paths:
+        recommended_action = "resolve unmerged paths"
+    else:
+        recommended_action = "none"
     status.update(
         {
             "head": head_oid,
             "head_ref": head_ref,
             "staged_change_count": _staged_count(repo_root),
+            "working_tree_change_count": len(working_paths),
+            "working_tree_paths": working_paths,
+            "unmerged_paths": unmerged_paths,
+            "unfinished_operation": unfinished or "",
+            "upstream": upstream,
+            "ahead": ahead,
+            "behind": behind,
+            "recommended_action": recommended_action,
             "cleanup_complete": not status["lock"]["present"]
             and not status["recovery"]["present"]
-            and not status["git_index_lock"]["present"],
+            and not status["git_index_lock"]["present"]
+            and not unfinished
+            and not unmerged_paths,
         }
     )
     return 0, status

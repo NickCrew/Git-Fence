@@ -1,8 +1,9 @@
-"""Unit tests for git_atomic.stash."""
+"""Real-Git tests for guarded stash operations."""
+
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
@@ -12,80 +13,82 @@ from git_atomic.stash import (
     git_stash_list,
     git_stash_save,
 )
+from git_atomic.safety import mutation_preflight
 
-_MOD = "git_atomic.stash"
+
+def _git(*args: str, cwd: Path) -> str:
+    result = subprocess.run(
+        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
+    )
+    return result.stdout.strip()
 
 
-@pytest.mark.unit
-class TestGitStashSave:
-    @patch(f"{_MOD}.run_git", return_value=(0, "Saved working directory\n", ""))
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(Path("/repo"), None))
-    def test_save_success(self, _root, _run):
-        code, msg = git_stash_save("wip")
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    _git("init", "-q", "-b", "main", cwd=tmp_path)
+    _git("config", "user.name", "Test User", cwd=tmp_path)
+    _git("config", "user.email", "test@example.com", cwd=tmp_path)
+    (tmp_path / "file.txt").write_text("one\n", encoding="utf-8")
+    _git("add", "file.txt", cwd=tmp_path)
+    _git("commit", "-qm", "initial", cwd=tmp_path)
+    return tmp_path
+
+
+@pytest.mark.integration
+class TestGitStash:
+    def test_save_list_apply_and_drop(self, repo: Path) -> None:
+        (repo / "file.txt").write_text("two\n", encoding="utf-8")
+        code, _message = git_stash_save("wip", cwd=repo)
         assert code == 0
+        assert (repo / "file.txt").read_text(encoding="utf-8") == "one\n"
+        assert "wip" in git_stash_list(cwd=repo)[1]
 
-    @patch(f"{_MOD}.run_git", return_value=(0, "No local changes to save\n", ""))
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(Path("/repo"), None))
-    def test_no_changes(self, _root, _run):
-        code, msg = git_stash_save()
+        assert git_stash_apply(0, cwd=repo)[0] == 0
+        assert (repo / "file.txt").read_text(encoding="utf-8") == "two\n"
+        _git("reset", "--hard", "-q", cwd=repo)
+
+        assert git_stash_drop(0, cwd=repo)[0] == 1
+        assert git_stash_drop(0, confirm=True, cwd=repo)[0] == 0
+        assert git_stash_list(cwd=repo)[1] == "No stash entries"
+
+    def test_save_dry_run_and_no_changes(self, repo: Path) -> None:
+        assert git_stash_save(dry_run=True, cwd=repo) == (
+            0,
+            "No local changes to stash",
+        )
+        (repo / "file.txt").write_text("two\n", encoding="utf-8")
+        code, message = git_stash_save(dry_run=True, cwd=repo)
         assert code == 0
-        assert "no local" in msg.lower()
+        assert "ready" in message
+        assert git_stash_list(cwd=repo)[1] == "No stash entries"
 
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(None, "Not a git repository"))
-    def test_not_in_repo(self, _root):
-        code, msg = git_stash_save()
+    def test_apply_and_drop_dry_runs_are_read_only(self, repo: Path) -> None:
+        (repo / "file.txt").write_text("two\n", encoding="utf-8")
+        assert git_stash_save(cwd=repo)[0] == 0
+        assert git_stash_apply(0, dry_run=True, cwd=repo)[0] == 0
+        assert (repo / "file.txt").read_text(encoding="utf-8") == "one\n"
+        assert git_stash_drop(0, dry_run=True, cwd=repo)[0] == 0
+        assert "stash@{0}" in git_stash_list(cwd=repo)[1]
+
+    def test_missing_and_negative_indexes_are_rejected(self, repo: Path) -> None:
+        assert git_stash_apply(-1, cwd=repo)[0] == 1
+        assert git_stash_apply(0, cwd=repo)[0] == 1
+        assert git_stash_drop(-1, confirm=True, cwd=repo)[0] == 1
+
+    def test_apply_conflict_preserves_stash_and_blocks_further_mutation(
+        self, repo: Path
+    ) -> None:
+        (repo / "file.txt").write_text("stash\n", encoding="utf-8")
+        assert git_stash_save("conflict", cwd=repo)[0] == 0
+        (repo / "file.txt").write_text("head\n", encoding="utf-8")
+        _git("add", "file.txt", cwd=repo)
+        _git("commit", "-qm", "head", cwd=repo)
+
+        code, message = git_stash_apply(0, cwd=repo)
+
         assert code == 1
-
-
-@pytest.mark.unit
-class TestGitStashApply:
-    @patch(f"{_MOD}.run_git", return_value=(0, "", ""))
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(Path("/repo"), None))
-    def test_apply_success(self, _root, _run):
-        code, msg = git_stash_apply(0)
-        assert code == 0
-        assert "stash@{0}" in msg
-
-    @patch(f"{_MOD}.run_git", return_value=(1, "", "conflict"))
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(Path("/repo"), None))
-    def test_apply_conflict(self, _root, _run):
-        code, msg = git_stash_apply(0)
+        assert "conflict" in message.lower()
+        assert "stash@{0}" in git_stash_list(cwd=repo)[1]
+        code, state = mutation_preflight(repo)
         assert code == 1
-
-
-@pytest.mark.unit
-class TestGitStashList:
-    @patch(f"{_MOD}.run_git", return_value=(0, "stash@{0}: WIP\nstash@{1}: fix\n", ""))
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(Path("/repo"), None))
-    def test_has_entries(self, _root, _run):
-        code, msg = git_stash_list()
-        assert code == 0
-        assert "stash@{0}" in msg
-
-    @patch(f"{_MOD}.run_git", return_value=(0, "", ""))
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(Path("/repo"), None))
-    def test_empty(self, _root, _run):
-        code, msg = git_stash_list()
-        assert code == 0
-        assert "no stash" in msg.lower()
-
-
-@pytest.mark.unit
-class TestGitStashDrop:
-    def test_drop_without_confirm_refused(self):
-        code, msg = git_stash_drop(0, confirm=False)
-        assert code == 1
-        assert "--confirm" in msg
-
-    @patch(f"{_MOD}.run_git", return_value=(0, "", ""))
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(Path("/repo"), None))
-    def test_drop_with_confirm(self, _root, _run):
-        code, msg = git_stash_drop(0, confirm=True)
-        assert code == 0
-        assert "stash@{0}" in msg
-
-    @patch(f"{_MOD}.run_git", return_value=(1, "", "not exist"))
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(Path("/repo"), None))
-    def test_drop_invalid_index(self, _root, _run):
-        code, msg = git_stash_drop(99, confirm=True)
-        assert code == 1
+        assert "unmerged paths are present" in state["blockers"]

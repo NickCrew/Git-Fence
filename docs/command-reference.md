@@ -72,8 +72,9 @@ git atomic push [remote] [branch-or-refspec] [-u | --set-upstream]
 Pushes a branch or refspec to a remote under the shared mutation lock. When both
 positionals are omitted, the destination comes from `branch.<name>.remote` and
 `branch.<name>.merge`. Detached HEAD, missing tracking configuration, remote-ref
-deletion, and unconditional `--force` are rejected. Use `--set-upstream` for a new
-branch. `--dry-run` passes Git's native preview flag, so it may contact the remote.
+deletion, wildcard refspecs, unconditional `--force`, and leading `+` force
+refspecs are rejected. Use `--set-upstream` for a new branch. `--dry-run` passes
+Git's native preview flag, so it may contact the remote.
 
 > **Warning**: This command calls native `git push`. It is not covered by the
 > isolated-index transaction journal. `--force-with-lease` parses the destination

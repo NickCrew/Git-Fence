@@ -1,66 +1,264 @@
-"""Unit tests for git_atomic.push."""
+"""Real-Git integration tests for guarded push behavior."""
+
 from __future__ import annotations
 
+import os
+import signal
+import subprocess
+import sys
+import time
 from pathlib import Path
-from unittest.mock import patch
 
 import pytest
 
 from git_atomic.push import git_push
+from git_atomic.transaction import resolve_active_index, transaction_journal_path
+from git_atomic.transaction import cortex_lock_path
 
-_MOD = "git_atomic.push"
+
+def _git(*args: str, cwd: Path) -> str:
+    result = subprocess.run(
+        ["git", *args], cwd=cwd, check=True, capture_output=True, text=True
+    )
+    return result.stdout.strip()
 
 
-@pytest.mark.unit
+def _repo(path: Path, remote: Path) -> Path:
+    path.mkdir()
+    _git("init", "-q", "-b", "main", cwd=path)
+    _git("config", "user.name", "Test User", cwd=path)
+    _git("config", "user.email", "test@example.com", cwd=path)
+    _git("config", "commit.gpgsign", "false", cwd=path)
+    (path / "file.txt").write_text("one\n", encoding="utf-8")
+    _git("add", "file.txt", cwd=path)
+    _git("commit", "-qm", "initial", cwd=path)
+    _git("remote", "add", "origin", str(remote), cwd=path)
+    return path
+
+
+@pytest.fixture
+def repository(tmp_path: Path) -> tuple[Path, Path]:
+    remote = tmp_path / "remote.git"
+    _git("init", "-q", "--bare", str(remote), cwd=tmp_path)
+    repo = _repo(tmp_path / "work", remote)
+    return repo, remote
+
+
+@pytest.mark.integration
 class TestGitPush:
-    @patch(f"{_MOD}.run_git", return_value=(0, "", ""))
-    @patch(f"{_MOD}.get_tracking_remote", return_value="origin")
-    @patch(f"{_MOD}.get_current_branch", return_value="main")
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(Path("/repo"), None))
-    def test_normal_push(self, _root, _branch, _remote, _run):
-        code, msg = git_push()
+    def test_pushes_to_real_bare_remote(self, repository: tuple[Path, Path]) -> None:
+        repo, remote = repository
+        code, message = git_push("origin", "main", cwd=repo)
         assert code == 0
-        assert "Pushed" in msg
+        assert "Pushed" in message
+        assert _git("rev-parse", "main", cwd=remote) == _git(
+            "rev-parse", "HEAD", cwd=repo
+        )
 
-    @patch(f"{_MOD}.get_current_branch", return_value="main")
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(Path("/repo"), None))
-    def test_force_push_protected_refused(self, _root, _branch):
-        code, msg = git_push(force=True)
-        assert code == 1
-        assert "refusing" in msg.lower() or "protected" in msg.lower()
-
-    @patch(f"{_MOD}.run_git", return_value=(0, "", ""))
-    @patch(f"{_MOD}.get_tracking_remote", return_value="origin")
-    @patch(f"{_MOD}.get_current_branch", return_value="feature/foo")
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(Path("/repo"), None))
-    def test_force_push_feature_allowed(self, _root, _branch, _remote, _run):
-        code, msg = git_push(force=True)
+    def test_dry_run_does_not_create_remote_ref(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, remote = repository
+        code, message = git_push("origin", "main", dry_run=True, cwd=repo)
         assert code == 0
+        assert "dry run" in message.lower()
+        result = subprocess.run(
+            ["git", "show-ref", "--verify", "--quiet", "refs/heads/main"],
+            cwd=remote,
+        )
+        assert result.returncode != 0
 
-    @patch(f"{_MOD}.get_tracking_remote", return_value=None)
-    @patch(f"{_MOD}.get_current_branch", return_value="new-branch")
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(Path("/repo"), None))
-    def test_no_tracking_remote(self, _root, _branch, _remote):
-        code, msg = git_push()
+    @pytest.mark.parametrize(
+        "refspec",
+        ["feature:main", "feature:refs/heads/main", "refs/heads/main"],
+    )
+    def test_force_with_lease_checks_destination_ref(
+        self, repository: tuple[Path, Path], refspec: str
+    ) -> None:
+        repo, _remote = repository
+        _git("branch", "feature", cwd=repo)
+        code, message = git_push(
+            "origin", refspec, force_with_lease=True, cwd=repo
+        )
         assert code == 1
-        assert "tracking" in msg.lower() or "push -u" in msg
+        assert "protected branch: main" in message
 
-    @patch(f"{_MOD}.get_current_branch", return_value=None)
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(Path("/repo"), None))
-    def test_detached_head(self, _root, _branch):
-        code, msg = git_push()
+    def test_force_with_lease_head_resolves_to_current_destination(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, _remote = repository
+        code, message = git_push(
+            "origin", "HEAD", force_with_lease=True, cwd=repo
+        )
         assert code == 1
-        assert "detached" in msg.lower() or "cannot" in msg.lower()
+        assert "protected branch: main" in message
 
-    @patch(f"{_MOD}.run_git", return_value=(1, "", "rejected"))
-    @patch(f"{_MOD}.get_tracking_remote", return_value="origin")
-    @patch(f"{_MOD}.get_current_branch", return_value="main")
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(Path("/repo"), None))
-    def test_push_fails(self, _root, _branch, _remote, _run):
-        code, msg = git_push()
+    def test_custom_protected_pattern_is_enforced(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, _remote = repository
+        _git("config", "git-atomic.protectedBranches", "release/*", cwd=repo)
+        code, message = git_push(
+            "origin", "main:release/next", force_with_lease=True, cwd=repo
+        )
         assert code == 1
+        assert "release/next" in message
 
-    @patch(f"{_MOD}.resolve_repo_root", return_value=(None, "Not a git repository"))
-    def test_not_in_repo(self, _root):
-        code, msg = git_push()
+    def test_unconditional_force_is_rejected(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, _remote = repository
+        code, message = git_push("origin", "main", force=True, cwd=repo)
         assert code == 1
+        assert "Unconditional" in message
+
+    @pytest.mark.parametrize("refspec", ["+main", "+main:feature"])
+    def test_unconditional_force_refspec_is_rejected(
+        self, repository: tuple[Path, Path], refspec: str
+    ) -> None:
+        repo, _remote = repository
+        code, message = git_push("origin", refspec, cwd=repo)
+        assert code == 1
+        assert "force refspecs" in message
+
+    @pytest.mark.parametrize(
+        ("refspec", "expected"),
+        [
+            (":feature", "Deleting remote refs"),
+            ("main:", "destination cannot be empty"),
+            ("refs/heads/*:refs/heads/*", "Wildcard"),
+        ],
+    )
+    def test_ambiguous_or_destructive_refspec_is_rejected(
+        self,
+        repository: tuple[Path, Path],
+        refspec: str,
+        expected: str,
+    ) -> None:
+        repo, _remote = repository
+        code, message = git_push("origin", refspec, cwd=repo)
+        assert code == 1
+        assert expected in message
+
+    def test_missing_tracking_remote_is_rejected(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, _remote = repository
+        code, message = git_push(cwd=repo)
+        assert code == 1
+        assert "No tracking remote" in message
+
+    def test_tracking_destination_is_honored(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, remote = repository
+        _git("switch", "-c", "local-name", cwd=repo)
+        _git("config", "branch.local-name.remote", "origin", cwd=repo)
+        _git(
+            "config",
+            "branch.local-name.merge",
+            "refs/heads/remote-name",
+            cwd=repo,
+        )
+        code, _message = git_push(cwd=repo)
+        assert code == 0
+        assert _git("rev-parse", "remote-name", cwd=remote) == _git(
+            "rev-parse", "HEAD", cwd=repo
+        )
+
+    def test_stale_force_with_lease_is_rejected(
+        self, repository: tuple[Path, Path], tmp_path: Path
+    ) -> None:
+        repo, remote = repository
+        _git("switch", "-c", "feature", cwd=repo)
+        assert git_push("origin", "feature", set_upstream=True, cwd=repo)[0] == 0
+
+        peer = tmp_path / "peer"
+        _git("clone", "-q", str(remote), str(peer), cwd=tmp_path)
+        _git("config", "user.name", "Peer", cwd=peer)
+        _git("config", "user.email", "peer@example.com", cwd=peer)
+        _git("switch", "feature", cwd=peer)
+        (peer / "peer.txt").write_text("peer\n", encoding="utf-8")
+        _git("add", "peer.txt", cwd=peer)
+        _git("commit", "-qm", "peer", cwd=peer)
+        _git("push", "-q", "origin", "feature", cwd=peer)
+
+        (repo / "local.txt").write_text("local\n", encoding="utf-8")
+        _git("add", "local.txt", cwd=repo)
+        _git("commit", "-qm", "local", cwd=repo)
+        remote_before = _git("rev-parse", "feature", cwd=remote)
+        code, message = git_push(cwd=repo)
+        assert code == 1
+        assert "non-fast-forward" in message or "fetch first" in message
+        assert _git("rev-parse", "feature", cwd=remote) == remote_before
+
+        code, message = git_push(force_with_lease=True, cwd=repo)
+        assert code == 1
+        assert "stale info" in message or "rejected" in message
+
+    def test_recovery_journal_blocks_push(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, _remote = repository
+        active_index, error = resolve_active_index(repo)
+        assert error is None and active_index is not None
+        transaction_journal_path(active_index).write_text("{}\n", encoding="utf-8")
+        code, message = git_push("origin", "main", cwd=repo)
+        assert code == 1
+        assert "recovery journal" in message
+
+    @pytest.mark.skipif(os.name == "nt", reason="POSIX process-group signal test")
+    def test_sigterm_stops_push_hook_and_releases_lock(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, remote = repository
+        started = repo / ".git" / "push-hook-started"
+        late_effect = repo / "late-push-hook-effect"
+        hook = repo / ".git" / "hooks" / "pre-push"
+        hook.write_text(
+            "#!/bin/sh\n"
+            f'touch "{started}"\n'
+            "sleep 2\n"
+            f'touch "{late_effect}"\n',
+            encoding="utf-8",
+        )
+        hook.chmod(0o755)
+        process = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "git_atomic.standalone_cli",
+                "push",
+                "origin",
+                "main",
+            ],
+            cwd=repo,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+        )
+        for _attempt in range(200):
+            if started.exists():
+                break
+            if process.poll() is not None:
+                stdout, stderr = process.communicate()
+                pytest.fail(f"push exited before hook pause: {stdout} {stderr}")
+            time.sleep(0.025)
+        else:
+            process.kill()
+            process.wait()
+            pytest.fail("push hook did not start")
+
+        process.send_signal(signal.SIGTERM)
+        process.communicate(timeout=5)
+        time.sleep(2.2)
+
+        active_index, error = resolve_active_index(repo)
+        assert error is None and active_index is not None
+        assert process.returncode == 1
+        assert not late_effect.exists()
+        assert not cortex_lock_path(active_index).exists()
+        assert subprocess.run(
+            ["git", "show-ref", "--verify", "--quiet", "refs/heads/main"],
+            cwd=remote,
+        ).returncode != 0

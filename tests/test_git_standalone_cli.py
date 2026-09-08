@@ -9,6 +9,11 @@ from pathlib import Path
 import pytest
 
 from git_atomic.standalone_cli import build_parser, main
+from git_atomic.transaction import (
+    acquire_cortex_lock,
+    release_cortex_lock,
+    resolve_active_index,
+)
 
 
 @pytest.mark.unit
@@ -25,6 +30,8 @@ class TestStandaloneParser:
             "commit",
             "patch",
             "push",
+            "fetch",
+            "merge",
             "stash",
             "branch",
             "worktree",
@@ -47,6 +54,92 @@ class TestStandaloneParser:
         assert result["schema_version"] == 1
         assert result["repository_root"] == str(tmp_path)
         assert result["cleanup_complete"] is True
+
+    def test_repo_option_runs_outside_repository(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        repo = tmp_path / "repo"
+        repo.mkdir()
+        subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+        outside = tmp_path / "outside"
+        outside.mkdir()
+        monkeypatch.chdir(outside)
+
+        code = main(["-C", str(repo), "status", "--json"])
+
+        assert code == 0
+        assert json.loads(capsys.readouterr().out)["repository_root"] == str(repo)
+
+    def test_merge_dry_run_json_has_common_contract(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+        subprocess.run(
+            ["git", "config", "user.name", "Test User"], cwd=tmp_path, check=True
+        )
+        subprocess.run(
+            ["git", "config", "user.email", "test@example.com"],
+            cwd=tmp_path,
+            check=True,
+        )
+        target = tmp_path / "file.txt"
+        target.write_text("one\n", encoding="utf-8")
+        subprocess.run(["git", "add", "file.txt"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "commit", "-qm", "initial"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "branch", "feature"], cwd=tmp_path, check=True)
+        monkeypatch.chdir(tmp_path)
+
+        code = main(["merge", "feature", "--dry-run", "--json"])
+
+        assert code == 0
+        result = json.loads(capsys.readouterr().out)
+        assert result["schema_version"] == 1
+        assert result["operation"] == "merge"
+        assert result["outcome"] == "ready"
+        assert result["starting_head"] == result["ending_head"]
+
+    def test_json_error_remains_machine_readable(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+        code = main(["status", "--json"])
+        assert code == 1
+        result = json.loads(capsys.readouterr().out)
+        assert result["outcome"] == "rejected"
+        assert result["exit_code"] == 1
+
+    def test_lock_break_dry_run_rejects_live_owner(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+        active_index, error = resolve_active_index(tmp_path)
+        assert error is None and active_index is not None
+        lock, lock_error = acquire_cortex_lock(
+            repo_root=tmp_path, active_index=active_index
+        )
+        assert lock_error is None and lock is not None
+        monkeypatch.chdir(tmp_path)
+        try:
+            code = main(["lock", "break", "--dry-run", "--json"])
+        finally:
+            release_cortex_lock(lock)
+
+        assert code == 1
+        result = json.loads(capsys.readouterr().out)
+        assert result["outcome"] == "rejected"
+        assert "not confirmed dead" in result["message"]
 
     def test_commit_dry_run_does_not_create_commit(
         self,

@@ -12,6 +12,12 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from .run import resolve_repo_root, run_git
+from .safety import (
+    guarded_git_mutation,
+    mutation_guard,
+    mutation_preflight,
+    signal_safe_operation,
+)
 
 
 @dataclass
@@ -205,9 +211,12 @@ def worktree_get_base_dir(
     return base_dir, source, None
 
 
+@signal_safe_operation
 def worktree_set_base_dir(
     base_dir: str,
     cwd: Optional[Path] = None,
+    *,
+    dry_run: bool = False,
 ) -> Tuple[int, str]:
     if not base_dir or not base_dir.strip():
         return 1, "Base directory is required"
@@ -225,28 +234,43 @@ def worktree_set_base_dir(
     if raw.exists() and not raw.is_dir():
         return 1, f"{raw} exists and is not a directory"
 
-    try:
-        raw.mkdir(parents=True, exist_ok=True)
-    except OSError as exc:
-        return 1, f"Failed to create directory: {exc}"
+    with mutation_guard(repo_root) as guard_error:
+        if guard_error:
+            return 1, guard_error
+        if dry_run:
+            return 0, f"Worktree base directory update ready: {raw}"
 
-    try:
-        rel = raw.relative_to(repo_root.resolve())
-        store_value = rel.as_posix()
-    except Exception:
-        store_value = str(raw)
+        created_dir = not raw.exists()
+        try:
+            raw.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            return 1, f"Failed to create directory: {exc}"
 
-    code, out, err = run_git(
-        ["config", "--local", _WORKTREE_DIR_KEY, store_value], repo_root
-    )
-    if code != 0:
-        message = (err or out or "Failed to update git config").strip()
-        return code, message
+        try:
+            rel = raw.relative_to(repo_root.resolve())
+            store_value = rel.as_posix()
+        except Exception:
+            store_value = str(raw)
 
-    return 0, f"Worktree base directory set to {raw}"
+        code, out, err = run_git(
+            ["config", "--local", _WORKTREE_DIR_KEY, store_value], repo_root
+        )
+        if code != 0:
+            if created_dir:
+                try:
+                    raw.rmdir()
+                except OSError:
+                    pass
+            message = (err or out or "Failed to update git config").strip()
+            return 1, message
+
+        return 0, f"Worktree base directory set to {raw}"
 
 
-def worktree_clear_base_dir(cwd: Optional[Path] = None) -> Tuple[int, str]:
+@signal_safe_operation
+def worktree_clear_base_dir(
+    cwd: Optional[Path] = None, *, dry_run: bool = False
+) -> Tuple[int, str]:
     repo_root, error = resolve_repo_root(cwd)
     if error or repo_root is None:
         return 1, error or "No git repository found"
@@ -255,7 +279,13 @@ def worktree_clear_base_dir(cwd: Optional[Path] = None) -> Tuple[int, str]:
     if not configured:
         return 0, "No worktree base directory configured"
 
-    code, out, err = run_git(
+    code, state = mutation_preflight(repo_root)
+    if code != 0:
+        return 1, "; ".join(str(item) for item in state["blockers"])
+    if dry_run:
+        return 0, "Worktree base directory clear ready"
+
+    code, out, err = guarded_git_mutation(
         ["config", "--local", "--unset", _WORKTREE_DIR_KEY], repo_root
     )
     if code != 0:
@@ -350,6 +380,7 @@ def _ensure_gitignore_entry(
     return True, None
 
 
+@signal_safe_operation
 def worktree_add(
     branch: str,
     *,
@@ -357,6 +388,7 @@ def worktree_add(
     base: Optional[str] = None,
     force: bool = False,
     ensure_gitignore: bool = True,
+    dry_run: bool = False,
     cwd: Optional[Path] = None,
 ) -> Tuple[int, str]:
     branch = branch.strip()
@@ -367,29 +399,95 @@ def worktree_add(
     if error or repo_root is None:
         return 1, error or "No git repository found"
 
-    base_dir: Optional[Path] = None
-    created_base = False
-    updated_gitignore = False
-    gitignore_entry: Optional[str] = None
-
+    code, _output, validation_error = run_git(
+        ["check-ref-format", "--branch", branch], repo_root
+    )
+    if code != 0:
+        return 1, f"Invalid branch name: {validation_error.strip()}"
     if path:
         target = Path(path).expanduser()
         if not target.is_absolute():
             target = repo_root / target
+        base_dir = None
     else:
         base_dir = _select_worktree_base(repo_root)
         if base_dir.exists() and not base_dir.is_dir():
             return 1, f"{base_dir} exists and is not a directory"
-        if not base_dir.exists():
-            base_dir.mkdir(parents=True, exist_ok=True)
-            created_base = True
-
         try:
             rel_branch = _sanitize_branch_path(branch)
         except ValueError as exc:
             return 1, str(exc)
         target = base_dir / rel_branch
 
+    if target.exists():
+        return 1, f"Target path already exists: {target}"
+
+    branch_exists = _git_branch_exists(repo_root, branch)
+    if branch_exists and base:
+        return 1, "--base applies only when creating a new branch"
+    if base:
+        if base.startswith("-"):
+            return 1, "Base ref cannot start with '-'"
+        code, output, base_error = run_git(
+            ["rev-parse", "--verify", f"{base}^{{commit}}"], repo_root
+        )
+        if code != 0:
+            detail = (base_error or output).strip()
+            return 1, f"Cannot resolve base ref '{base}': {detail}"
+
+    with mutation_guard(repo_root) as guard_error:
+        if guard_error:
+            return 1, guard_error
+        return _worktree_add_locked(
+            repo_root=repo_root,
+            branch=branch,
+            target=target,
+            base_dir=base_dir,
+            base=base,
+            force=force,
+            ensure_gitignore=ensure_gitignore,
+            dry_run=dry_run,
+        )
+
+
+def _worktree_add_locked(
+    *,
+    repo_root: Path,
+    branch: str,
+    target: Path,
+    base_dir: Optional[Path],
+    base: Optional[str],
+    force: bool,
+    ensure_gitignore: bool,
+    dry_run: bool,
+) -> Tuple[int, str]:
+    """Add a worktree while the caller owns the transaction lock."""
+    if target.exists():
+        return 1, f"Target path already exists: {target}"
+    branch_exists = _git_branch_exists(repo_root, branch)
+    if dry_run:
+        action = "existing branch" if branch_exists else "new branch"
+        return 0, f"Worktree add ready at {target} ({action})"
+
+    created_base = False
+    updated_gitignore = False
+    gitignore_entry: Optional[str] = None
+    gitignore_before: Optional[bytes] = None
+    gitignore_path = repo_root / ".gitignore"
+    gitignore_existed = gitignore_path.exists()
+    if gitignore_existed:
+        try:
+            gitignore_before = gitignore_path.read_bytes()
+        except OSError as exc:
+            return 1, f"Failed to read .gitignore: {exc}"
+
+    if base_dir is not None:
+        if not base_dir.exists():
+            try:
+                base_dir.mkdir(parents=True, exist_ok=True)
+            except OSError as exc:
+                return 1, f"Failed to create worktree base directory: {exc}"
+            created_base = True
         if ensure_gitignore:
             try:
                 gitignore_entry = (
@@ -401,30 +499,39 @@ def worktree_add(
             except Exception:
                 gitignore_entry = None
             if gitignore_entry:
-                updated_gitignore, err = _ensure_gitignore_entry(
+                updated_gitignore, gitignore_error = _ensure_gitignore_entry(
                     repo_root, gitignore_entry
                 )
-                if err:
-                    return 1, err
+                if gitignore_error:
+                    return 1, gitignore_error
 
-    if target.exists():
-        return 1, f"Target path already exists: {target}"
-
-    branch_exists = _git_branch_exists(repo_root, branch)
     args: List[str] = ["worktree", "add"]
     if force:
         args.append("--force")
     if branch_exists:
-        args.extend([str(target), branch])
+        args.extend(["--", str(target), branch])
     else:
-        args.extend([str(target), "-b", branch])
+        args.extend(["-b", branch, "--", str(target)])
         if base:
             args.append(base)
 
     code, out, err = run_git(args, repo_root)
     if code != 0:
+        if updated_gitignore and gitignore_entry:
+            try:
+                if gitignore_existed and gitignore_before is not None:
+                    gitignore_path.write_bytes(gitignore_before)
+                else:
+                    gitignore_path.unlink(missing_ok=True)
+            except OSError:
+                pass
+        if created_base and base_dir is not None:
+            try:
+                base_dir.rmdir()
+            except OSError:
+                pass
         message = (err or out or "Failed to add worktree").strip()
-        return code, message
+        return 1, message
 
     messages: List[str] = [f"Worktree ready at {target}"]
     if branch_exists:
@@ -442,15 +549,20 @@ def worktree_add(
     return 0, " | ".join(messages)
 
 
+@signal_safe_operation
 def worktree_remove(
     target: str,
     *,
     force: bool = False,
+    confirm: bool = False,
+    dry_run: bool = False,
     cwd: Optional[Path] = None,
 ) -> Tuple[int, str]:
     target = target.strip()
     if not target:
         return 1, "Worktree path or branch is required"
+    if force and not confirm and not dry_run:
+        return 1, "Use --confirm with --force to remove a dirty worktree"
 
     repo_root, worktrees, error = worktree_discover(cwd)
     if error or repo_root is None:
@@ -484,19 +596,27 @@ def worktree_remove(
     except OSError:
         pass
 
+    code, state = mutation_preflight(repo_root)
+    if code != 0:
+        return 1, "; ".join(str(item) for item in state["blockers"])
+    if dry_run:
+        mode = " with force" if force else ""
+        return 0, f"Worktree removal ready{mode}: {matched.path}"
+
     args = ["worktree", "remove"]
     if force:
         args.append("--force")
     args.append(str(matched.path))
 
-    code, out, err = run_git(args, repo_root)
+    code, out, err = guarded_git_mutation(args, repo_root)
     if code != 0:
         message = (err or out or "Failed to remove worktree").strip()
-        return code, message
+        return 1, message
 
     return 0, f"Removed worktree at {matched.path}"
 
 
+@signal_safe_operation
 def worktree_prune(
     *,
     dry_run: bool = False,
@@ -513,10 +633,13 @@ def worktree_prune(
     if verbose:
         args.append("--verbose")
 
-    code, out, err = run_git(args, repo_root)
+    if dry_run:
+        code, out, err = run_git(args, repo_root)
+    else:
+        code, out, err = guarded_git_mutation(args, repo_root)
     if code != 0:
         message = (err or out or "Failed to prune worktrees").strip()
-        return code, message
+        return 1, message
 
     output = (out or "Worktree prune complete").strip()
     return 0, output

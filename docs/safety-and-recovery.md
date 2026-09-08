@@ -32,7 +32,7 @@ journal because they do not publish an isolated-index commit.
 
 | Command | Guard | Native Git behavior that remains |
 | --- | --- | --- |
-| `push` | Rejects detached HEAD, missing tracking remote, deletion refspecs, unconditional force, and leased force to protected patterns. | Network, remote hooks, and server protection. |
+| `push` | Rejects detached HEAD, missing tracking remote, deletion and wildcard refspecs, unconditional force flags and refspecs, and leased force to protected patterns. | Network, remote hooks, and server protection. |
 | `fetch` | Holds the active-index transaction lock while updating refs. | Network, remote configuration, pruning semantics, and other worktrees with separate indexes. |
 | `merge` | Requires a clean tree and a provable fast-forward. | Git updates HEAD, the index, and the working tree. |
 | `stash drop` | Requires `--confirm`. | The stash entry is deleted by Git. |

@@ -14,6 +14,8 @@ from .diagnostics import (
     repository_status,
     transaction_dry_run,
 )
+from .fetch import git_fetch
+from .merge import git_merge_ff_only
 from .patch import git_patch
 from .push import git_push
 from .run import (
@@ -23,6 +25,12 @@ from .run import (
     is_protected_branch,
     resolve_repo_root,
     run_git,
+)
+from .safety import (
+    guarded_git_mutation,
+    mutation_guard,
+    mutation_preflight,
+    signal_safe_operation,
 )
 from .stash import git_stash_apply, git_stash_drop, git_stash_list, git_stash_save
 from .validate import check_atomicity, validate_commit_message
@@ -47,6 +55,10 @@ __all__ = [
     "check_dirty_tree",
     "get_current_branch",
     "get_tracking_remote",
+    "mutation_preflight",
+    "mutation_guard",
+    "signal_safe_operation",
+    "guarded_git_mutation",
     # validate
     "validate_commit_message",
     "check_atomicity",
@@ -60,6 +72,8 @@ __all__ = [
     "recover_cortex_transaction",
     # push
     "git_push",
+    "git_fetch",
+    "git_merge_ff_only",
     # stash
     "git_stash_save",
     "git_stash_apply",

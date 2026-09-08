@@ -7,5 +7,9 @@ hand.
 
 ## Unreleased
 
-Extracted from Cortex as a standalone tool. No release has been cut yet; the
-first releasable commit on `main` will produce one.
+- Harden push with destination-aware protected branch patterns and lease-only
+  force behavior.
+- Add guarded fetch and clean-tree, fast-forward-only merge commands.
+- Add shared mutation preflight, consistent JSON and dry-run output, repository
+  selection with `-C`, richer status diagnostics, and safer worktree removal.
+- Replace mocked command coverage with real Git repository and bare-remote tests.
