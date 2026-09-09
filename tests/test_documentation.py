@@ -113,3 +113,12 @@ def test_generated_command_reference_is_current() -> None:
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
+
+
+@pytest.mark.unit
+def test_generated_command_usage_is_normalized_to_single_lines() -> None:
+    reference = COMMAND_REFERENCE.read_text(encoding="utf-8")
+    usage_blocks = re.findall(r"```text\n(.+?)\n```", reference, flags=re.DOTALL)
+
+    assert usage_blocks
+    assert all("\n" not in usage for usage in usage_blocks)

@@ -44,6 +44,84 @@ def test_git_dispatch_reaches_installed_cli_help() -> None:
     assert "Run as if started in PATH" in result.stdout
 
 
+@pytest.mark.integration
+def test_git_dispatch_applies_crlf_diff_file_through_installed_cli(
+    tmp_path: Path,
+) -> None:
+    scripts_directory = Path(sysconfig.get_path("scripts"))
+    installed_cli = shutil.which("git-atomic", path=str(scripts_directory))
+    assert installed_cli is not None
+    environment = os.environ.copy()
+    environment["PATH"] = os.pathsep.join(
+        [str(scripts_directory), environment.get("PATH", "")]
+    )
+
+    subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
+    subprocess.run(
+        ["git", "config", "user.email", "test@example.com"],
+        cwd=tmp_path,
+        check=True,
+    )
+    subprocess.run(
+        ["git", "config", "user.name", "Test User"],
+        cwd=tmp_path,
+        check=True,
+    )
+    subprocess.run(
+        ["git", "config", "commit.gpgsign", "false"],
+        cwd=tmp_path,
+        check=True,
+    )
+    disabled_hooks = tmp_path / ".git" / "no-hooks"
+    disabled_hooks.mkdir()
+    subprocess.run(
+        ["git", "config", "core.hooksPath", str(disabled_hooks)],
+        cwd=tmp_path,
+        check=True,
+    )
+    target = tmp_path / "file.txt"
+    target.write_bytes(b"one\ntwo\n")
+    subprocess.run(["git", "add", "file.txt"], cwd=tmp_path, check=True)
+    subprocess.run(
+        ["git", "commit", "-qm", "initial"], cwd=tmp_path, check=True
+    )
+    target.write_bytes(b"ONE\ntwo\n")
+    diff = subprocess.run(
+        ["git", "diff", "--binary", "--", "file.txt"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    ).stdout
+    diff_path = tmp_path / "change.diff"
+    diff_path.write_bytes(diff.replace(b"\n", b"\r\n"))
+
+    result = subprocess.run(
+        [
+            "git",
+            "atomic",
+            "patch",
+            "fix: canonical cli patch",
+            "file.txt",
+            "--diff",
+            str(diff_path),
+        ],
+        cwd=tmp_path,
+        capture_output=True,
+        check=False,
+        env=environment,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stdout + result.stderr
+    committed = subprocess.run(
+        ["git", "show", "HEAD:file.txt"],
+        cwd=tmp_path,
+        check=True,
+        capture_output=True,
+    ).stdout
+    assert committed == b"ONE\ntwo\n"
+
+
 @pytest.mark.unit
 class TestStandaloneParser:
     def test_exposes_initial_command_set(self) -> None:

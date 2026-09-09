@@ -21,3 +21,5 @@ hand.
   credentials in commands or repository files.
 - Verify installed Git dispatch, validate repository Markdown links, and pin the
   release engine used by CI.
+- Keep generated usage stable across supported Python versions and fix native
+  Windows patch transport and stale-lock recovery.

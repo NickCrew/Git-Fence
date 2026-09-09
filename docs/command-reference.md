@@ -10,9 +10,7 @@ The executable name may be written as either `git atomic` or `git-atomic`.
 <!-- cli:global -->
 
 ```text
-git atomic [-h] [-C REPO] [--version]
-                  {status,commit,patch,push,fetch,merge,stash,branch,worktree,lock}
-                  ...
+git atomic [-h] [-C REPO] [--version] {status,commit,patch,push,fetch,merge,stash,branch,worktree,lock} ...
 ```
 
 | Argument or option | Meaning |
@@ -66,8 +64,7 @@ git atomic commit "fix(parser): reject empty input" src/parser.py
 Apply patch text to an isolated index and restrict it to explicit files. Empty patches and intended paths with existing staging are rejected.
 
 ```text
-git atomic patch [-h] --diff DIFF_FILES [--dry-run] [--json]
-                        message files [files ...]
+git atomic patch [-h] --diff DIFF_FILES [--dry-run] [--json] message files [files ...]
 ```
 
 | Argument or option | Meaning |
@@ -89,9 +86,7 @@ git atomic patch "fix(parser): reject empty input" src/parser.py --diff change.d
 Push a branch or refspec under the shared lock. Deletion and wildcard refspecs are rejected. Unconditional force is rejected, and lease force is blocked for protected destinations. Native push is guarded, not an isolated-index transaction; dry-run may contact the remote.
 
 ```text
-git atomic push [-h] [--force] [--force-with-lease] [-u] [--dry-run]
-                       [--json]
-                       [remote] [branch]
+git atomic push [-h] [--force] [--force-with-lease] [-u] [--dry-run] [--json] [remote] [branch]
 ```
 
 | Argument or option | Meaning |
@@ -265,8 +260,7 @@ git atomic branch create feature/example --from main
 Create a local branch without switching worktrees.
 
 ```text
-git atomic branch create [-h] [--from FROM_REF] [--dry-run] [--json]
-                                name
+git atomic branch create [-h] [--from FROM_REF] [--dry-run] [--json] name
 ```
 
 | Argument or option | Meaning |
@@ -339,9 +333,7 @@ git atomic worktree list --json
 Check out an existing branch or create a branch in a linked worktree. The configured base directory supplies the default path.
 
 ```text
-git atomic worktree add [-h] [--path PATH] [--base BASE] [--force]
-                               [--dry-run] [--json]
-                               branch
+git atomic worktree add [-h] [--path PATH] [--base BASE] [--force] [--dry-run] [--json] branch
 ```
 
 | Argument or option | Meaning |
@@ -364,9 +356,7 @@ git atomic worktree add feature/example --base main
 Remove a linked worktree by path or branch while protecting the main worktree. Forced removal requires confirmation because it can discard changes.
 
 ```text
-git atomic worktree remove [-h] [--force] [--confirm] [--dry-run]
-                                  [--json]
-                                  target
+git atomic worktree remove [-h] [--force] [--confirm] [--dry-run] [--json] target
 ```
 
 | Argument or option | Meaning |

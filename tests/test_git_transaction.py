@@ -9,6 +9,7 @@ import subprocess
 import sys
 from pathlib import Path
 from typing import Optional
+from unittest.mock import Mock
 
 import pytest
 
@@ -16,6 +17,8 @@ from git_atomic.transaction import (
     CORTEX_LOCK_SCHEMA_VERSION,
     MISSING_INDEX_FINGERPRINT,
     OwnerLiveness,
+    _check_posix_pid_liveness,
+    _check_windows_pid_liveness,
     acquire_cortex_lock,
     canonicalize_repo_path,
     check_pid_liveness,
@@ -177,30 +180,86 @@ def _write_lock_payload(
     lock_path.write_text(json.dumps(payload) + "\n", encoding="utf-8")
 
 
+def _fake_kernel32(*, open_result: int, wait_result: int) -> Mock:
+    kernel32 = Mock()
+    kernel32.OpenProcess.return_value = open_result
+    kernel32.WaitForSingleObject.return_value = wait_result
+    kernel32.CloseHandle.return_value = True
+    return kernel32
+
+
 @pytest.mark.unit
 class TestPidLiveness:
-    def test_permission_denied_is_alive(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_posix_permission_denied_is_alive(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         def _denied(pid: int, sig: int) -> None:
             raise PermissionError()
 
         monkeypatch.setattr(os, "kill", _denied)
-        assert check_pid_liveness(12345) is OwnerLiveness.ALIVE
+        assert _check_posix_pid_liveness(12345) is OwnerLiveness.ALIVE
 
-    def test_process_not_found_is_dead(self, monkeypatch: pytest.MonkeyPatch) -> None:
+    def test_posix_process_not_found_is_dead(
+        self, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
         def _missing(pid: int, sig: int) -> None:
             raise ProcessLookupError()
 
         monkeypatch.setattr(os, "kill", _missing)
-        assert check_pid_liveness(12345) is OwnerLiveness.DEAD
+        assert _check_posix_pid_liveness(12345) is OwnerLiveness.DEAD
 
-    def test_unexpected_oserror_is_unknown(
+    def test_posix_unexpected_oserror_is_unknown(
         self, monkeypatch: pytest.MonkeyPatch
     ) -> None:
         def _boom(pid: int, sig: int) -> None:
             raise OSError(errno.EIO if hasattr(errno, "EIO") else 5, "io")
 
         monkeypatch.setattr(os, "kill", _boom)
-        assert check_pid_liveness(12345) is OwnerLiveness.UNKNOWN
+        assert _check_posix_pid_liveness(12345) is OwnerLiveness.UNKNOWN
+
+    @pytest.mark.parametrize(
+        ("wait_result", "expected"),
+        [
+            (0x00000000, OwnerLiveness.DEAD),
+            (0x00000102, OwnerLiveness.ALIVE),
+            (0xFFFFFFFF, OwnerLiveness.UNKNOWN),
+        ],
+    )
+    def test_windows_uses_process_wait_state(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        wait_result: int,
+        expected: OwnerLiveness,
+    ) -> None:
+        kernel32 = _fake_kernel32(open_result=123, wait_result=wait_result)
+        monkeypatch.setattr(f"{_TX}._load_windows_kernel32", lambda: kernel32)
+
+        assert _check_windows_pid_liveness(12345) is expected
+        kernel32.OpenProcess.assert_called_once_with(0x00100000, False, 12345)
+        kernel32.WaitForSingleObject.assert_called_once_with(123, 0)
+        kernel32.CloseHandle.assert_called_once_with(123)
+
+    @pytest.mark.parametrize(
+        ("last_error", "expected"),
+        [
+            (87, OwnerLiveness.DEAD),
+            (5, OwnerLiveness.ALIVE),
+            (6, OwnerLiveness.UNKNOWN),
+        ],
+    )
+    def test_windows_classifies_open_failure_conservatively(
+        self,
+        monkeypatch: pytest.MonkeyPatch,
+        last_error: int,
+        expected: OwnerLiveness,
+    ) -> None:
+        kernel32 = _fake_kernel32(open_result=0, wait_result=0xFFFFFFFF)
+        monkeypatch.setattr(f"{_TX}._load_windows_kernel32", lambda: kernel32)
+        monkeypatch.setattr(f"{_TX}._windows_last_error", lambda: last_error)
+
+        assert _check_windows_pid_liveness(12345) is expected
+        kernel32.WaitForSingleObject.assert_not_called()
+        kernel32.CloseHandle.assert_not_called()
 
     def test_current_process_is_alive(self) -> None:
         assert check_pid_liveness(os.getpid()) is OwnerLiveness.ALIVE

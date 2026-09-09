@@ -57,16 +57,16 @@ def git_patch(
     temp_dir = Path.home() / "tmp"
     temp_dir.mkdir(parents=True, exist_ok=True)
     tmp = tempfile.NamedTemporaryFile(
-        mode="w",
+        mode="wb",
         suffix=".diff",
         delete=False,
-        encoding="utf-8",
         dir=temp_dir,
     )
     try:
-        tmp.write(diff_content)
-        if not diff_content.endswith("\n"):
-            tmp.write("\n")
+        canonical_diff = diff_content.replace("\r\n", "\n").replace("\r", "\n")
+        tmp.write(canonical_diff.encode("utf-8"))
+        if not canonical_diff.endswith("\n"):
+            tmp.write(b"\n")
         tmp.close()
 
         result = commit_patch(

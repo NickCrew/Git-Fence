@@ -55,7 +55,11 @@ def _render_parser(
 ) -> List[str]:
     title = "Global options" if not command else f"`git atomic {command}`"
     marker = "global" if not command else command
-    usage = parser.format_usage().replace("usage: git-atomic", "git atomic").strip()
+    usage = " ".join(
+        parser.format_usage()
+        .replace("usage: git-atomic", "git atomic", 1)
+        .split()
+    )
     lines = [f"{'#' * level} {title}", "", f"<!-- cli:{marker} -->", ""]
     if parser.description:
         lines.extend([parser.description, ""])

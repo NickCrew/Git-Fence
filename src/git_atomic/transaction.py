@@ -345,15 +345,8 @@ def current_hostname() -> str:
     return socket.gethostname()
 
 
-def check_pid_liveness(pid: int) -> OwnerLiveness:
-    """Return whether *pid* is alive, dead, or unknown on this host.
-
-    ``os.kill(pid, 0)`` is a standard-library existence probe.  Permission
-    denial is treated as alive, process-not-found as dead, and any other
-    error as unknown.
-    """
-    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
-        return OwnerLiveness.UNKNOWN
+def _check_posix_pid_liveness(pid: int) -> OwnerLiveness:
+    """Probe *pid* with the POSIX signal-zero existence check."""
     try:
         os.kill(pid, 0)
     except ProcessLookupError:
@@ -367,6 +360,84 @@ def check_pid_liveness(pid: int) -> OwnerLiveness:
             return OwnerLiveness.ALIVE
         return OwnerLiveness.UNKNOWN
     return OwnerLiveness.ALIVE
+
+
+def _load_windows_kernel32() -> Any:
+    """Load the Win32 process and wait functions."""
+    import ctypes
+
+    return getattr(ctypes, "WinDLL")("kernel32", use_last_error=True)
+
+
+def _windows_last_error() -> int:
+    """Return the calling thread's saved Win32 error code."""
+    import ctypes
+
+    return ctypes.get_last_error()
+
+
+def _check_windows_pid_liveness(pid: int) -> OwnerLiveness:
+    """Probe a Windows process handle without signalling the process."""
+    import ctypes.wintypes as wintypes
+
+    synchronize = 0x00100000
+    wait_object_0 = 0x00000000
+    wait_timeout = 0x00000102
+    error_access_denied = 5
+    error_invalid_parameter = 87
+
+    if pid > 0xFFFFFFFF:
+        return OwnerLiveness.UNKNOWN
+    try:
+        kernel32 = _load_windows_kernel32()
+        kernel32.OpenProcess.argtypes = [
+            wintypes.DWORD,
+            wintypes.BOOL,
+            wintypes.DWORD,
+        ]
+        kernel32.OpenProcess.restype = wintypes.HANDLE
+        kernel32.WaitForSingleObject.argtypes = [wintypes.HANDLE, wintypes.DWORD]
+        kernel32.WaitForSingleObject.restype = wintypes.DWORD
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
+        handle = kernel32.OpenProcess(synchronize, False, pid)
+    except (AttributeError, OSError):
+        return OwnerLiveness.UNKNOWN
+
+    if not handle:
+        error = _windows_last_error()
+        if error == error_invalid_parameter:
+            return OwnerLiveness.DEAD
+        if error == error_access_denied:
+            return OwnerLiveness.ALIVE
+        return OwnerLiveness.UNKNOWN
+
+    try:
+        wait_result = kernel32.WaitForSingleObject(handle, 0)
+    except OSError:
+        return OwnerLiveness.UNKNOWN
+    finally:
+        kernel32.CloseHandle(handle)
+
+    if wait_result == wait_object_0:
+        return OwnerLiveness.DEAD
+    if wait_result == wait_timeout:
+        return OwnerLiveness.ALIVE
+    return OwnerLiveness.UNKNOWN
+
+
+def check_pid_liveness(pid: int) -> OwnerLiveness:
+    """Return whether *pid* is alive, dead, or unknown on this host.
+
+    Windows process handles are waited without signalling.  POSIX uses the
+    signal-zero existence probe.  Permission denial is treated as alive,
+    process-not-found as dead, and any other error as unknown.
+    """
+    if not isinstance(pid, int) or isinstance(pid, bool) or pid <= 0:
+        return OwnerLiveness.UNKNOWN
+    if os.name == "nt":
+        return _check_windows_pid_liveness(pid)
+    return _check_posix_pid_liveness(pid)
 
 
 def parse_cortex_lock_payload(raw: Any) -> Optional[CortexLockPayload]:

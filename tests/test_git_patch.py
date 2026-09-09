@@ -90,11 +90,11 @@ class TestGitPatch:
         target = tmp_path / "file.py"
         target.write_text("x")
         mock_root.return_value = (tmp_path, None)
-        captured: dict[str, str] = {}
+        captured: dict[str, bytes] = {}
 
         def _commit(*args, **kwargs):
             del kwargs
-            captured["diff"] = args[2].read_text()
+            captured["diff"] = args[2].read_bytes()
             return TransactionResult(
                 outcome=TransactionOutcome.COMMITTED,
                 exit_code=0,
@@ -107,7 +107,49 @@ class TestGitPatch:
 
         assert code == 0
         assert "Committed" in msg
-        assert captured["diff"] == "diff content\n"
+        assert captured["diff"] == b"diff content\n"
+
+    @pytest.mark.parametrize(
+        ("diff_content", "expected"),
+        [
+            ("diff content\n", b"diff content\n"),
+            ("diff content\r\n", b"diff content\n"),
+            ("one\rtwo\r\nthree", b"one\ntwo\nthree\n"),
+            ("diff caf\N{LATIN SMALL LETTER E WITH ACUTE}", b"diff caf\xc3\xa9\n"),
+        ],
+    )
+    @patch(f"{_PATCH_MOD}.commit_patch")
+    @patch(f"{_PATCH_MOD}.resolve_repo_root")
+    def test_temp_diff_writes_canonical_utf8_patch_bytes(
+        self,
+        mock_root,
+        mock_commit,
+        tmp_path: Path,
+        diff_content: str,
+        expected: bytes,
+    ) -> None:
+        target = tmp_path / "file.py"
+        target.write_text("x")
+        mock_root.return_value = (tmp_path, None)
+        captured: dict[str, bytes] = {}
+
+        def _commit(*args, **kwargs):
+            del kwargs
+            captured["diff"] = args[2].read_bytes()
+            return TransactionResult(
+                outcome=TransactionOutcome.COMMITTED,
+                exit_code=0,
+                message='Committed "fix: bug" with 1 file(s)',
+            )
+
+        mock_commit.side_effect = _commit
+
+        code, msg = git_patch(
+            "fix: bug", ["file.py"], diff_content, cwd=tmp_path
+        )
+
+        assert code == 0, msg
+        assert captured["diff"] == expected
 
     @patch(f"{_PATCH_MOD}.resolve_repo_root")
     def test_empty_diff(self, mock_root, tmp_path: Path) -> None:
@@ -165,6 +207,23 @@ class TestGitPatchIntegration:
         committed = _git("show", "HEAD:f.txt", cwd=repo).stdout
         assert committed == "LINE1-changed\nline2\nline3\nline4\nline5\n"
         assert "+LINE5-changed" in _git("diff", "--", "f.txt", cwd=repo).stdout
+        assert _artifacts(repo) == []
+
+    def test_crlf_api_patch_is_canonicalized_and_applies(
+        self, tmp_path: Path
+    ) -> None:
+        repo = self._base_repo(tmp_path)
+        target = repo / "f.txt"
+        target.write_text("LINE1-changed\nline2\nline3\nline4\nline5\n")
+        crlf_diff = _top_hunk().replace("\n", "\r\n")
+
+        code, msg = git_patch(
+            "fix: canonical patch", ["f.txt"], crlf_diff, cwd=repo
+        )
+
+        assert code == 0, msg
+        committed = _git("show", "HEAD:f.txt", cwd=repo).stdout
+        assert committed == "LINE1-changed\nline2\nline3\nline4\nline5\n"
         assert _artifacts(repo) == []
 
     def test_preserves_unrelated_staging_exactly(self, tmp_path: Path) -> None:
@@ -270,8 +329,9 @@ class TestGitPatchIntegration:
         _git("commit", "-qm", "add binary", cwd=repo)
         binary.write_bytes(b"\x00changed\xfe")
         diff = _git("diff", "--binary", "--", "blob.bin", cwd=repo).stdout
+        crlf_diff = diff.replace("\n", "\r\n")
 
-        code, msg = git_patch("fix: binary", ["blob.bin"], diff, cwd=repo)
+        code, msg = git_patch("fix: binary", ["blob.bin"], crlf_diff, cwd=repo)
 
         assert code == 0, msg
         committed = subprocess.run(
