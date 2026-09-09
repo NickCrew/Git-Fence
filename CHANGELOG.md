@@ -19,3 +19,5 @@ hand.
 - Add public result typing contracts and Python 3.9 and Windows CI coverage.
 - Document installation on macOS, WSL, and native Windows without placing registry
   credentials in commands or repository files.
+- Verify installed Git dispatch, validate repository Markdown links, and pin the
+  release engine used by CI.

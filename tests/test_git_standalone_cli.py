@@ -3,7 +3,10 @@
 from __future__ import annotations
 
 import json
+import os
+import shutil
 import subprocess
+import sysconfig
 from pathlib import Path
 
 import pytest
@@ -14,6 +17,31 @@ from git_atomic.transaction import (
     release_cortex_lock,
     resolve_active_index,
 )
+
+
+@pytest.mark.integration
+def test_git_dispatch_reaches_installed_cli_help() -> None:
+    scripts_directory = Path(sysconfig.get_path("scripts"))
+    installed_cli = shutil.which("git-atomic", path=str(scripts_directory))
+    assert installed_cli is not None
+    environment = os.environ.copy()
+    environment["PATH"] = os.pathsep.join(
+        [str(scripts_directory), environment.get("PATH", "")]
+    )
+
+    result = subprocess.run(
+        ["git", "atomic", "-h"],
+        capture_output=True,
+        check=False,
+        env=environment,
+        text=True,
+    )
+
+    assert result.returncode == 0, result.stderr
+    assert "usage: git-atomic" in result.stdout
+    assert "Commit complete intended files" in result.stdout
+    assert "Fetch under the shared transaction lock" in result.stdout
+    assert "Run as if started in PATH" in result.stdout
 
 
 @pytest.mark.unit

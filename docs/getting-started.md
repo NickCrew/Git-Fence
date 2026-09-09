@@ -139,7 +139,7 @@ Run these commands in Terminal, the WSL shell, or PowerShell:
 
 ```text
 git-atomic --version
-git atomic --help
+git atomic -h
 ```
 
 Both commands must succeed. If `uv` reports that its executable directory is not on
