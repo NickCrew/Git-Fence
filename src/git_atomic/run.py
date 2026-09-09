@@ -12,6 +12,8 @@ import subprocess
 from pathlib import Path
 from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Tuple
 
+from .results import GitCommandResult
+
 _DEFAULT_PROTECTED_BRANCHES: FrozenSet[str] = frozenset({"main", "master"})
 
 
@@ -20,7 +22,7 @@ def run_git(
     cwd: Optional[Path] = None,
     *,
     env: Optional[Mapping[str, str]] = None,
-) -> Tuple[int, str, str]:
+) -> GitCommandResult:
     """Run a git command and return ``(returncode, stdout, stderr)``.
 
     *cwd* defaults to :func:`Path.cwd` when ``None``.

@@ -45,8 +45,11 @@ python -m pytest
 
 ## Validation
 
-Every change runs the test suite. It is fast and has no network dependency: tests
-create throwaway repositories on disk and shell out to the real `git` binary.
+Every change runs the test suite on Linux with the standard Python 3.13 runtime and
+the minimum supported Python 3.9 runtime. A shared Windows runner exercises the
+platform-specific process, path, cleanup, and signal branches. Tests have no network
+dependency: they create throwaway repositories and shell out to the real `git`
+binary.
 
 ## Boundaries
 

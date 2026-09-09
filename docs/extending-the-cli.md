@@ -22,11 +22,13 @@ argument construction, but they cannot prove Git behavior.
 1. Put Git behavior in a focused module under `src/git_atomic/`.
 2. Reuse `run_git` and `resolve_repo_root`; do not create a second subprocess
    contract.
-3. Add the parser surface and output adapter in `standalone_cli.py`.
+3. Add the parser surface, output adapter, and `_COMMAND_HELP` metadata in
+   `standalone_cli.py`.
 4. Export the public function from `git_atomic.__init__` when it belongs to the
    package API.
 5. Add unit tests for validation branches and integration tests using real Git.
-6. Add the command and every option to [Command reference](command-reference.md).
+6. Run `uv run python scripts/generate_cli_reference.py` to regenerate the
+   [Command reference](command-reference.md). Do not edit that file by hand.
 7. Add a complete workflow when the command has more than one operational step.
 8. Run the focused tests, full suite, package build, and documentation checks.
 
@@ -60,11 +62,12 @@ The list can be correct while the actual Git contract is wrong.
 
 ```bash
 mise run install
+mise run docs-check
 mise run test
 mise run build
 git diff --check
 ```
 
-`mise run check` runs the maintained test and build gate after dependencies are
-installed. Inspect the built wheel to confirm package-facing documentation and
-modules are present when a change affects distribution.
+`mise run check` runs documentation drift, test, and build gates after dependencies
+are installed. Inspect the built wheel to confirm package modules are present and
+the source distribution to confirm repository documentation is included.

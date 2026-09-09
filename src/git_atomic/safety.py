@@ -5,9 +5,10 @@ from __future__ import annotations
 import functools
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Callable, Dict, Iterator, List, Optional, Tuple, TypeVar, cast
+from typing import Callable, Iterator, List, Optional, Tuple, TypeVar, cast
 
 from .run import run_git
+from .results import GitCommandResult, MutationPreflightState
 from .transaction import (
     TransactionInterrupted,
     _unfinished_git_operation,
@@ -42,7 +43,7 @@ def mutation_preflight(
     *,
     require_clean: bool = False,
     ignore_transaction_lock: bool = False,
-) -> Tuple[int, Dict[str, object]]:
+) -> Tuple[int, MutationPreflightState]:
     """Inspect shared mutation blockers without changing repository state."""
     active_index, index_error = resolve_active_index(repo_root)
     blockers: List[str] = []
@@ -139,7 +140,7 @@ def guarded_git_mutation(
     repo_root: Path,
     *,
     require_clean: bool = False,
-) -> Tuple[int, str, str]:
+) -> GitCommandResult:
     """Run Git while holding the shared transaction lock."""
     with mutation_guard(repo_root, require_clean=require_clean) as guard_error:
         if guard_error:

@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 from .run import run_git
+from .results import LockStatus, RepositoryStatus, TransactionPreview
 from .transaction import (
     OwnerLiveness,
     _unfinished_git_operation,
@@ -101,7 +102,7 @@ def _upstream_divergence(repo_root: Path) -> Tuple[str, Optional[int], Optional[
     return upstream, ahead, behind
 
 
-def lock_status(repo_root: Path) -> Tuple[int, Dict[str, Any]]:
+def lock_status(repo_root: Path) -> Tuple[int, LockStatus]:
     """Return versioned transaction lock and recovery-journal status."""
     active_index, err = resolve_active_index(repo_root)
     if err or active_index is None:
@@ -167,7 +168,7 @@ def lock_status(repo_root: Path) -> Tuple[int, Dict[str, Any]]:
     }
 
 
-def repository_status(repo_root: Path) -> Tuple[int, Dict[str, Any]]:
+def repository_status(repo_root: Path) -> Tuple[int, RepositoryStatus]:
     """Return versioned ordinary-Git and transaction status."""
     code, status = lock_status(repo_root)
     if code != 0:
@@ -218,7 +219,7 @@ def transaction_dry_run(
     repo_root: Path,
     cwd: Path,
     diff_content: Optional[str] = None,
-) -> Tuple[int, Dict[str, Any]]:
+) -> Tuple[int, TransactionPreview]:
     """Inspect transaction preconditions without acquiring locks or mutating Git."""
     active_index, err = resolve_active_index(repo_root)
     paths, path_err = canonicalize_repo_paths(files, cwd=cwd, repo_root=repo_root)

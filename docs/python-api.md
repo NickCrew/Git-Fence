@@ -43,6 +43,74 @@ callers on Python 3.9 can express the same annotations with `Optional`, `List`, 
   [Safety and recovery](safety-and-recovery.md). `git_commit` and `git_patch` also
   use the isolated-index transaction.
 
+## Result contracts
+
+These public typing contracts describe the existing tuple and dictionary return
+shapes. They do not change runtime values, so callers that unpack tuples continue to
+work.
+
+### `OperationResult`
+
+<!-- api:OperationResult -->
+
+`tuple[int, str]`, the `(exit_code, message)` result returned by high-level
+operations.
+
+### `GitCommandResult`
+
+<!-- api:GitCommandResult -->
+
+`tuple[int, str, str]`, the `(return_code, stdout, stderr)` result returned by
+low-level Git runners.
+
+### `MutationPreflightState`
+
+<!-- api:MutationPreflightState -->
+
+A `TypedDict` containing `ready`, `blockers`, `dirty_paths`, and `active_index`.
+
+### `OperationRecord`
+
+<!-- api:OperationRecord -->
+
+A `TypedDict` for versioned guarded-operation JSON. Collection commands may add
+typed `stashes` or `worktrees` arrays and worktree base-directory fields.
+
+### `LockStatus`
+
+<!-- api:LockStatus -->
+
+A `TypedDict` for the versioned transaction lock and recovery record returned by
+`lock_status`.
+
+### `RepositoryStatus`
+
+<!-- api:RepositoryStatus -->
+
+A `TypedDict` for the versioned repository, lock, recovery, change, and divergence
+record returned by `repository_status`.
+
+### `TransactionPreview`
+
+<!-- api:TransactionPreview -->
+
+A `TypedDict` for commit and patch dry-run results, including blockers, intended
+paths, starting state, and recovery artifacts.
+
+### `StashEntry`
+
+<!-- api:StashEntry -->
+
+A `TypedDict` containing the numeric stash `index`, canonical `ref`, commit `oid`,
+and reflog `subject`.
+
+### `WorktreeRecord`
+
+<!-- api:WorktreeRecord -->
+
+A `TypedDict` containing a worktree's path, revision, branch, state flags, and
+optional lock or prune reasons.
+
 ## Commit and patch operations
 
 ### `git_commit`
@@ -199,6 +267,22 @@ git_stash_list(*, cwd: Path | None = None) -> tuple[int, str]
 ```
 
 Returns Git's stash listing as the message, or `No stash entries` when empty.
+
+### `git_stash_entries`
+
+<!-- api:git_stash_entries -->
+
+```python
+git_stash_entries(
+    *,
+    cwd: Path | None = None,
+) -> tuple[int, list[StashEntry], str]
+```
+
+Returns `(exit_code, entries, error)`. Successful calls return a possibly empty list
+and an empty error string. Failed calls return a nonzero code, an empty list, and an
+error message. Use this function when Python callers need structured stash data;
+`git_stash_list` remains compatible with its human-readable tuple result.
 
 ### `git_stash_drop`
 

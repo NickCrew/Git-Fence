@@ -26,17 +26,245 @@ from .fetch import git_fetch
 from .merge import git_merge_ff_only
 from .patch import git_patch
 from .push import git_push
+from .results import OperationRecord
 from .run import resolve_repo_root
-from .stash import git_stash_apply, git_stash_drop, git_stash_list, git_stash_save
+from .stash import (
+    git_stash_apply,
+    git_stash_drop,
+    git_stash_entries,
+    git_stash_list,
+    git_stash_save,
+)
 from .worktree import (
     worktree_add,
     worktree_clear_base_dir,
+    worktree_discover,
     worktree_get_base_dir,
     worktree_list,
     worktree_prune,
     worktree_remove,
     worktree_set_base_dir,
 )
+
+
+_COMMON_ARGUMENT_HELP = {
+    "dry_run": "Validate and preview without performing the mutation",
+    "json": "Emit a versioned JSON record",
+    "confirm": "Confirm an operation that can discard or recover state",
+    "force": "Permit the command-specific forced behavior",
+}
+
+_COMMAND_HELP = {
+    "status": (
+        "Inspect repository transaction state",
+        "Inspect ordinary repository state, transaction artifacts, and recovery needs.",
+        "git atomic status --json",
+        {"json": "Emit versioned repository-state JSON"},
+    ),
+    "commit": (
+        "Commit complete intended files",
+        "Commit only complete explicit files through an isolated index. "
+        "Directories and . are rejected; deleted tracked files are accepted.",
+        'git atomic commit "fix(parser): reject empty input" src/parser.py',
+        {"message": "Commit message", "files": "Repository files to commit"},
+    ),
+    "patch": (
+        "Commit intended patch hunks",
+        "Apply patch text to an isolated index and restrict it to explicit files. "
+        "Empty patches and intended paths with existing staging are rejected.",
+        'git atomic patch "fix(parser): reject empty input" src/parser.py --diff change.diff',
+        {
+            "message": "Commit message",
+            "files": "Allowed repository files",
+            "diff_files": "Patch file, or - for standard input; repeatable",
+        },
+    ),
+    "push": (
+        "Push with protected-branch checks",
+        "Push a branch or refspec under the shared lock. Deletion and wildcard "
+        "refspecs are rejected. Unconditional force is rejected, and lease force is "
+        "blocked for protected destinations. Native push is guarded, not an "
+        "isolated-index transaction; dry-run may contact the remote.",
+        "git atomic push --set-upstream origin feature/example",
+        {
+            "remote": "Remote name; defaults to the tracking remote",
+            "branch": "Local branch or explicit non-deleting refspec",
+            "force": "Rejected; use --force-with-lease",
+            "force_with_lease": "Use Git's stale-lease guard",
+            "set_upstream": "Record tracking configuration",
+        },
+    ),
+    "fetch": (
+        "Fetch under the shared transaction lock",
+        "Fetch remote refs while excluding concurrent git-atomic mutations. Native "
+        "fetch is guarded, not an isolated-index transaction; dry-run may contact "
+        "the remote.",
+        "git atomic fetch origin --prune",
+        {
+            "remote": "Remote name; defaults to the tracking remote",
+            "refspec": "Optional refspec to fetch",
+            "prune": "Prune deleted remote refs",
+        },
+    ),
+    "merge": (
+        "Fast-forward a clean working tree",
+        "Advance HEAD only when the working tree is clean and the update is a "
+        "fast-forward. Merge commits and conflict-producing modes are unsupported.",
+        "git atomic merge origin/main --dry-run",
+        {"ref": "Commit or ref to fast-forward to", "ff_only": "Require fast-forward (always on)"},
+    ),
+    "stash": (
+        "Safe stash operations",
+        "Save, list, apply, or explicitly drop stash entries.",
+        "git atomic stash list --json",
+        {},
+    ),
+    "stash save": (
+        "Save local changes",
+        "Save current changes as a stash entry.",
+        'git atomic stash save "wip: parser"',
+        {"message": "Optional stash message"},
+    ),
+    "stash apply": (
+        "Apply a stash entry",
+        "Apply an entry without dropping it. The default index is 0.",
+        "git atomic stash apply 0 --dry-run",
+        {"index": "Stash index; defaults to 0"},
+    ),
+    "stash list": (
+        "List stash entries",
+        "List stash entries without mutation.",
+        "git atomic stash list --json",
+        {"json": "Emit structured stash JSON"},
+    ),
+    "stash drop": (
+        "Drop a stash entry",
+        "Drop one entry after explicit confirmation. Dry-run does not require confirmation.",
+        "git atomic stash drop 0 --confirm",
+        {"index": "Stash index; defaults to 0"},
+    ),
+    "branch": (
+        "Safe branch operations",
+        "Create or safely switch local branches.",
+        "git atomic branch create feature/example --from main",
+        {},
+    ),
+    "branch create": (
+        "Create a local branch",
+        "Create a local branch without switching worktrees.",
+        "git atomic branch create feature/example --from main",
+        {"name": "New branch name", "from_ref": "Starting ref; defaults to HEAD"},
+    ),
+    "branch switch": (
+        "Switch local branches",
+        "Switch to an existing branch only from a clean working tree.",
+        "git atomic branch switch feature/example --dry-run",
+        {"name": "Existing local branch"},
+    ),
+    "worktree": (
+        "Ordinary Git worktree operations",
+        "List, add, remove, prune, or configure linked worktrees.",
+        "git atomic worktree list --json",
+        {},
+    ),
+    "worktree list": (
+        "List worktrees",
+        "List linked worktrees and their state.",
+        "git atomic worktree list --json",
+        {"json": "Emit structured worktree JSON"},
+    ),
+    "worktree add": (
+        "Add a linked worktree",
+        "Check out an existing branch or create a branch in a linked worktree. The "
+        "configured base directory supplies the default path.",
+        "git atomic worktree add feature/example --base main",
+        {
+            "branch": "Branch to check out or create",
+            "path": "Explicit worktree path",
+            "base": "Base ref for a new branch",
+            "force": "Pass --force to Git",
+        },
+    ),
+    "worktree remove": (
+        "Remove a linked worktree",
+        "Remove a linked worktree by path or branch while protecting the main "
+        "worktree. Forced removal requires confirmation because it can discard "
+        "changes.",
+        "git atomic worktree remove feature/example --dry-run",
+        {
+            "target": "Worktree path or branch",
+            "force": "Permit removal with local changes",
+            "confirm": "Confirm forced removal",
+        },
+    ),
+    "worktree prune": (
+        "Prune stale worktree records",
+        "Ask Git to remove stale linked-worktree administrative records.",
+        "git atomic worktree prune --dry-run --verbose",
+        {"verbose": "Show pruned records"},
+    ),
+    "worktree dir": (
+        "Manage the worktree base directory",
+        "Show, set, or clear the local worktree base-directory configuration.",
+        "git atomic worktree dir .worktrees",
+        {"path": "New base directory", "clear": "Clear the configured base directory"},
+    ),
+    "lock": (
+        "Inspect and recover transaction locks",
+        "Inspect transaction artifacts, break stale locks, or recover durable journals.",
+        "git atomic lock status --json",
+        {},
+    ),
+    "lock status": (
+        "Inspect lock and recovery state",
+        "Inspect the active index, transaction lock, Git index lock, and recovery journal.",
+        "git atomic lock status --json",
+        {"json": "Emit versioned lock-state JSON"},
+    ),
+    "lock break": (
+        "Break a stale transaction lock",
+        "Remove only a confirmed, provably stale transaction lock without a recovery "
+        "journal. Live and indeterminate owners are refused.",
+        "git atomic lock break --dry-run",
+        {},
+    ),
+    "lock recover": (
+        "Recover an interrupted transaction",
+        "Verify and reconcile a durable transaction journal after interruption. "
+        "Recovery validates repository, index, HEAD, and prepared state before "
+        "mutation.",
+        "git atomic lock recover --dry-run --json",
+        {},
+    ),
+}
+
+
+def _enrich_parser(parser: argparse.ArgumentParser, prefix: str = "") -> None:
+    """Apply shared help and documentation metadata to an argparse tree."""
+    if prefix:
+        _summary, description, example, argument_help = _COMMAND_HELP[prefix]
+        parser.description = description
+        parser.epilog = f"Example:\n  {example}"
+        parser.formatter_class = argparse.RawDescriptionHelpFormatter
+    else:
+        argument_help = {}
+
+    for action in parser._actions:
+        choices = getattr(action, "choices", None)
+        if choices:
+            for choice_action in action._choices_actions:
+                command = f"{prefix} {choice_action.dest}".strip()
+                choice_action.help = _COMMAND_HELP[command][0]
+            for name, child in choices.items():
+                _enrich_parser(child, f"{prefix} {name}".strip())
+            continue
+        if action.dest == "help":
+            continue
+        help_text = argument_help.get(action.dest) or _COMMON_ARGUMENT_HELP.get(
+            action.dest
+        )
+        if help_text:
+            action.help = help_text
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -162,6 +390,7 @@ def build_parser() -> argparse.ArgumentParser:
     lock_recover.add_argument("--confirm", action="store_true")
     lock_recover.add_argument("--dry-run", action="store_true")
     lock_recover.add_argument("--json", action="store_true")
+    _enrich_parser(parser)
     return parser
 
 
@@ -203,7 +432,7 @@ def _operation_json(
     cwd: Path,
     dry_run: bool = False,
     starting_head: str = "",
-) -> Dict[str, Any]:
+) -> OperationRecord:
     repo_root, _error = _repository(cwd)
     status: Dict[str, Any] = {}
     if repo_root is not None:
@@ -248,6 +477,48 @@ def _emit_operation(
             ),
         )
     return _emit(code, message)
+
+
+def _emit_stash_list(*, cwd: Path, as_json: bool) -> int:
+    if not as_json:
+        return _emit_operation(
+            "stash.list", git_stash_list(cwd=cwd), cwd=cwd, as_json=False
+        )
+    code, entries, error = git_stash_entries(cwd=cwd)
+    message = error or (f"Found {len(entries)} stash entry(s)")
+    record = _operation_json("stash.list", code, message, cwd=cwd)
+    record["stashes"] = entries
+    return _emit_json(code, record)
+
+
+def _emit_worktree_list(*, cwd: Path, as_json: bool) -> int:
+    if not as_json:
+        return _emit_operation(
+            "worktree.list", worktree_list(cwd=cwd), cwd=cwd, as_json=False
+        )
+    repo_root, worktrees, error = worktree_discover(cwd)
+    code = 1 if error or repo_root is None else 0
+    message = error or f"Found {len(worktrees)} worktree(s)"
+    record = _operation_json("worktree.list", code, message, cwd=cwd)
+    record["worktrees"] = [
+        {
+            "path": str(entry.path),
+            "head": entry.head,
+            "branch": entry.branch,
+            "locked": entry.locked,
+            "prunable": entry.prunable,
+            "detached": entry.detached,
+            "is_main": entry.is_main,
+            "lock_reason": entry.lock_reason,
+            "prune_reason": entry.prune_reason,
+        }
+        for entry in worktrees
+    ]
+    base_dir, source, base_error = worktree_get_base_dir(cwd=cwd)
+    if base_error is None and base_dir is not None:
+        record["base_directory"] = str(base_dir)
+        record["base_directory_source"] = source or ""
+    return _emit_json(code, record)
 
 
 def _mutation_json(
@@ -460,12 +731,7 @@ def main(argv: Optional[List[str]] = None) -> int:
             result = git_stash_apply(args.index, dry_run=args.dry_run, cwd=cwd)
             operation = "stash.apply"
         if args.stash_command == "list":
-            return _emit_operation(
-                "stash.list",
-                git_stash_list(cwd=cwd),
-                cwd=cwd,
-                as_json=args.json,
-            )
+            return _emit_stash_list(cwd=cwd, as_json=args.json)
         if args.stash_command == "drop":
             result = git_stash_drop(
                 args.index,
@@ -502,12 +768,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         )
     if command == "worktree":
         if args.worktree_command == "list":
-            return _emit_operation(
-                "worktree.list",
-                worktree_list(cwd=cwd),
-                cwd=cwd,
-                as_json=args.json,
-            )
+            return _emit_worktree_list(cwd=cwd, as_json=args.json)
         if args.worktree_command == "add":
             result = worktree_add(
                 args.branch,

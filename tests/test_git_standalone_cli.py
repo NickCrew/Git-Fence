@@ -38,6 +38,106 @@ class TestStandaloneParser:
             "lock",
         }
 
+    def test_command_help_explains_arguments_safety_and_example(self) -> None:
+        parser = build_parser()
+        commands = next(
+            item for item in parser._actions if getattr(item, "choices", None)
+        )
+        help_text = commands.choices["push"].format_help()
+
+        assert "Remote name; defaults to the tracking remote" in help_text
+        assert "Unconditional force is rejected" in help_text
+        assert "git atomic push --set-upstream origin feature/example" in help_text
+
+    def test_stash_list_json_returns_structured_entries(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "config", "user.name", "Test User"], cwd=tmp_path, check=True)
+        subprocess.run(
+            ["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True
+        )
+        target = tmp_path / "file.txt"
+        target.write_text("one\n", encoding="utf-8")
+        subprocess.run(["git", "add", "file.txt"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "commit", "-qm", "initial"], cwd=tmp_path, check=True)
+        target.write_text("two\n", encoding="utf-8")
+        subprocess.run(["git", "stash", "push", "-qm", "wip"], cwd=tmp_path, check=True)
+        monkeypatch.chdir(tmp_path)
+
+        assert main(["stash", "list", "--json"]) == 0
+        result = json.loads(capsys.readouterr().out)
+
+        assert result["message"] == "Found 1 stash entry(s)"
+        assert result["stashes"][0]["index"] == 0
+        assert result["stashes"][0]["ref"] == "stash@{0}"
+        assert result["stashes"][0]["oid"]
+        assert result["stashes"][0]["subject"] == "On main: wip"
+
+    def test_worktree_list_json_returns_structured_entries(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "config", "user.name", "Test User"], cwd=tmp_path, check=True)
+        subprocess.run(
+            ["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True
+        )
+        target = tmp_path / "file.txt"
+        target.write_text("one\n", encoding="utf-8")
+        subprocess.run(["git", "add", "file.txt"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "commit", "-qm", "initial"], cwd=tmp_path, check=True)
+        monkeypatch.chdir(tmp_path)
+
+        assert main(["worktree", "list", "--json"]) == 0
+        result = json.loads(capsys.readouterr().out)
+
+        assert result["message"] == "Found 1 worktree(s)"
+        assert result["base_directory"] == str(tmp_path / ".worktrees")
+        assert result["base_directory_source"] == "auto"
+        assert result["worktrees"] == [
+            {
+                "branch": "main",
+                "detached": False,
+                "head": result["ending_head"],
+                "is_main": True,
+                "lock_reason": None,
+                "locked": False,
+                "path": str(tmp_path),
+                "prunable": False,
+                "prune_reason": None,
+            }
+        ]
+
+    @pytest.mark.parametrize(
+        ("arguments", "collection"),
+        [
+            (["stash", "list", "--json"], "stashes"),
+            (["worktree", "list", "--json"], "worktrees"),
+        ],
+    )
+    def test_collection_json_failure_remains_structured(
+        self,
+        arguments: list[str],
+        collection: str,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        monkeypatch.chdir(tmp_path)
+
+        assert main(arguments) == 1
+        result = json.loads(capsys.readouterr().out)
+
+        assert result["outcome"] == "rejected"
+        assert result["exit_code"] == 1
+        assert result[collection] == []
+
     def test_status_json_uses_versioned_contract(
         self,
         tmp_path: Path,

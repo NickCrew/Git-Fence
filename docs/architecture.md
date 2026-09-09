@@ -15,6 +15,7 @@ if HEAD still has the value observed at the start.
 | `patch.py` | Patch input handling and transaction dispatch. |
 | `transaction.py` | Locks, isolated indexes, commit creation, compare-and-swap publication, cleanup, and recovery. |
 | `diagnostics.py` | Status, divergence, dry-run inspection, stale-lock handling, and recovery adapters. |
+| `results.py` | Public tuple aliases and structured-result typing contracts. |
 | `safety.py` | Shared mutation preflight and lock wrapper for ordinary Git mutations. |
 | `push.py`, `fetch.py`, `merge.py` | Remote publication, fetch, and clean fast-forward behavior. |
 | `stash.py`, `branch.py`, `worktree.py` | Narrow safety wrappers around ordinary Git commands. |

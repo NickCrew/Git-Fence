@@ -7,8 +7,10 @@ Defaults to ``apply`` over ``pop`` (keeps the stash entry).
 from __future__ import annotations
 
 from pathlib import Path
+import re
 from typing import List, Optional, Tuple
 
+from .results import StashEntry
 from .run import resolve_repo_root, run_git
 from .safety import guarded_git_mutation, mutation_preflight, signal_safe_operation
 
@@ -102,6 +104,41 @@ def git_stash_list(*, cwd: Optional[Path] = None) -> Tuple[int, str]:
     if not result:
         return 0, "No stash entries"
     return 0, result
+
+
+def git_stash_entries(
+    *, cwd: Optional[Path] = None
+) -> Tuple[int, List[StashEntry], str]:
+    """Return structured stash entries and an error message when unsuccessful."""
+    repo_root, err = resolve_repo_root(cwd)
+    if err or repo_root is None:
+        return 1, [], err or "Not a git repository"
+
+    code, out, list_err = run_git(
+        ["stash", "list", "--format=%gd%x00%H%x00%gs"], repo_root
+    )
+    if code != 0:
+        detail = (list_err or out or "").strip()
+        return 1, [], f"Stash list failed: {detail}"
+
+    entries: List[StashEntry] = []
+    for line in out.splitlines():
+        parts = line.split("\0", 2)
+        if len(parts) != 3:
+            return 1, [], "Stash list returned an unsupported record"
+        ref, oid, subject = parts
+        match = re.fullmatch(r"stash@\{(\d+)\}", ref)
+        if match is None:
+            return 1, [], f"Stash list returned an unsupported ref: {ref}"
+        entries.append(
+            {
+                "index": int(match.group(1)),
+                "ref": ref,
+                "oid": oid,
+                "subject": subject,
+            }
+        )
+    return 0, entries, ""
 
 
 @signal_safe_operation

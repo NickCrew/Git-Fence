@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import re
 import shlex
+import subprocess
+import sys
 from pathlib import Path
 from typing import Iterator, Tuple
 
@@ -60,8 +62,19 @@ def test_command_reference_covers_every_parser_and_option() -> None:
             for option in action.option_strings:
                 if option not in {"-h", "--help"}:
                     assert option in section, (
-                        f"{command} option {option} is missing from its reference section"
-                    )
+                    f"{command} option {option} is missing from its reference section"
+                )
+
+
+@pytest.mark.unit
+def test_every_command_argument_has_terminal_help() -> None:
+    for command, parser in _command_parsers():
+        assert parser.description, f"{command} has no help description"
+        assert parser.epilog, f"{command} has no help example"
+        for action in parser._actions:
+            if action.dest == "help" or getattr(action, "choices", None):
+                continue
+            assert action.help, f"{command} argument {action.dest} has no help text"
 
 
 @pytest.mark.unit
@@ -88,3 +101,15 @@ def test_python_api_reference_covers_exactly_the_public_exports() -> None:
 
     assert len(documented) == len(set(documented)), "duplicate Python API markers"
     assert set(documented) == set(git_atomic.__all__)
+
+
+@pytest.mark.unit
+def test_generated_command_reference_is_current() -> None:
+    result = subprocess.run(
+        [sys.executable, str(ROOT / "scripts" / "generate_cli_reference.py"), "--check"],
+        cwd=ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr

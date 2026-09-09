@@ -19,6 +19,17 @@ from .fetch import git_fetch
 from .merge import git_merge_ff_only
 from .patch import git_patch
 from .push import git_push
+from .results import (
+    GitCommandResult,
+    LockStatus,
+    MutationPreflightState,
+    OperationRecord,
+    OperationResult,
+    RepositoryStatus,
+    StashEntry,
+    TransactionPreview,
+    WorktreeRecord,
+)
 from .run import (
     check_dirty_tree,
     get_current_branch,
@@ -33,7 +44,13 @@ from .safety import (
     mutation_preflight,
     signal_safe_operation,
 )
-from .stash import git_stash_apply, git_stash_drop, git_stash_list, git_stash_save
+from .stash import (
+    git_stash_apply,
+    git_stash_drop,
+    git_stash_entries,
+    git_stash_list,
+    git_stash_save,
+)
 from .validate import check_atomicity, validate_commit_message
 from .worktree import (
     WorktreeInfo,
@@ -63,6 +80,16 @@ __all__ = [
     # validate
     "validate_commit_message",
     "check_atomicity",
+    # result contracts
+    "OperationResult",
+    "GitCommandResult",
+    "LockStatus",
+    "MutationPreflightState",
+    "OperationRecord",
+    "RepositoryStatus",
+    "TransactionPreview",
+    "StashEntry",
+    "WorktreeRecord",
     # commit / patch
     "git_commit",
     "git_patch",
@@ -79,6 +106,7 @@ __all__ = [
     "git_stash_save",
     "git_stash_apply",
     "git_stash_list",
+    "git_stash_entries",
     "git_stash_drop",
     # branch
     "git_branch_create",

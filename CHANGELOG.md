@@ -14,3 +14,6 @@ hand.
   selection with `-C`, richer status diagnostics, and safer worktree removal.
 - Replace mocked command coverage with real Git repository and bare-remote tests.
 - Document the supported Python API and check its exported-symbol coverage.
+- Generate the command reference from richer terminal-help metadata.
+- Return structured stash and worktree collections in JSON output.
+- Add public result typing contracts and Python 3.9 and Windows CI coverage.

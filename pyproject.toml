@@ -30,7 +30,7 @@ dev = ["pytest>=7.0"]
 packages = ["src/git_atomic"]
 
 [tool.hatch.build.targets.sdist]
-include = ["README.md", "docs", "pyproject.toml", "src/git_atomic", "tests"]
+include = ["README.md", "docs", "pyproject.toml", "scripts", "src/git_atomic", "tests"]
 
 [tool.pytest.ini_options]
 minversion = "7.0"

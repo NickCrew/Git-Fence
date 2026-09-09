@@ -121,6 +121,18 @@ record when `--json` is present:
 A successful execution uses `succeeded`; a successful dry run uses `ready`; a
 failed preflight or operation uses `rejected`.
 
+### Structured collection records
+
+`stash list --json` adds a `stashes` array. Each entry contains `index`, `ref`,
+`oid`, and `subject`. An empty stash list returns an empty array.
+
+`worktree list --json` adds `base_directory`, `base_directory_source`, and a
+`worktrees` array. Each worktree contains its path, HEAD, branch, lock and prune
+state, detached state, and whether it is the main worktree.
+
+These fields are structured values. The accompanying `message` is for people and
+must not be parsed by automation.
+
 ## Shell example
 
 This example requires `jq` and refuses to proceed when cleanup is incomplete:

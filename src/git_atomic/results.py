@@ -1,0 +1,106 @@
+"""Public typing contracts for git-atomic results."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, Optional, Tuple, TypedDict
+
+OperationResult = Tuple[int, str]
+GitCommandResult = Tuple[int, str, str]
+
+
+class MutationPreflightState(TypedDict):
+    """Structured result returned by :func:`mutation_preflight`."""
+
+    ready: bool
+    blockers: List[str]
+    dirty_paths: List[str]
+    active_index: str
+
+
+class StashEntry(TypedDict):
+    """One stash entry returned in structured CLI output."""
+
+    index: int
+    ref: str
+    oid: str
+    subject: str
+
+
+class WorktreeRecord(TypedDict):
+    """One worktree entry returned in structured CLI output."""
+
+    path: str
+    head: str
+    branch: Optional[str]
+    locked: bool
+    prunable: bool
+    detached: bool
+    is_main: bool
+    lock_reason: Optional[str]
+    prune_reason: Optional[str]
+
+
+class OperationRecord(TypedDict, total=False):
+    """Versioned JSON record emitted for guarded operations."""
+
+    schema_version: int
+    operation: str
+    repository_root: str
+    outcome: str
+    exit_code: int
+    message: str
+    starting_head: str
+    ending_head: str
+    cleanup_complete: bool
+    stashes: List[StashEntry]
+    worktrees: List[WorktreeRecord]
+    base_directory: str
+    base_directory_source: str
+
+
+class LockStatus(TypedDict, total=False):
+    """Versioned transaction lock and recovery status contract."""
+
+    schema_version: int
+    repository_root: str
+    active_index: str
+    git_index_lock: Dict[str, Any]
+    lock: Dict[str, Any]
+    recovery: Dict[str, Any]
+    error: str
+
+
+class RepositoryStatus(LockStatus, total=False):
+    """Versioned repository and transaction status contract."""
+
+    head: str
+    head_ref: str
+    staged_change_count: int
+    working_tree_change_count: int
+    working_tree_paths: List[str]
+    unmerged_paths: List[str]
+    unfinished_operation: str
+    upstream: str
+    ahead: Optional[int]
+    behind: Optional[int]
+    recommended_action: str
+    cleanup_complete: bool
+
+
+class TransactionPreview(TypedDict, total=False):
+    """Versioned dry-run contract for commit and patch transactions."""
+
+    schema_version: int
+    operation: str
+    outcome: str
+    error: str
+    repository_root: str
+    active_index: str
+    starting_head: str
+    starting_head_ref: str
+    starting_index_fingerprint: str
+    intended_paths: List[str]
+    unrelated_staged_change_count: int
+    blockers: List[str]
+    cleanup_complete: bool
+    recovery_artifacts: List[str]
