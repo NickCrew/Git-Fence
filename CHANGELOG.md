@@ -13,3 +13,4 @@ hand.
 - Add shared mutation preflight, consistent JSON and dry-run output, repository
   selection with `-C`, richer status diagnostics, and safer worktree removal.
 - Replace mocked command coverage with real Git repository and bare-remote tests.
+- Document the supported Python API and check its exported-symbol coverage.

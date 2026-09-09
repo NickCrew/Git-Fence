@@ -1,0 +1,685 @@
+# Python API
+
+The names exported directly from `git_atomic` form the supported Python API.
+Import from the package root rather than from implementation modules:
+
+```python
+from git_atomic import git_commit, repository_status
+```
+
+Names that are only available from modules such as `git_atomic.transaction` are
+implementation details and may change without notice. The package is pre-1.0, so
+incompatible changes to the supported API may occur in a minor release and will be
+recorded in the changelog.
+
+## Install for Python use
+
+Install the same package used by the command-line interface:
+
+```bash
+python -m pip install git-atomic \
+  --index-url "https://example.invalid"
+```
+
+The API requires Python 3.9 or newer and an installed `git` executable.
+Signatures below use `X | None` and built-in collection types as compact notation;
+callers on Python 3.9 can express the same annotations with `Optional`, `List`, and
+`Tuple` from `typing`.
+
+## Common conventions
+
+- `cwd` accepts a `pathlib.Path` and defaults to the current directory. It may be
+  the repository root or a directory inside the repository.
+- High-level operations return `(exit_code, message)`. Treat any nonzero code as a
+  failure and display or log the message.
+- Inspection functions return an exit code plus structured data. Their dictionaries
+  include `schema_version` when they are intended for automation.
+- Mutation functions return failures as values instead of raising them for ordinary
+  validation and Git errors. Programmer errors and exceptional process conditions
+  may still raise Python exceptions.
+- `dry_run=True` validates without performing the requested mutation. Push and fetch
+  dry runs use Git's native preview and may contact the remote.
+- Mutating operations share the transaction lock described in
+  [Safety and recovery](safety-and-recovery.md). `git_commit` and `git_patch` also
+  use the isolated-index transaction.
+
+## Commit and patch operations
+
+### `git_commit`
+
+<!-- api:git_commit -->
+
+```python
+git_commit(
+    message: str,
+    files: list[str],
+    *,
+    force_lock: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Commits the complete contents of explicit repository files through an isolated
+index. Directories and `.` are rejected. Existing unrelated staging is preserved.
+`force_lock=True` may replace a provably stale transaction lock, but never removes
+Git's `index.lock`.
+
+```python
+from pathlib import Path
+from git_atomic import git_commit
+
+code, message = git_commit(
+    "fix(parser): reject empty input",
+    ["src/parser.py", "tests/test_parser.py"],
+    cwd=Path.cwd(),
+)
+if code != 0:
+    raise RuntimeError(message)
+```
+
+### `git_patch`
+
+<!-- api:git_patch -->
+
+```python
+git_patch(
+    message: str,
+    files: list[str],
+    diff_content: str,
+    *,
+    force_lock: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Applies patch text to an isolated index and commits it. Every path in the patch must
+appear in `files`. Intended paths with existing staged changes are rejected.
+
+## Remote and integration operations
+
+### `git_push`
+
+<!-- api:git_push -->
+
+```python
+git_push(
+    remote: str | None = None,
+    branch: str | None = None,
+    *,
+    force: bool = False,
+    force_with_lease: bool = False,
+    set_upstream: bool = False,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Pushes a branch or refspec under the shared mutation lock. An omitted remote and
+destination are derived from current-branch tracking configuration. Unconditional
+force, deletion refspecs, wildcard refspecs, and lease force to configured protected
+branches are rejected. `force=True` always returns an error; use
+`force_with_lease=True` where policy permits it.
+
+### `git_fetch`
+
+<!-- api:git_fetch -->
+
+```python
+git_fetch(
+    remote: str | None = None,
+    refspec: str | None = None,
+    *,
+    prune: bool = False,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Fetches from an explicit remote, or the current branch's tracking remote, under the
+shared mutation lock. `prune=True` removes stale remote-tracking refs according to
+Git's fetch behavior.
+
+### `git_merge_ff_only`
+
+<!-- api:git_merge_ff_only -->
+
+```python
+git_merge_ff_only(
+    ref: str,
+    *,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Fast-forwards a clean working tree to `ref`. It rejects unresolved refs, dirty
+working trees, unfinished Git operations, unmerged paths, and any update that would
+require a merge commit or conflict resolution.
+
+## Stash operations
+
+### `git_stash_save`
+
+<!-- api:git_stash_save -->
+
+```python
+git_stash_save(
+    message: str | None = None,
+    *,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Saves current changes with an optional message. A successful no-op reports that
+there are no local changes to stash.
+
+### `git_stash_apply`
+
+<!-- api:git_stash_apply -->
+
+```python
+git_stash_apply(
+    index: int = 0,
+    *,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Applies `stash@{index}` while retaining the stash entry. Negative and missing stash
+indexes are rejected.
+
+### `git_stash_list`
+
+<!-- api:git_stash_list -->
+
+```python
+git_stash_list(*, cwd: Path | None = None) -> tuple[int, str]
+```
+
+Returns Git's stash listing as the message, or `No stash entries` when empty.
+
+### `git_stash_drop`
+
+<!-- api:git_stash_drop -->
+
+```python
+git_stash_drop(
+    index: int = 0,
+    *,
+    confirm: bool = False,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Drops `stash@{index}`. Execution requires `confirm=True`; a dry run does not.
+
+## Branch operations
+
+### `git_branch_create`
+
+<!-- api:git_branch_create -->
+
+```python
+git_branch_create(
+    name: str,
+    *,
+    from_ref: str | None = None,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Creates a local branch without switching the current worktree. The branch starts at
+HEAD unless `from_ref` is supplied.
+
+### `git_branch_switch`
+
+<!-- api:git_branch_switch -->
+
+```python
+git_branch_switch(
+    name: str,
+    *,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Switches to an existing local branch. The operation requires a clean working tree.
+
+## Worktree operations
+
+### `WorktreeInfo`
+
+<!-- api:WorktreeInfo -->
+
+```python
+WorktreeInfo(
+    path: Path,
+    head: str,
+    branch: str | None,
+    locked: bool,
+    prunable: bool,
+    detached: bool,
+    is_main: bool,
+    lock_reason: str | None = None,
+    prune_reason: str | None = None,
+)
+```
+
+A dataclass describing one worktree. `branch` is the short local branch name when
+available. `head` is the checked-out commit object ID. Lock and prune reasons are
+populated when Git reports them.
+
+### `worktree_discover`
+
+<!-- api:worktree_discover -->
+
+```python
+worktree_discover(
+    cwd: Path | None = None,
+) -> tuple[Path | None, list[WorktreeInfo], str | None]
+```
+
+Returns `(repository_root, worktrees, error)`. On failure, the root is `None`, the
+worktree list is empty, and `error` contains the diagnostic message.
+
+### `worktree_list`
+
+<!-- api:worktree_list -->
+
+```python
+worktree_list(cwd: Path | None = None) -> tuple[int, str]
+```
+
+Returns a human-readable listing with worktree paths, branches, HEADs, lock state,
+and the selected worktree base directory.
+
+### `worktree_add`
+
+<!-- api:worktree_add -->
+
+```python
+worktree_add(
+    branch: str,
+    *,
+    path: str | None = None,
+    base: str | None = None,
+    force: bool = False,
+    ensure_gitignore: bool = True,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Adds a worktree for an existing branch or creates a new branch and worktree. Without
+`path`, the target is derived from the configured base directory and branch name.
+`base` applies only to a newly created branch. When the derived base is inside the
+repository, `ensure_gitignore=True` adds it to `.gitignore` if necessary.
+
+### `worktree_remove`
+
+<!-- api:worktree_remove -->
+
+```python
+worktree_remove(
+    target: str,
+    *,
+    force: bool = False,
+    confirm: bool = False,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Removes a linked worktree selected by branch or path. It refuses the main worktree.
+Forced execution requires `confirm=True` because it may discard local changes.
+
+### `worktree_prune`
+
+<!-- api:worktree_prune -->
+
+```python
+worktree_prune(
+    *,
+    dry_run: bool = False,
+    verbose: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Prunes stale worktree administrative records. Use `dry_run=True` to ask Git what it
+would remove before execution.
+
+### `worktree_default_path`
+
+<!-- api:worktree_default_path -->
+
+```python
+worktree_default_path(
+    branch: str,
+    cwd: Path | None = None,
+) -> tuple[Path | None, str | None]
+```
+
+Returns the derived path for `branch`, or `(None, error)` when the repository or
+branch path cannot be resolved. This function does not create the directory.
+
+### `worktree_get_base_dir`
+
+<!-- api:worktree_get_base_dir -->
+
+```python
+worktree_get_base_dir(
+    cwd: Path | None = None,
+) -> tuple[Path | None, str | None, str | None]
+```
+
+Returns `(base_directory, source, error)`. `source` identifies whether the value is
+configured or selected by the default-directory policy.
+
+### `worktree_set_base_dir`
+
+<!-- api:worktree_set_base_dir -->
+
+```python
+worktree_set_base_dir(
+    base_dir: str,
+    cwd: Path | None = None,
+    *,
+    dry_run: bool = False,
+) -> tuple[int, str]
+```
+
+Creates the base directory when necessary and records `cortex.worktreeDir` in local
+Git configuration. Relative paths are resolved from the repository root.
+
+### `worktree_clear_base_dir`
+
+<!-- api:worktree_clear_base_dir -->
+
+```python
+worktree_clear_base_dir(
+    cwd: Path | None = None,
+    *,
+    dry_run: bool = False,
+) -> tuple[int, str]
+```
+
+Removes `cortex.worktreeDir` from local Git configuration. It does not remove the
+directory or any worktree.
+
+## Diagnostics and recovery
+
+The structured dictionaries returned in this section are versioned. See
+[Automation](automation.md) for representative schemas and field meanings.
+
+### `repository_status`
+
+<!-- api:repository_status -->
+
+```python
+repository_status(repo_root: Path) -> tuple[int, dict[str, Any]]
+```
+
+Returns ordinary repository state plus transaction state, including HEAD, upstream
+divergence, staged and working-tree changes, locks, recovery artifacts, unfinished
+operations, and a recommended action.
+
+### `transaction_dry_run`
+
+<!-- api:transaction_dry_run -->
+
+```python
+transaction_dry_run(
+    operation: str,
+    files: list[str],
+    *,
+    repo_root: Path,
+    cwd: Path,
+    diff_content: str | None = None,
+) -> tuple[int, dict[str, Any]]
+```
+
+Inspects an isolated-index transaction without acquiring a lock or changing Git.
+Supported `operation` values are `commit` and `patch`. Other strings do not receive
+operation-specific validation. Patch validation requires `diff_content`. The
+returned outcome is `ready` or `rejected`.
+
+### `lock_status`
+
+<!-- api:lock_status -->
+
+```python
+lock_status(repo_root: Path) -> tuple[int, dict[str, Any]]
+```
+
+Returns the active index path, Git index lock, shared transaction lock, and recovery
+journal. When available, lock details include owner liveness.
+
+### `break_cortex_lock`
+
+<!-- api:break_cortex_lock -->
+
+```python
+break_cortex_lock(
+    repo_root: Path,
+    *,
+    confirm: bool = False,
+) -> tuple[int, str]
+```
+
+Removes only a confirmed, provably stale transaction lock when no recovery journal
+exists. It refuses live or indeterminate owners and never removes Git's
+`index.lock`.
+
+### `recover_cortex_transaction`
+
+<!-- api:recover_cortex_transaction -->
+
+```python
+recover_cortex_transaction(
+    repo_root: Path,
+    *,
+    confirm: bool = False,
+) -> tuple[int, str]
+```
+
+Reconciles an interrupted transaction from its durable journal. Recovery validates
+the repository, active index, HEAD, and prepared transaction state before changing
+anything. Execution requires `confirm=True`.
+
+## Validation helpers
+
+These helpers are advisory and do not run Git.
+
+### `validate_commit_message`
+
+<!-- api:validate_commit_message -->
+
+```python
+validate_commit_message(msg: str) -> list[str]
+```
+
+Returns warnings for an empty or non-conventional subject, an unknown type, or a
+subject longer than 72 characters. An empty list means no warning was found.
+
+### `check_atomicity`
+
+<!-- api:check_atomicity -->
+
+```python
+check_atomicity(msg: str, files: list[str]) -> list[str]
+```
+
+Returns heuristic warnings when the message appears to describe multiple changes or
+the file count exceeds the threshold for its Conventional Commit type. An empty
+list means no warning was found, not that atomicity was proven.
+
+## Repository and process helpers
+
+These are lower-level primitives. Prefer the high-level operations above for normal
+mutations because they compose validation, locking, and result messages.
+
+### `run_git`
+
+<!-- api:run_git -->
+
+```python
+run_git(
+    args: list[str],
+    cwd: Path | None = None,
+    *,
+    env: Mapping[str, str] | None = None,
+) -> tuple[int, str, str]
+```
+
+Runs `git` with an argument list and returns `(return_code, stdout, stderr)`. The
+optional environment mapping overlays the current environment. The helper starts a
+separate process group and terminates it if Python execution is interrupted. It
+does not apply mutation locks or policy checks by itself.
+
+### `resolve_repo_root`
+
+<!-- api:resolve_repo_root -->
+
+```python
+resolve_repo_root(
+    cwd: Path | None = None,
+) -> tuple[Path | None, str | None]
+```
+
+Returns `(root, None)` on success or `(None, error)` when Git cannot resolve a
+working-tree root.
+
+### `is_protected_branch`
+
+<!-- api:is_protected_branch -->
+
+```python
+is_protected_branch(
+    branch: str,
+    protected: frozenset[str] | None = None,
+) -> bool
+```
+
+Performs exact membership against `protected`, defaulting to `main` and `master`.
+This low-level helper does not read `git-atomic.protectedBranches` and does not apply
+the wildcard matching used by `git_push`.
+
+### `check_dirty_tree`
+
+<!-- api:check_dirty_tree -->
+
+```python
+check_dirty_tree(
+    cwd: Path | None = None,
+) -> tuple[bool, list[str]]
+```
+
+Returns whether `git status --porcelain` reports changes and the corresponding path
+strings. If Git status itself fails, the current implementation returns
+`(False, [])`; use `repository_status` when failure detail matters.
+
+### `get_current_branch`
+
+<!-- api:get_current_branch -->
+
+```python
+get_current_branch(cwd: Path | None = None) -> str | None
+```
+
+Returns the current short branch name, or `None` for detached HEAD and Git command
+failures.
+
+### `get_tracking_remote`
+
+<!-- api:get_tracking_remote -->
+
+```python
+get_tracking_remote(
+    branch: str,
+    cwd: Path | None = None,
+) -> str | None
+```
+
+Returns `branch.<name>.remote`, or `None` when it is not configured or cannot be
+read. This function returns only the remote name, not the upstream branch.
+
+## Mutation primitives
+
+### `mutation_preflight`
+
+<!-- api:mutation_preflight -->
+
+```python
+mutation_preflight(
+    repo_root: Path,
+    *,
+    require_clean: bool = False,
+    ignore_transaction_lock: bool = False,
+) -> tuple[int, dict[str, object]]
+```
+
+Inspects transaction locks, the recovery journal, Git's index lock, unfinished Git
+operations, unmerged paths, and optionally working-tree changes. The returned
+dictionary contains `ready`, `blockers`, `dirty_paths`, and `active_index`.
+`ignore_transaction_lock` exists for code that already owns the shared lock. Do not
+use it to bypass another process's lock.
+
+### `mutation_guard`
+
+<!-- api:mutation_guard -->
+
+```python
+mutation_guard(
+    repo_root: Path,
+    *,
+    require_clean: bool = False,
+) -> Iterator[str | None]
+```
+
+A context manager that yields `None` while the caller owns the shared transaction
+lock, or yields an error string without acquiring it. Callers must check the yielded
+value before mutating Git:
+
+```python
+from git_atomic import mutation_guard, run_git
+
+with mutation_guard(repo_root, require_clean=True) as error:
+    if error is not None:
+        raise RuntimeError(error)
+    code, stdout, stderr = run_git(["switch", "--", branch], repo_root)
+```
+
+### `signal_safe_operation`
+
+<!-- api:signal_safe_operation -->
+
+```python
+signal_safe_operation(function: Operation) -> Operation
+```
+
+A decorator for functions returning `(exit_code, message)`. Supported termination
+signals are converted to a nonzero operation result after transaction cleanup.
+
+### `guarded_git_mutation`
+
+<!-- api:guarded_git_mutation -->
+
+```python
+guarded_git_mutation(
+    args: list[str],
+    repo_root: Path,
+    *,
+    require_clean: bool = False,
+) -> tuple[int, str, str]
+```
+
+Runs Git while holding the shared transaction lock and returns
+`(return_code, stdout, stderr)`. A failed safety guard is returned in `stderr`. This
+primitive does not add command-specific validation, so prefer a high-level operation
+when one exists.

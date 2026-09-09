@@ -12,6 +12,7 @@ safety checks. Start with the task you need to complete.
 | Configure remotes and worktree placement | [Configuration](configuration.md) |
 | Understand the isolated index and journal | [Architecture](architecture.md) |
 | Consume JSON output from a script | [Automation](automation.md) |
+| Call git-atomic from Python | [Python API](python-api.md) |
 | Add or change a command | [Extending the CLI](extending-the-cli.md) |
 
 The [repository README](../README.md) remains the shortest installation and use

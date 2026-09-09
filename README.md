@@ -66,7 +66,7 @@ is useful.
 
 Start with the [documentation index](docs/README.md). It routes readers to the
 quick start, command reference, safety and recovery model, common workflows,
-configuration, architecture, automation contract, and contributor guide.
+configuration, architecture, automation contract, Python API, and contributor guide.
 
 ## Recovery
 

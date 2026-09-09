@@ -9,11 +9,13 @@ from typing import Iterator, Tuple
 
 import pytest
 
+import git_atomic
 from git_atomic.standalone_cli import build_parser
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMAND_REFERENCE = ROOT / "docs" / "command-reference.md"
 README = ROOT / "README.md"
+PYTHON_API_REFERENCE = ROOT / "docs" / "python-api.md"
 
 
 def _command_parsers() -> Iterator[Tuple[str, object]]:
@@ -77,3 +79,12 @@ def test_readme_cli_examples_parse() -> None:
     parser = build_parser()
     for command in commands:
         parser.parse_args(shlex.split(command)[2:])
+
+
+@pytest.mark.unit
+def test_python_api_reference_covers_exactly_the_public_exports() -> None:
+    reference = PYTHON_API_REFERENCE.read_text(encoding="utf-8")
+    documented = re.findall(r"<!-- api:([A-Za-z_][A-Za-z0-9_]*) -->", reference)
+
+    assert len(documented) == len(set(documented)), "duplicate Python API markers"
+    assert set(documented) == set(git_atomic.__all__)

@@ -1,6 +1,7 @@
-"""Git operations package for Cortex CLI.
+"""Supported Python API for transaction-safe Git operations.
 
-Provides safe, agent-friendly git commands with validation and atomicity checks.
+Import public operations from this package root. Submodule-only names are internal
+implementation details.
 """
 
 from __future__ import annotations
