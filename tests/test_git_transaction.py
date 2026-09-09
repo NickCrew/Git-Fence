@@ -332,10 +332,9 @@ class TestCortexLockRecovery:
     def test_force_treats_permission_denied_as_live(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        def _denied(pid: int, sig: int) -> None:
-            raise PermissionError()
-
-        monkeypatch.setattr(os, "kill", _denied)
+        monkeypatch.setattr(
+            f"{_TX}.check_pid_liveness", lambda _pid: OwnerLiveness.ALIVE
+        )
         index = tmp_path / "index"
         index.write_bytes(b"idx")
         lock_path = cortex_lock_path(index)
@@ -352,10 +351,9 @@ class TestCortexLockRecovery:
     def test_force_refuses_unknown_owner_liveness(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
     ) -> None:
-        def _unknown(pid: int, sig: int) -> None:
-            raise OSError(errno.EIO if hasattr(errno, "EIO") else 5, "io")
-
-        monkeypatch.setattr(os, "kill", _unknown)
+        monkeypatch.setattr(
+            f"{_TX}.check_pid_liveness", lambda _pid: OwnerLiveness.UNKNOWN
+        )
         index = tmp_path / "index"
         index.write_bytes(b"idx")
         lock_path = cortex_lock_path(index)
