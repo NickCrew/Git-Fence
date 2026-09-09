@@ -32,15 +32,20 @@ uv tool install git-atomic \
   --index "https://example.invalid"
 ```
 
+For Git and `uv` prerequisites, credential-safe private registry access, and PATH
+setup, follow the platform instructions for [macOS, WSL, or native
+Windows](docs/getting-started.md#install-by-platform). Do not put a GitLab token in
+the index URL.
+
 From source:
 
 ```bash
 uv tool install .          # or: python -m pip install .
 ```
 
-Requires Python 3.9 or newer and a `git` binary on PATH. Releases publish to the
-GitLab package registry rather than Artifactory, which has no PyPI repository;
-see CONTRIBUTING.md.
+Requires Python 3.9 or newer and a `git` binary on PATH. `uv` installs a compatible
+Python when one is not already available. Releases publish to the GitLab package
+registry rather than Artifactory, which has no PyPI repository; see CONTRIBUTING.md.
 
 ## Use
 

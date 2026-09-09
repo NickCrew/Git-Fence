@@ -4,13 +4,153 @@ Use `git-atomic` when a commit must contain an explicit set of files or patch
 hunks without disturbing unrelated staged work. The CLI requires Python 3.9 or
 newer and the `git` executable on `PATH`.
 
-## Install
+## Install by platform
 
-Install the published package:
+Install Git and `uv` for your operating environment first. `uv` creates an isolated
+tool environment and downloads a compatible Python when the machine does not already
+have one.
+
+| Environment | Run commands in | Package managers used |
+| --- | --- | --- |
+| macOS | Terminal | Homebrew and uv |
+| Windows Subsystem for Linux (WSL) | PowerShell once, then the WSL shell | WSL installer, APT, and uv standalone installer |
+| Native Windows | PowerShell | WinGet and uv |
+
+### macOS
+
+Install [Homebrew](https://docs.brew.sh/Installation) if it is not already present,
+then install Git and `uv`:
 
 ```bash
+brew install git uv
+git --version
+uv --version
+```
+
+Continue with [Install from the private registry](#install-from-the-private-registry).
+
+### Windows Subsystem for Linux
+
+If WSL is not installed, open PowerShell as Administrator, install it, and restart
+Windows:
+
+```powershell
+wsl --install
+```
+
+Open the installed Ubuntu distribution. Run the remaining commands inside that WSL
+shell, not in PowerShell:
+
+```bash
+sudo apt-get update
+sudo apt-get install -y git curl
+curl -LsSf https://astral.sh/uv/install.sh | sh
+```
+
+Close and reopen the WSL shell so it receives the updated PATH, then verify both
+prerequisites:
+
+```bash
+git --version
+uv --version
+```
+
+Continue with [Install from the private registry](#install-from-the-private-registry).
+
+### Native Windows
+
+Open PowerShell and install Git for Windows and `uv`:
+
+```powershell
+winget install --id Git.Git -e --source winget
+winget install --id astral-sh.uv -e
+```
+
+Close and reopen PowerShell so it receives the updated PATH, then verify both
+prerequisites:
+
+```powershell
+git --version
+uv --version
+```
+
+Continue with [Install from the private registry on Windows](#install-from-the-private-registry-on-windows).
+
+## Install from the private registry
+
+The GitLab package registry accepts a personal access token with `read_api` scope or
+a deploy token with `read_package_registry` scope. Use the token name or deploy-token
+username as the registry username, and use the token value as the password.
+
+On macOS with the default Zsh shell, prompt for both values, install the tool, and
+remove the temporary environment variables:
+
+```zsh
+read "UV_INDEX_GIT_ATOMIC_USERNAME?GitLab token name: "
+read -s "UV_INDEX_GIT_ATOMIC_PASSWORD?GitLab token: "
+echo
+export UV_INDEX_GIT_ATOMIC_USERNAME UV_INDEX_GIT_ATOMIC_PASSWORD
 uv tool install git-atomic \
-  --index "https://example.invalid"
+  --index "git-atomic=https://example.invalid"
+unset UV_INDEX_GIT_ATOMIC_USERNAME UV_INDEX_GIT_ATOMIC_PASSWORD
+```
+
+In a WSL Bash shell, use the equivalent Bash prompts:
+
+```bash
+read -r -p "GitLab token name: " UV_INDEX_GIT_ATOMIC_USERNAME
+read -r -s -p "GitLab token: " UV_INDEX_GIT_ATOMIC_PASSWORD
+printf '\n'
+export UV_INDEX_GIT_ATOMIC_USERNAME UV_INDEX_GIT_ATOMIC_PASSWORD
+uv tool install git-atomic \
+  --index "git-atomic=https://example.invalid"
+unset UV_INDEX_GIT_ATOMIC_USERNAME UV_INDEX_GIT_ATOMIC_PASSWORD
+```
+
+The named index lets `uv` match the temporary `UV_INDEX_GIT_ATOMIC_*` credentials.
+The token does not appear in the command, shell history, repository, or uv
+configuration.
+
+## Install from the private registry on Windows
+
+PowerShell can keep the token out of the command and clear it after installation:
+
+```powershell
+$credential = Get-Credential -Message "Enter the GitLab token name and token"
+$env:UV_INDEX_GIT_ATOMIC_USERNAME = $credential.UserName
+$env:UV_INDEX_GIT_ATOMIC_PASSWORD = $credential.GetNetworkCredential().Password
+try {
+    uv tool install git-atomic `
+        --index "git-atomic=https://example.invalid"
+}
+finally {
+    Remove-Item Env:\UV_INDEX_GIT_ATOMIC_USERNAME -ErrorAction SilentlyContinue
+    Remove-Item Env:\UV_INDEX_GIT_ATOMIC_PASSWORD -ErrorAction SilentlyContinue
+    Remove-Variable credential -ErrorAction SilentlyContinue
+}
+```
+
+The credential exists only for the current PowerShell process and is removed after
+the install attempt.
+
+## Verify the installation
+
+Run these commands in Terminal, the WSL shell, or PowerShell:
+
+```text
+git-atomic --version
+git atomic --help
+```
+
+Both commands must succeed. If `uv` reports that its executable directory is not on
+PATH, run `uv tool update-shell`, restart the shell, and verify again.
+
+## Install from source
+
+From a repository checkout:
+
+```bash
+uv tool install .
 ```
 
 For repository development, install the pinned tools and development dependency:
@@ -18,12 +158,6 @@ For repository development, install the pinned tools and development dependency:
 ```bash
 mise trust
 mise run install
-```
-
-Confirm that Git can dispatch the executable as a subcommand:
-
-```bash
-git atomic --help
 ```
 
 `git atomic` and `git-atomic` invoke the same program.

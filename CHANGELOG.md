@@ -17,3 +17,5 @@ hand.
 - Generate the command reference from richer terminal-help metadata.
 - Return structured stash and worktree collections in JSON output.
 - Add public result typing contracts and Python 3.9 and Windows CI coverage.
+- Document installation on macOS, WSL, and native Windows without placing registry
+  credentials in commands or repository files.
