@@ -25,17 +25,25 @@ manual every time. `git-atomic` puts a transaction boundary around the operation
 
 ## Install
 
-From the project package registry:
+From the project package registry with `uv`:
 
 ```bash
 uv tool install git-atomic \
   --index "https://example.invalid"
 ```
 
-For Git and `uv` prerequisites, credential-safe private registry access, and PATH
-setup, follow the platform instructions for [macOS, WSL, or native
+After configuring registry credentials, install into an active Python environment
+with `pip`:
+
+```bash
+python -m pip install git-atomic \
+  --index-url "https://example.invalid"
+```
+
+For prerequisites, credential-safe private registry access for either installer,
+and PATH setup, follow the platform instructions for [macOS, WSL, or native
 Windows](docs/getting-started.md#install-by-platform). Do not put a GitLab token in
-the index URL.
+the command or index URL.
 
 From source:
 

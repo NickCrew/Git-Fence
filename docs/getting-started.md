@@ -27,7 +27,8 @@ git --version
 uv --version
 ```
 
-Continue with [Install from the private registry](#install-from-the-private-registry).
+Continue with [Install with uv](#install-from-the-private-registry-with-uv) or
+[Install with pip](#install-from-the-private-registry-with-pip).
 
 ### Windows Subsystem for Linux
 
@@ -55,7 +56,8 @@ git --version
 uv --version
 ```
 
-Continue with [Install from the private registry](#install-from-the-private-registry).
+Continue with [Install with uv](#install-from-the-private-registry-with-uv) or
+[Install with pip](#install-from-the-private-registry-with-pip).
 
 ### Native Windows
 
@@ -74,9 +76,10 @@ git --version
 uv --version
 ```
 
-Continue with [Install from the private registry on Windows](#install-from-the-private-registry-on-windows).
+Continue with [Install with uv on Windows](#install-from-the-private-registry-with-uv-on-windows)
+or [Install with pip](#install-from-the-private-registry-with-pip).
 
-## Install from the private registry
+## Install from the private registry with uv
 
 The GitLab package registry accepts a personal access token with `read_api` scope or
 a deploy token with `read_package_registry` scope. Use the token name or deploy-token
@@ -111,7 +114,7 @@ The named index lets `uv` match the temporary `UV_INDEX_GIT_ATOMIC_*` credential
 The token does not appear in the command, shell history, repository, or uv
 configuration.
 
-## Install from the private registry on Windows
+## Install from the private registry with uv on Windows
 
 PowerShell can keep the token out of the command and clear it after installation:
 
@@ -132,6 +135,61 @@ finally {
 
 The credential exists only for the current PowerShell process and is removed after
 the install attempt.
+
+## Install from the private registry with pip
+
+Use `pip` when `git-atomic` belongs in an existing Python environment. Create and
+activate a virtual environment first if you do not already have one. This avoids
+changing the Python installation managed by your operating system.
+
+On macOS or WSL, run this from the activated environment. The helper prompts for
+the credentials, URL-encodes them, and gives the index URL only to the child `pip`
+process:
+
+```bash
+python - <<'PY'
+import getpass
+import os
+import subprocess
+import sys
+from urllib.parse import quote
+
+username = input("GitLab token name: ")
+token = getpass.getpass("GitLab token: ")
+environment = os.environ.copy()
+environment["PIP_INDEX_URL"] = (
+    "https://"
+    f"{quote(username, safe='')}:{quote(token, safe='')}@"
+    "example.invalid/api/v4/projects/4172/packages/pypi/simple"
+)
+subprocess.run(
+    [sys.executable, "-m", "pip", "install", "git-atomic"],
+    env=environment,
+    check=True,
+)
+PY
+```
+
+On native Windows, run this from an activated virtual environment in PowerShell:
+
+```powershell
+$credential = Get-Credential -Message "Enter the GitLab token name and token"
+$username = [uri]::EscapeDataString($credential.UserName)
+$token = [uri]::EscapeDataString($credential.GetNetworkCredential().Password)
+$env:PIP_INDEX_URL = "https://${username}:${token}@example.invalid/api/v4/projects/4172/packages/pypi/simple"
+try {
+    python -m pip install git-atomic
+}
+finally {
+    Remove-Item Env:\PIP_INDEX_URL -ErrorAction SilentlyContinue
+    Remove-Variable credential, username, token -ErrorAction SilentlyContinue
+}
+```
+
+These procedures keep the token out of the command, shell history, repository, and
+pip configuration. On macOS and WSL, the credential is passed only to the install
+subprocess. On Windows, it is removed from the current PowerShell process
+immediately after the install attempt.
 
 ## Verify the installation
 
