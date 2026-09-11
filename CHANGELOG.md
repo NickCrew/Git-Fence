@@ -5,6 +5,8 @@ All notable changes to this project are documented here. Versions follow
 Conventional Commits by the release pipeline. Do not edit released sections by
 hand.
 
+<!-- version list -->
+
 ## Unreleased
 
 - Harden push with destination-aware protected branch patterns and lease-only
