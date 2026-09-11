@@ -7,6 +7,22 @@ hand.
 
 <!-- version list -->
 
+## v0.3.0 (2026-09-11)
+
+### Documentation
+
+- **changelog**: Add version-list insertion marker for semantic-release
+  ([`19f5b0e`](https://github.com/NickCrew/git-atomic/-/commit/19f5b0e99cba4d52dbb112f24530a6c25dfe27e5))
+
+- **install**: Add standard pip method
+  ([`2920305`](https://github.com/NickCrew/git-atomic/-/commit/29203053f4c827cf618b8537ef4d76a443a5d82d))
+
+### Features
+
+- **release**: Attach built wheel and sdist as downloadable release assets
+  ([`a76c46a`](https://github.com/NickCrew/git-atomic/-/commit/a76c46ac51be9853f935dfc06703e9e3f23ffc50))
+
+
 ## Unreleased
 
 - Harden push with destination-aware protected branch patterns and lease-only
