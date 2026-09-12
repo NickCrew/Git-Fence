@@ -52,6 +52,8 @@ class OperationRecord(TypedDict, total=False):
     starting_head: str
     ending_head: str
     cleanup_complete: bool
+    unfinished_operation: str
+    recovery_action: str
     stashes: List[StashEntry]
     worktrees: List[WorktreeRecord]
     base_directory: str
@@ -104,3 +106,22 @@ class TransactionPreview(TypedDict, total=False):
     blockers: List[str]
     cleanup_complete: bool
     recovery_artifacts: List[str]
+
+
+class RebasePreview(TypedDict):
+    """Structured dry-run contract for a guarded native rebase."""
+
+    schema_version: int
+    operation: str
+    outcome: str
+    repository_root: str
+    branch: str
+    upstream: str
+    starting_head: str
+    upstream_head: str
+    merge_base: str
+    action: str
+    commits_to_replay: List[str]
+    published_commits: List[str]
+    blockers: List[str]
+    cleanup_complete: bool

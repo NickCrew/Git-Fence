@@ -101,8 +101,8 @@ Possible mutation outcomes are `committed`, `rolled_back`, and
 
 ## Guarded-operation result
 
-Push, fetch, merge, stash, branch, worktree, and lock actions use a smaller common
-record when `--json` is present:
+Push, fetch, merge, rebase execution, stash, branch, worktree, and lock actions use
+a smaller common record when `--json` is present:
 
 ```json
 {
@@ -120,6 +120,13 @@ record when `--json` is present:
 
 A successful execution uses `succeeded`; a successful dry run uses `ready`; a
 failed preflight or operation uses `rejected`.
+
+Rebase dry-run returns a richer plan with `branch`, `upstream`, `starting_head`,
+`upstream_head`, `merge_base`, `action`, `commits_to_replay`,
+`published_commits`, and `blockers`. Treat the commit list as the planned replay,
+not proof that the operation will be conflict-free. A rebase that stops for
+conflicts returns `attention_required`, sets `cleanup_complete` to `false`, and
+reports `unfinished_operation` plus `recovery_action`.
 
 ### Structured collection records
 

@@ -25,6 +25,8 @@ hand.
 
 ## Unreleased
 
+- Add guarded, non-interactive rebase preview, start, continue, and confirmed abort
+  operations with protected-branch and published-history checks.
 - Harden push with destination-aware protected branch patterns and lease-only
   force behavior.
 - Add guarded fetch and clean-tree, fast-forward-only merge commands.

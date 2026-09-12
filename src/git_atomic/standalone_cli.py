@@ -26,6 +26,12 @@ from .fetch import git_fetch
 from .merge import git_merge_ff_only
 from .patch import git_patch
 from .push import git_push
+from .rebase import (
+    git_rebase_abort,
+    git_rebase_continue,
+    git_rebase_preview,
+    git_rebase_start,
+)
 from .results import OperationRecord
 from .run import resolve_repo_root
 from .stash import (
@@ -111,7 +117,26 @@ _COMMAND_HELP = {
         "Advance HEAD only when the working tree is clean and the update is a "
         "fast-forward. Merge commits and conflict-producing modes are unsupported.",
         "git atomic merge origin/main --dry-run",
-        {"ref": "Commit or ref to fast-forward to", "ff_only": "Require fast-forward (always on)"},
+        {
+            "ref": "Commit or ref to fast-forward to",
+            "ff_only": "Require fast-forward (always on)",
+        },
+    ),
+    "rebase": (
+        "Rebase a clean topic branch",
+        "Replay the current non-protected branch onto an explicit upstream under "
+        "the shared lock. The operation is non-interactive and native Git owns "
+        "conflict state. Rewriting commits found on local remote-tracking refs "
+        "requires explicit confirmation.",
+        "git atomic rebase origin/main --dry-run --json",
+        {
+            "upstream": "Commit or ref to rebase onto",
+            "continue_rebase": "Continue an active rebase after resolving conflicts",
+            "abort_rebase": "Abort an active rebase and restore its original HEAD",
+            "confirm_rewrite_published": (
+                "Confirm rewriting commits found on local remote-tracking refs"
+            ),
+        },
     ),
     "stash": (
         "Safe stash operations",
@@ -320,6 +345,18 @@ def build_parser() -> argparse.ArgumentParser:
     merge.add_argument("--dry-run", action="store_true")
     merge.add_argument("--json", action="store_true")
 
+    rebase = sub.add_parser("rebase", help="Rebase a clean topic branch")
+    rebase.add_argument("upstream", nargs="?")
+    rebase_action = rebase.add_mutually_exclusive_group()
+    rebase_action.add_argument(
+        "--continue", action="store_true", dest="continue_rebase"
+    )
+    rebase_action.add_argument("--abort", action="store_true", dest="abort_rebase")
+    rebase.add_argument("--confirm-rewrite-published", action="store_true")
+    rebase.add_argument("--confirm", action="store_true")
+    rebase.add_argument("--dry-run", action="store_true")
+    rebase.add_argument("--json", action="store_true")
+
     stash = sub.add_parser("stash", help="Safe stash operations")
     stash_sub = stash.add_subparsers(dest="stash_command", required=True)
     stash_save = stash_sub.add_parser("save")
@@ -477,6 +514,37 @@ def _emit_operation(
             ),
         )
     return _emit(code, message)
+
+
+def _emit_rebase_operation(
+    operation: str,
+    result: tuple[int, str],
+    *,
+    cwd: Path,
+    as_json: bool,
+    dry_run: bool = False,
+    starting_head: str = "",
+) -> int:
+    if not as_json:
+        return _emit(result[0], result[1])
+    code, message = result
+    record = _operation_json(
+        operation,
+        code,
+        message,
+        cwd=cwd,
+        dry_run=dry_run,
+        starting_head=starting_head,
+    )
+    repo_root, _error = _repository(cwd)
+    if repo_root is not None:
+        _status_code, status = repository_status(repo_root)
+        unfinished = str(status.get("unfinished_operation", ""))
+        record["unfinished_operation"] = unfinished
+        if code != 0 and unfinished.startswith("rebase"):
+            record["outcome"] = "attention_required"
+            record["recovery_action"] = "resolve and continue, or abort"
+    return _emit_json(code, record)
 
 
 def _emit_stash_list(*, cwd: Path, as_json: bool) -> int:
@@ -718,6 +786,97 @@ def main(argv: Optional[List[str]] = None) -> int:
         return _emit_operation(
             "merge",
             git_merge_ff_only(args.ref, dry_run=args.dry_run, cwd=cwd),
+            cwd=cwd,
+            as_json=args.json,
+            dry_run=args.dry_run,
+            starting_head=starting_head,
+        )
+    if command == "rebase":
+        if args.continue_rebase:
+            if args.upstream:
+                return _emit_rebase_operation(
+                    "rebase.continue",
+                    (1, "Rebase --continue does not accept an upstream"),
+                    cwd=cwd,
+                    as_json=args.json,
+                )
+            if args.dry_run or args.confirm_rewrite_published or args.confirm:
+                return _emit_rebase_operation(
+                    "rebase.continue",
+                    (1, "Rebase --continue does not accept start or abort options"),
+                    cwd=cwd,
+                    as_json=args.json,
+                )
+            return _emit_rebase_operation(
+                "rebase.continue",
+                git_rebase_continue(cwd=cwd),
+                cwd=cwd,
+                as_json=args.json,
+            )
+        if args.abort_rebase:
+            if args.upstream or args.confirm_rewrite_published:
+                return _emit_rebase_operation(
+                    "rebase.abort",
+                    (1, "Rebase --abort does not accept start options"),
+                    cwd=cwd,
+                    as_json=args.json,
+                    dry_run=args.dry_run,
+                )
+            return _emit_rebase_operation(
+                "rebase.abort",
+                git_rebase_abort(
+                    confirm=args.confirm,
+                    dry_run=args.dry_run,
+                    cwd=cwd,
+                ),
+                cwd=cwd,
+                as_json=args.json,
+                dry_run=args.dry_run,
+            )
+        if args.confirm:
+            return _emit_rebase_operation(
+                "rebase",
+                (1, "--confirm is only valid with rebase --abort"),
+                cwd=cwd,
+                as_json=args.json,
+                dry_run=args.dry_run,
+            )
+        if not args.upstream:
+            return _emit_rebase_operation(
+                "rebase",
+                (1, "Rebase upstream is required"),
+                cwd=cwd,
+                as_json=args.json,
+                dry_run=args.dry_run,
+            )
+        if args.dry_run and args.json:
+            code, preview = git_rebase_preview(args.upstream, cwd=cwd)
+            if (
+                code == 0
+                and preview["published_commits"]
+                and not args.confirm_rewrite_published
+            ):
+                code = 1
+                preview["outcome"] = "rejected"
+                preview["blockers"].append(
+                    "Rebase would rewrite commits reachable from local "
+                    "remote-tracking refs; "
+                    "use --confirm-rewrite-published after inspecting the preview"
+                )
+            return _emit_json(code, preview)
+        repo, _error = _repository(cwd)
+        starting_head = ""
+        if repo is not None:
+            _status_code, before = repository_status(repo)
+            starting_head = str(before.get("head", ""))
+        return _emit_rebase_operation(
+            "rebase",
+            git_rebase_start(
+                args.upstream,
+                allow_rewrite_published=args.confirm_rewrite_published,
+                dry_run=args.dry_run,
+                cwd=cwd,
+            ),
             cwd=cwd,
             as_json=args.json,
             dry_run=args.dry_run,

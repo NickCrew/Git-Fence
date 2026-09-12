@@ -17,7 +17,7 @@ if HEAD still has the value observed at the start.
 | `diagnostics.py` | Status, divergence, dry-run inspection, stale-lock handling, and recovery adapters. |
 | `results.py` | Public tuple aliases and structured-result typing contracts. |
 | `safety.py` | Shared mutation preflight and lock wrapper for ordinary Git mutations. |
-| `push.py`, `fetch.py`, `merge.py` | Remote publication, fetch, and clean fast-forward behavior. |
+| `push.py`, `fetch.py`, `merge.py`, `rebase.py` | Remote publication, fetch, clean fast-forward, and guarded history rewriting. |
 | `stash.py`, `branch.py`, `worktree.py` | Narrow safety wrappers around ordinary Git commands. |
 
 ## Commit transaction
@@ -65,7 +65,9 @@ Guarded native commands use the same lock without writing a journal. They run
 preflight before and after lock acquisition to close the inspection-to-execution
 race. Transaction artifacts, Git's index lock, unfinished Git operations, and
 unmerged paths block the mutation. Commands that move HEAD also require a clean
-working tree.
+working tree. Rebase continuation and abort are the bounded exception: they admit
+only Git's existing rebase state, then rely on Git to continue or restore that
+operation while the shared lock is held.
 
 ## Process handling
 

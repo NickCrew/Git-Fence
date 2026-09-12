@@ -22,8 +22,8 @@ when the local and upstream branch names differ.
 
 ## Protected branches
 
-The local force-push guard defaults to `main` and `master`. Configure one or more
-case-sensitive shell patterns in local Git configuration:
+The local force-push and rebase guards default to `main` and `master`. Configure
+one or more case-sensitive shell patterns in local Git configuration:
 
 ```bash
 git config --add git-atomic.protectedBranches main
@@ -31,7 +31,8 @@ git config --add git-atomic.protectedBranches 'release/*'
 ```
 
 Configured values replace the defaults, so include every pattern the local guard
-must enforce. Server-side protected branch rules remain authoritative.
+must enforce. Rebase refuses a current branch that matches one of these patterns.
+Server-side protected branch rules remain authoritative.
 
 ## Worktree base directory
 

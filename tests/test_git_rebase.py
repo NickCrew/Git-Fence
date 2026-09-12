@@ -102,6 +102,29 @@ def _make_divergent_history(
 
 @pytest.mark.integration
 class TestGitRebasePreview:
+    def test_identical_head_and_upstream_are_up_to_date(
+        self, repository: Tuple[Path, Path]
+    ) -> None:
+        repo, _remote = repository
+
+        code, preview = git_rebase_preview("HEAD", cwd=repo)
+
+        assert code == 0
+        assert preview["action"] == "up_to_date"
+        assert preview["commits_to_replay"] == []
+
+    def test_dash_prefixed_upstream_is_rejected(
+        self, repository: Tuple[Path, Path]
+    ) -> None:
+        repo, _remote = repository
+        before = _repository_state(repo)
+
+        code, preview = git_rebase_preview("--interactive", cwd=repo)
+
+        assert code == 1
+        assert any("cannot start" in blocker for blocker in preview["blockers"])
+        assert _repository_state(repo) == before
+
     def test_reports_replay_and_published_commits_without_mutation(
         self, repository: Tuple[Path, Path]
     ) -> None:
@@ -148,6 +171,7 @@ class TestGitRebasePreview:
         assert code == 1
         assert preview["outcome"] == "rejected"
         assert preview["blockers"]
+        assert preview["cleanup_complete"] is True
         assert _repository_state(repo) == before
 
     @pytest.mark.parametrize(

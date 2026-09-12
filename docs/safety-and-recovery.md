@@ -25,16 +25,17 @@ rejects unsafe publication.
 
 ## Guarded native Git commands
 
-Push, fetch, fast-forward merge, stash, branch, and mutating worktree commands run
-the shared mutation preflight, acquire the same transaction lock, check the
-preflight again, and then call native Git. They do not use the commit transaction
-journal because they do not publish an isolated-index commit.
+Push, fetch, fast-forward merge, rebase, stash, branch, and mutating worktree
+commands run the shared mutation preflight, acquire the same transaction lock,
+check the preflight again, and then call native Git. They do not use the commit
+transaction journal because they do not publish an isolated-index commit.
 
 | Command | Guard | Native Git behavior that remains |
 | --- | --- | --- |
 | `push` | Rejects detached HEAD, missing tracking remote, deletion and wildcard refspecs, unconditional force flags and refspecs, and leased force to protected patterns. | Network, remote hooks, and server protection. |
 | `fetch` | Holds the active-index transaction lock while updating refs. | Network, remote configuration, pruning semantics, and other worktrees with separate indexes. |
 | `merge` | Requires a clean tree and a provable fast-forward. | Git updates HEAD, the index, and the working tree. |
+| `rebase` | Requires a clean, attached, non-protected branch; rejects merge commits; and requires confirmation when replayed commits are reachable from local remote-tracking refs. | Git rewrites commits and may stop with conflicts. Continue and confirmed abort remain available under the shared lock. |
 | `stash drop` | Requires `--confirm`. | The stash entry is deleted by Git. |
 | `branch switch` | Requires an empty porcelain status. | Git performs the switch. |
 | `worktree remove` | Refuses the main worktree and requires confirmation with force. | `--force` can discard linked-worktree changes. |
@@ -100,5 +101,16 @@ transaction-owned index.
 ## Unfinished Git operations
 
 Commit and patch reject an active merge, cherry-pick, revert, or rebase. Resolve or
-abort that native Git operation with the corresponding Git command, verify the
-working tree and index, then retry `git atomic`.
+abort merge, cherry-pick, and revert operations with the corresponding Git command,
+then verify the working tree and index before retrying `git atomic`.
+
+For a rebase started through the wrapper, resolve and stage conflicts before
+continuing, or restore the original branch and HEAD with a confirmed abort:
+
+```bash
+git atomic rebase --continue
+git atomic rebase --abort --confirm
+```
+
+Rebase is not journaled by git-atomic. Git's native rebase state is the recovery
+record until the operation finishes or is aborted.

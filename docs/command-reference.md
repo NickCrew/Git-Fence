@@ -10,7 +10,7 @@ The executable name may be written as either `git atomic` or `git-atomic`.
 <!-- cli:global -->
 
 ```text
-git atomic [-h] [-C REPO] [--version] {status,commit,patch,push,fetch,merge,stash,branch,worktree,lock} ...
+git atomic [-h] [-C REPO] [--version] {status,commit,patch,push,fetch,merge,rebase,stash,branch,worktree,lock} ...
 ```
 
 | Argument or option | Meaning |
@@ -144,6 +144,30 @@ git atomic merge [-h] [--ff-only] [--dry-run] [--json] ref
 
 ```bash
 git atomic merge origin/main --dry-run
+```
+
+## `git atomic rebase`
+
+<!-- cli:rebase -->
+
+Replay the current non-protected branch onto an explicit upstream under the shared lock. The operation is non-interactive and native Git owns conflict state. Rewriting commits found on local remote-tracking refs requires explicit confirmation.
+
+```text
+git atomic rebase [-h] [--continue | --abort] [--confirm-rewrite-published] [--confirm] [--dry-run] [--json] [upstream]
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `[upstream]` | Commit or ref to rebase onto |
+| `--continue` | Continue an active rebase after resolving conflicts |
+| `--abort` | Abort an active rebase and restore its original HEAD |
+| `--confirm-rewrite-published` | Confirm rewriting commits found on local remote-tracking refs |
+| `--confirm` | Confirm an operation that can discard or recover state |
+| `--dry-run` | Validate and preview without performing the mutation |
+| `--json` | Emit a versioned JSON record |
+
+```bash
+git atomic rebase origin/main --dry-run --json
 ```
 
 ## `git atomic stash`

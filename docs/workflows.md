@@ -96,6 +96,46 @@ Merge requires a clean working tree and rejects divergence. Inspect
 `git log --left-right HEAD...origin/main` when it reports that a fast-forward is
 not possible.
 
+## Rebase a topic branch
+
+Preview the exact refs and candidate commits before rewriting history:
+
+```bash
+git atomic rebase origin/main --dry-run --json
+git atomic rebase origin/main
+```
+
+The command requires a clean working tree and an attached, non-protected branch.
+It refuses merge commits and disables autostash and automatic updates to other
+branch refs. It also prevents automatic staging of reused conflict resolutions and
+does not sign rewritten commits. If any candidate commit is reachable from a local
+remote-tracking ref, inspect the preview before confirming the rewrite. Fetch first
+when the decision needs current remote state:
+
+```bash
+git atomic rebase origin/main --dry-run --json
+git atomic rebase origin/main --confirm-rewrite-published
+```
+
+A preview describes the planned graph change but cannot prove that replay will be
+conflict-free. If Git stops, resolve each conflict, stage the resolution, and
+continue:
+
+```bash
+git add path/to/resolved-file
+git atomic rebase --continue
+```
+
+To restore the original branch and HEAD instead:
+
+```bash
+git atomic rebase --abort --dry-run
+git atomic rebase --abort --confirm
+```
+
+Skip, quit, interactive editing, autosquash, exec hooks, `--onto`, and
+`--rebase-merges` are intentionally outside this command's contract.
+
 ## Save and restore work
 
 ```bash

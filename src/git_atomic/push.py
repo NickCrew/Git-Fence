@@ -2,15 +2,17 @@
 
 from __future__ import annotations
 
-import fnmatch
 from pathlib import Path
 from typing import List, Optional, Tuple
 
-from .run import get_current_branch, resolve_repo_root, run_git
+from .run import (
+    get_current_branch,
+    is_protected_branch,
+    protected_branch_patterns,
+    resolve_repo_root,
+    run_git,
+)
 from .safety import guarded_git_mutation, mutation_preflight, signal_safe_operation
-
-_DEFAULT_PROTECTED_PATTERNS = ("main", "master")
-
 
 def _config_values(key: str, repo_root: Path) -> List[str]:
     code, output, _error = run_git(["config", "--get-all", key], repo_root)
@@ -46,11 +48,6 @@ def _destination_branch(refspec: str) -> str:
     if destination.startswith("refs/heads/"):
         destination = destination[len("refs/heads/") :]
     return destination
-
-
-def _protected_patterns(repo_root: Path) -> List[str]:
-    configured = _config_values("git-atomic.protectedBranches", repo_root)
-    return configured or list(_DEFAULT_PROTECTED_PATTERNS)
 
 
 @signal_safe_operation
@@ -133,9 +130,8 @@ def git_push(
                     "or a fully qualified tag"
                 )
             destination = local_branch
-    if force_with_lease and any(
-        fnmatch.fnmatchcase(destination, pattern)
-        for pattern in _protected_patterns(repo_root)
+    if force_with_lease and is_protected_branch(
+        destination, protected_branch_patterns(repo_root)
     ):
         return 1, f"Refusing to force-push to protected branch: {destination}"
 

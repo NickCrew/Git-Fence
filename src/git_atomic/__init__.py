@@ -19,6 +19,12 @@ from .fetch import git_fetch
 from .merge import git_merge_ff_only
 from .patch import git_patch
 from .push import git_push
+from .rebase import (
+    git_rebase_abort,
+    git_rebase_continue,
+    git_rebase_preview,
+    git_rebase_start,
+)
 from .results import (
     GitCommandResult,
     LockStatus,
@@ -26,6 +32,7 @@ from .results import (
     OperationRecord,
     OperationResult,
     RepositoryStatus,
+    RebasePreview,
     StashEntry,
     TransactionPreview,
     WorktreeRecord,
@@ -87,6 +94,7 @@ __all__ = [
     "MutationPreflightState",
     "OperationRecord",
     "RepositoryStatus",
+    "RebasePreview",
     "TransactionPreview",
     "StashEntry",
     "WorktreeRecord",
@@ -102,6 +110,10 @@ __all__ = [
     "git_push",
     "git_fetch",
     "git_merge_ff_only",
+    "git_rebase_preview",
+    "git_rebase_start",
+    "git_rebase_continue",
+    "git_rebase_abort",
     # stash
     "git_stash_save",
     "git_stash_apply",

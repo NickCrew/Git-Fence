@@ -5,7 +5,16 @@ from __future__ import annotations
 import functools
 from contextlib import contextmanager
 from pathlib import Path
-from typing import Callable, Iterator, List, Optional, Tuple, TypeVar, cast
+from typing import (
+    Callable,
+    FrozenSet,
+    Iterator,
+    List,
+    Optional,
+    Tuple,
+    TypeVar,
+    cast,
+)
 
 from .run import run_git
 from .results import GitCommandResult, MutationPreflightState
@@ -38,11 +47,13 @@ def signal_safe_operation(function: _OperationT) -> _OperationT:
     return cast(_OperationT, wrapped)
 
 
-def mutation_preflight(
+def _mutation_preflight(
     repo_root: Path,
     *,
     require_clean: bool = False,
     ignore_transaction_lock: bool = False,
+    allowed_unfinished_operations: FrozenSet[str] = frozenset(),
+    allow_unmerged_paths: bool = False,
 ) -> Tuple[int, MutationPreflightState]:
     """Inspect shared mutation blockers without changing repository state."""
     active_index, index_error = resolve_active_index(repo_root)
@@ -58,10 +69,10 @@ def mutation_preflight(
             blockers.append("Git index lock is present")
 
     unfinished = _unfinished_git_operation(repo_root)
-    if unfinished:
+    if unfinished and unfinished not in allowed_unfinished_operations:
         blockers.append(f"unfinished Git {unfinished}")
     code, output, error = run_git(
-        ["diff", "--name-only", "--diff-filter=U"],
+        ["ls-files", "--unmerged"],
         repo_root,
         env=_READ_ONLY_GIT_ENV,
     )
@@ -69,7 +80,7 @@ def mutation_preflight(
         blockers.append(
             f"failed to inspect unmerged paths: {(error or output).strip()}"
         )
-    elif output.strip():
+    elif output.strip() and not allow_unmerged_paths:
         blockers.append("unmerged paths are present")
 
     dirty_paths: List[str] = []
@@ -94,6 +105,20 @@ def mutation_preflight(
         "dirty_paths": dirty_paths,
         "active_index": str(active_index) if active_index is not None else "",
     }
+
+
+def mutation_preflight(
+    repo_root: Path,
+    *,
+    require_clean: bool = False,
+    ignore_transaction_lock: bool = False,
+) -> Tuple[int, MutationPreflightState]:
+    """Inspect shared mutation blockers without changing repository state."""
+    return _mutation_preflight(
+        repo_root,
+        require_clean=require_clean,
+        ignore_transaction_lock=ignore_transaction_lock,
+    )
 
 
 @contextmanager
@@ -146,3 +171,48 @@ def guarded_git_mutation(
         if guard_error:
             return 1, "", guard_error
         return run_git(args, repo_root)
+
+
+@contextmanager
+def _rebase_mutation_guard(
+    repo_root: Path,
+    *,
+    rebase_operations: FrozenSet[str],
+    allow_unmerged_paths: bool = False,
+) -> Iterator[Optional[str]]:
+    """Hold the shared lock while resuming or aborting native rebase state."""
+    code, state = _mutation_preflight(
+        repo_root,
+        allowed_unfinished_operations=rebase_operations,
+        allow_unmerged_paths=allow_unmerged_paths,
+    )
+    if code != 0:
+        yield "; ".join(str(item) for item in state["blockers"])
+        return
+
+    active_index, index_error = resolve_active_index(repo_root)
+    if index_error or active_index is None:
+        yield index_error or "failed to resolve Git index"
+        return
+
+    lock, lock_error = acquire_cortex_lock(
+        repo_root=repo_root,
+        active_index=active_index,
+    )
+    if lock_error or lock is None:
+        yield lock_error or "transaction lock could not be acquired"
+        return
+
+    try:
+        code, state = _mutation_preflight(
+            repo_root,
+            ignore_transaction_lock=True,
+            allowed_unfinished_operations=rebase_operations,
+            allow_unmerged_paths=allow_unmerged_paths,
+        )
+        if code != 0:
+            yield "; ".join(str(item) for item in state["blockers"])
+            return
+        yield None
+    finally:
+        release_cortex_lock(lock)

@@ -60,11 +60,12 @@ registry rather than Artifactory, which has no PyPI repository; see CONTRIBUTING
 <!-- cli-examples:start -->
 ```bash
 git atomic commit "fix(auth): reject expired device codes" src/auth.py tests/test_auth.py
-git atomic patch  "refactor(auth): extract validator" --diff /tmp/hunks.diff src/auth.py
+git atomic patch  "refactor(auth): extract validator" --diff ~/tmp/hunks.diff src/auth.py
 git atomic status --json
 git atomic push origin feature/branch
 git atomic fetch origin --prune
 git atomic merge origin/main --ff-only
+git atomic rebase origin/main --dry-run --json
 git atomic branch create feature/next
 git atomic stash save "wip: parser"
 ```
@@ -73,7 +74,9 @@ git atomic stash save "wip: parser"
 `commit` takes whole files. `patch` takes a diff and an allowlist, so a file holding
 two unrelated changes can be split across two commits. Mutating commands provide
 `--dry-run` and `--json`; inspection commands provide JSON where structured output
-is useful.
+is useful. Rebase is a guarded native Git operation, not an isolated-index
+transaction. It refuses protected branches and requires confirmation before it
+rewrites commits found on local remote-tracking refs.
 
 ## Documentation
 

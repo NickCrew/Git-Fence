@@ -6,15 +6,16 @@ a unified subprocess runner, repo-root resolution, and common safety checks.
 
 from __future__ import annotations
 
+import fnmatch
 import os
 import signal
 import subprocess
 from pathlib import Path
-from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .results import GitCommandResult
 
-_DEFAULT_PROTECTED_BRANCHES: FrozenSet[str] = frozenset({"main", "master"})
+_DEFAULT_PROTECTED_BRANCHES = ("main", "master")
 
 
 def run_git(
@@ -103,10 +104,22 @@ def resolve_repo_root(
 
 def is_protected_branch(
     branch: str,
-    protected: Optional[FrozenSet[str]] = None,
+    protected: Optional[Sequence[str]] = None,
 ) -> bool:
-    """Return ``True`` if *branch* is in the protected set (default: main, master)."""
-    return branch in (protected or _DEFAULT_PROTECTED_BRANCHES)
+    """Return whether *branch* matches a protected branch pattern."""
+    patterns = protected if protected is not None else _DEFAULT_PROTECTED_BRANCHES
+    return any(fnmatch.fnmatchcase(branch, pattern) for pattern in patterns)
+
+
+def protected_branch_patterns(cwd: Optional[Path] = None) -> List[str]:
+    """Return configured protected branch patterns or the safe defaults."""
+    code, output, _error = run_git(
+        ["config", "--get-all", "git-atomic.protectedBranches"], cwd
+    )
+    if code != 0:
+        return list(_DEFAULT_PROTECTED_BRANCHES)
+    configured = [value.strip() for value in output.splitlines() if value.strip()]
+    return configured or list(_DEFAULT_PROTECTED_BRANCHES)
 
 
 def check_dirty_tree(cwd: Optional[Path] = None) -> Tuple[bool, List[str]]:

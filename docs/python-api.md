@@ -74,7 +74,8 @@ A `TypedDict` containing `ready`, `blockers`, `dirty_paths`, and `active_index`.
 <!-- api:OperationRecord -->
 
 A `TypedDict` for versioned guarded-operation JSON. Collection commands may add
-typed `stashes` or `worktrees` arrays and worktree base-directory fields.
+typed `stashes` or `worktrees` arrays and worktree base-directory fields. Rebase
+records may report an unfinished operation and its recovery action.
 
 ### `LockStatus`
 
@@ -96,6 +97,13 @@ record returned by `repository_status`.
 
 A `TypedDict` for commit and patch dry-run results, including blockers, intended
 paths, starting state, and recovery artifacts.
+
+### `RebasePreview`
+
+<!-- api:RebasePreview -->
+
+A `TypedDict` for rebase planning, including the branch, resolved commits, merge
+base, graph action, commits to replay, published commits, and blockers.
 
 ### `StashEntry`
 
@@ -223,6 +231,68 @@ git_merge_ff_only(
 Fast-forwards a clean working tree to `ref`. It rejects unresolved refs, dirty
 working trees, unfinished Git operations, unmerged paths, and any update that would
 require a merge commit or conflict resolution.
+
+### `git_rebase_preview`
+
+<!-- api:git_rebase_preview -->
+
+```python
+git_rebase_preview(
+    upstream: str,
+    *,
+    cwd: Path | None = None,
+) -> tuple[int, RebasePreview]
+```
+
+Returns a read-only plan for rebasing the current branch onto `upstream`. The plan
+reports whether Git would fast-forward, do nothing, or rewrite commits, and lists
+candidate commits already reachable from local remote-tracking refs.
+
+### `git_rebase_start`
+
+<!-- api:git_rebase_start -->
+
+```python
+git_rebase_start(
+    upstream: str,
+    *,
+    allow_rewrite_published: bool = False,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Starts a non-interactive rebase of a clean, attached, non-protected branch. It
+rejects merge commits and published replay commits unless
+`allow_rewrite_published=True`. Native Git owns any conflict state.
+
+### `git_rebase_continue`
+
+<!-- api:git_rebase_continue -->
+
+```python
+git_rebase_continue(*, cwd: Path | None = None) -> tuple[int, str]
+```
+
+Continues an active rebase after every unmerged path has been resolved and staged.
+The commit editor and commit signing are disabled so automation cannot stop for a
+prompt.
+
+### `git_rebase_abort`
+
+<!-- api:git_rebase_abort -->
+
+```python
+git_rebase_abort(
+    *,
+    confirm: bool = False,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Restores the branch and HEAD recorded by Git when the rebase began. Execution
+requires `confirm=True`; a dry run does not.
 
 ## Stash operations
 

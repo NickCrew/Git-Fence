@@ -138,6 +138,7 @@ class TestStandaloneParser:
             "push",
             "fetch",
             "merge",
+            "rebase",
             "stash",
             "branch",
             "worktree",
@@ -309,6 +310,104 @@ class TestStandaloneParser:
         assert result["operation"] == "merge"
         assert result["outcome"] == "ready"
         assert result["starting_head"] == result["ending_head"]
+
+    def test_rebase_dry_run_json_reports_plan(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+        subprocess.run(
+            ["git", "config", "user.name", "Test User"], cwd=tmp_path, check=True
+        )
+        subprocess.run(
+            ["git", "config", "user.email", "test@example.com"],
+            cwd=tmp_path,
+            check=True,
+        )
+        target = tmp_path / "file.txt"
+        target.write_text("base\n", encoding="utf-8")
+        subprocess.run(["git", "add", "file.txt"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "commit", "-qm", "base"], cwd=tmp_path, check=True)
+        subprocess.run(
+            ["git", "switch", "-q", "-c", "feature"], cwd=tmp_path, check=True
+        )
+        target.write_text("feature\n", encoding="utf-8")
+        subprocess.run(["git", "commit", "-qam", "feature"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "switch", "-q", "main"], cwd=tmp_path, check=True)
+        other = tmp_path / "main.txt"
+        other.write_text("main\n", encoding="utf-8")
+        subprocess.run(["git", "add", "main.txt"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "commit", "-qm", "main"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "switch", "-q", "feature"], cwd=tmp_path, check=True)
+        starting_head = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        monkeypatch.chdir(tmp_path)
+
+        code = main(["rebase", "main", "--dry-run", "--json"])
+
+        assert code == 0
+        result = json.loads(capsys.readouterr().out)
+        assert result["operation"] == "rebase"
+        assert result["outcome"] == "ready"
+        assert result["action"] == "rewrite"
+        assert len(result["commits_to_replay"]) == 1
+        assert result["starting_head"] == starting_head
+        assert subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip() == starting_head
+
+    def test_rebase_conflict_json_reports_recovery_state(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+        subprocess.run(
+            ["git", "config", "user.name", "Test User"], cwd=tmp_path, check=True
+        )
+        subprocess.run(
+            ["git", "config", "user.email", "test@example.com"],
+            cwd=tmp_path,
+            check=True,
+        )
+        target = tmp_path / "file.txt"
+        target.write_text("base\n", encoding="utf-8")
+        subprocess.run(["git", "add", "file.txt"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "commit", "-qm", "base"], cwd=tmp_path, check=True)
+        subprocess.run(
+            ["git", "switch", "-q", "-c", "feature"], cwd=tmp_path, check=True
+        )
+        target.write_text("feature\n", encoding="utf-8")
+        subprocess.run(["git", "commit", "-qam", "feature"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "switch", "-q", "main"], cwd=tmp_path, check=True)
+        target.write_text("main\n", encoding="utf-8")
+        subprocess.run(["git", "commit", "-qam", "main"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "switch", "-q", "feature"], cwd=tmp_path, check=True)
+        monkeypatch.chdir(tmp_path)
+
+        code = main(["rebase", "main", "--json"])
+
+        assert code == 1
+        result = json.loads(capsys.readouterr().out)
+        assert result["outcome"] == "attention_required"
+        assert result["cleanup_complete"] is False
+        assert result["unfinished_operation"].startswith("rebase")
+        assert result["recovery_action"] == "resolve and continue, or abort"
+
+        assert main(["rebase", "--abort", "--confirm"]) == 0
+        capsys.readouterr()
 
     def test_json_error_remains_machine_readable(
         self,
