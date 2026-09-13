@@ -91,6 +91,17 @@ commands. Either shell can use
 [pip](#install-from-the-private-registry-with-pip) from an activated Python
 environment.
 
+On managed Windows systems, outbound TLS may be signed by a certificate authority
+that is present in the Windows trust store but absent from uv's bundled roots. If
+uv reports `invalid peer certificate: UnknownIssuer`, add `--system-certs`
+immediately after `uv`. The Windows PowerShell example below enables this by
+default. In Git Bash, change its install line to:
+
+```bash
+uv --system-certs tool install git-atomic \
+  --index "git-atomic=https://example.invalid"
+```
+
 ## Install from the private registry with uv
 
 The GitLab package registry accepts a personal access token with `read_api` scope or
@@ -135,7 +146,7 @@ $credential = Get-Credential -Message "Enter the GitLab token name and token"
 $env:UV_INDEX_GIT_ATOMIC_USERNAME = $credential.UserName
 $env:UV_INDEX_GIT_ATOMIC_PASSWORD = $credential.GetNetworkCredential().Password
 try {
-    uv tool install git-atomic `
+    uv --system-certs tool install git-atomic `
         --index "git-atomic=https://example.invalid"
 }
 finally {

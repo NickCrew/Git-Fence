@@ -11,6 +11,14 @@ third-party runtime dependencies.
 
 ## 1. Qualify installation on target environments
 
+Current status:
+
+- Native Windows 11 ARM64 with Git Bash: released version 0.4.1 passed on
+  2026-09-13. The smoke run covered private-registry installation, PATH
+  discovery, both command entry points, repository status, and a commit dry run.
+- macOS with Zsh: released-wheel qualification pending.
+- WSL with Ubuntu 24.04 or newer: released-wheel qualification pending.
+
 Run the published package through the documented private-registry installation
 path on the environments most users will have:
 
