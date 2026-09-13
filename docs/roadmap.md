@@ -1,0 +1,119 @@
+# Roadmap
+
+`git-atomic` already covers its initial set of guarded Git operations:
+isolated-index commits and patches, push, fetch, fast-forward merge,
+rebase, stash, branch, worktree, status, and transaction recovery. The next work
+should close common workflow gaps without turning the CLI into a second Git.
+
+This roadmap is ordered. Each item must preserve the current safety boundaries:
+explicit intent, fail-closed validation, native Git recovery, stable JSON, and no
+third-party runtime dependencies.
+
+## 1. Qualify installation on target environments
+
+Run the published package through the documented private-registry installation
+path on the environments most users will have:
+
+- macOS with the default Zsh shell
+- Windows Subsystem for Linux with Ubuntu 24.04 or newer
+- Native Windows with Git Bash
+
+For each environment, verify installation, PATH discovery, `git atomic` dispatch,
+`--version`, repository status, and one non-mutating command preview. Keep tokens
+out of commands, logs, shell history, and saved package-index configuration.
+
+Done means the released wheel, not an editable checkout, passes the same short
+smoke procedure on all three environments and any platform-specific correction
+is captured in [Getting started](getting-started.md).
+
+## 2. Add guarded sync
+
+Add a narrow command for the most common missing daily workflow:
+
+```bash
+git atomic sync origin main
+```
+
+The first version should fetch and fast-forward the current branch while holding
+one shared transaction lock. It must:
+
+- require a clean working tree and index;
+- reject unfinished Git operations and unresolved conflicts;
+- resolve an explicit remote and branch, or an unambiguous configured upstream;
+- permit fast-forward updates only;
+- reject remote movement or local state changes detected during the operation;
+- support `--dry-run` and the existing versioned JSON result contract; and
+- report clearly that a dry run may contact the remote.
+
+Implicit rebase, merge commits, conflict resolution, and force behavior are out
+of scope. Users can choose the existing guarded rebase command when they intend
+to rewrite history.
+
+## 3. Show the exact commit preview
+
+Extend commit and patch previews so users can inspect the isolated-index change
+that would become the commit. The preview should make file and hunk boundaries
+obvious without touching the real index, worktree, or refs.
+
+Before implementation, settle how patch text interacts with `--json`. Automation
+needs bounded structured metadata, while terminal users need a readable native
+diff. Large output and accidental secret disclosure need explicit handling rather
+than an undocumented mixture of both formats.
+
+Done means the preview and the eventual commit are derived from the same prepared
+index state, with tests proving unrelated staged and unstaged changes remain out.
+
+## 4. Add environment diagnostics
+
+Add a read-only command:
+
+```bash
+git atomic doctor
+```
+
+Outside a repository, it should report the git-atomic version, Python runtime,
+Git executable and version, and whether `git atomic` dispatch resolves correctly.
+Inside a repository, it should also summarize repository discovery, active index,
+configured protected-branch patterns, worktree placement, unfinished operations,
+locks, and recovery state.
+
+Human output should recommend the next command. JSON output should use an explicit
+schema version and stable check identifiers. The command must never repair or
+rewrite anything.
+
+## 5. Reduce adoption friction
+
+Finish the smaller pieces that matter once more people install the tool:
+
+- Document upgrade and uninstall procedures for `uv` and `pip`.
+- Add troubleshooting for authentication, PATH, Git Bash, WSL, and package-index
+  failures.
+- Add a GitLab bug-report template that asks for platform versions, the failed
+  command, sanitized output, and `git atomic status --json` when available.
+- Provide checked Bash, Zsh, and PowerShell completion scripts without adding a
+  runtime dependency.
+
+These can ship independently. Documentation and the bug-report template should
+land before completions if user feedback starts arriving first.
+
+## Deferred
+
+Do not add `reset`, `clean`, branch deletion, automatic conflict resolution, or
+unconditional force operations without concrete user evidence and a separate
+safety design. They expand the destructive surface and do not strengthen the
+current guarded-workflow model.
+
+Repository-controlled policy, telemetry, and GitLab-specific protection lookups
+also remain deferred. Local Git configuration and server-side branch rules stay
+authoritative until a portable design provides a clear benefit.
+
+## Delivery contract
+
+Every roadmap item follows the same release boundary:
+
+1. Define failure modes and recovery behavior before implementation.
+2. Test with real temporary repositories and native Git.
+3. Cover Python 3.9, the standard Python runtime, Ubuntu 24.04, and native Windows
+   when platform behavior is involved.
+4. Verify generated documentation, package contents, and installation behavior.
+5. Treat a green release pipeline and published artifact as separate evidence.

@@ -14,6 +14,7 @@ with explicit safety checks. Start with the task you need to complete.
 | Consume JSON output from a script | [Automation](automation.md) |
 | Call git-atomic from Python | [Python API](python-api.md) |
 | Add or change a command | [Extending the CLI](extending-the-cli.md) |
+| See planned enhancements and their order | [Roadmap](roadmap.md) |
 
 The [repository README](../README.md) remains the shortest installation and use
 reference. These pages describe the operational boundaries that do not fit there.
