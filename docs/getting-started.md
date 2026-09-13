@@ -14,7 +14,7 @@ have one.
 | --- | --- | --- |
 | macOS | Terminal | Homebrew and uv |
 | Windows Subsystem for Linux (WSL) | PowerShell once, then the WSL shell | WSL installer, APT, and uv standalone installer |
-| Native Windows | PowerShell | WinGet and uv |
+| Native Windows | PowerShell once, then PowerShell or Git Bash | WinGet and uv |
 
 ### macOS
 
@@ -39,8 +39,8 @@ Windows:
 wsl --install
 ```
 
-Open the installed Ubuntu distribution. Run the remaining commands inside that WSL
-shell, not in PowerShell:
+Open the installed Ubuntu 24.04 or newer distribution. Run the remaining commands
+inside that WSL shell, not in PowerShell:
 
 ```bash
 sudo apt-get update
@@ -68,16 +68,28 @@ winget install --id Git.Git -e --source winget
 winget install --id astral-sh.uv -e
 ```
 
-Close and reopen PowerShell so it receives the updated PATH, then verify both
-prerequisites:
+Close and reopen the terminal so it receives the updated `PATH`. Verify both
+prerequisites in PowerShell:
 
 ```powershell
 git --version
 uv --version
 ```
 
-Continue with [Install with uv on Windows](#install-from-the-private-registry-with-uv-on-windows)
-or [Install with pip](#install-from-the-private-registry-with-pip).
+If Git Bash is your normal shell, open it and verify the same executables there:
+
+```bash
+git --version
+uv --version
+```
+
+PowerShell users can continue with
+[Install with uv on Windows](#install-from-the-private-registry-with-uv-on-windows).
+Git Bash users can follow
+[Install with uv](#install-from-the-private-registry-with-uv) using the Bash
+commands. Either shell can use
+[pip](#install-from-the-private-registry-with-pip) from an activated Python
+environment.
 
 ## Install from the private registry with uv
 
@@ -98,7 +110,7 @@ uv tool install git-atomic \
 unset UV_INDEX_GIT_ATOMIC_USERNAME UV_INDEX_GIT_ATOMIC_PASSWORD
 ```
 
-In a WSL Bash shell, use the equivalent Bash prompts:
+In WSL or Git Bash, use the equivalent Bash prompts:
 
 ```bash
 read -r -p "GitLab token name: " UV_INDEX_GIT_ATOMIC_USERNAME
@@ -142,9 +154,9 @@ Use `pip` when `git-atomic` belongs in an existing Python environment. Create an
 activate a virtual environment first if you do not already have one. This avoids
 changing the Python installation managed by your operating system.
 
-On macOS or WSL, run this from the activated environment. The helper prompts for
-the credentials, URL-encodes them, and gives the index URL only to the child `pip`
-process:
+On macOS, WSL, or Git Bash, run this from the activated environment. The helper
+prompts for the credentials, URL-encodes them, and gives the index URL only to the
+child `pip` process:
 
 ```bash
 python - <<'PY'
@@ -193,7 +205,7 @@ immediately after the install attempt.
 
 ## Verify the installation
 
-Run these commands in Terminal, the WSL shell, or PowerShell:
+Run these commands in Terminal, the WSL shell, PowerShell, or Git Bash:
 
 ```text
 git-atomic --version
