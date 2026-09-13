@@ -23,6 +23,10 @@ atomic. A hook may observe the temporary index. An external process can still ed
 working files while the command runs; the transaction detects relevant drift and
 rejects unsafe publication.
 
+Working-tree drift checks fingerprint tracked files outside the intended paths.
+They do not scan untracked files because those files cannot enter the isolated
+commit without changing an index, which is guarded separately.
+
 ## Guarded native Git commands
 
 Push, fetch, fast-forward merge, rebase, stash, branch, and mutating worktree

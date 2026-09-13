@@ -1024,9 +1024,10 @@ def _working_tree_fingerprint_excluding(
     repo_root: Path,
     paths: List[str],
 ) -> Tuple[Optional[str], Optional[str]]:
-    """Fingerprint unrelated tracked and visible untracked file-system content."""
+    """Fingerprint unrelated tracked working-tree content."""
+    exclusions = [f":(exclude,literal){path}" for path in paths]
     code, listed, err = run_git(
-        ["ls-files", "--cached", "--others", "--exclude-standard", "-z"],
+        ["ls-files", "--cached", "-z", "--", ".", *exclusions],
         repo_root,
     )
     if code != 0:
@@ -1044,7 +1045,9 @@ def _working_tree_fingerprint_excluding(
             if stat.S_ISLNK(info.st_mode):
                 digest.update(os.readlink(candidate).encode("utf-8"))
             elif stat.S_ISREG(info.st_mode):
-                digest.update(candidate.read_bytes())
+                with candidate.open("rb") as handle:
+                    for chunk in iter(lambda: handle.read(65536), b""):
+                        digest.update(chunk)
         except FileNotFoundError:
             digest.update(b"missing")
         except OSError as exc:

@@ -8,7 +8,7 @@ import os
 import subprocess
 import sys
 from pathlib import Path
-from typing import Optional
+from typing import Any, Optional
 from unittest.mock import Mock
 
 import pytest
@@ -19,6 +19,7 @@ from git_atomic.transaction import (
     OwnerLiveness,
     _check_posix_pid_liveness,
     _check_windows_pid_liveness,
+    _working_tree_fingerprint_excluding,
     acquire_cortex_lock,
     canonicalize_repo_path,
     check_pid_liveness,
@@ -92,6 +93,180 @@ class TestFingerprintIndex:
         index = tmp_path / "index"
         index.write_bytes(b"same")
         assert fingerprint_index(index) == fingerprint_index(index)
+
+
+@pytest.mark.unit
+class TestWorkingTreeFingerprint:
+    def test_tracks_all_unrelated_tracked_paths_without_reading_untracked_files(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        repo = _init_repo(tmp_path)
+        always_clean = repo / "always-clean.txt"
+        becomes_dirty = repo / "becomes-dirty.txt"
+        intended = repo / "intended.txt"
+        untracked = repo / "untracked.txt"
+        always_clean.write_text("clean\n", encoding="utf-8")
+        becomes_dirty.write_text("original\n", encoding="utf-8")
+        intended.write_text("original\n", encoding="utf-8")
+        _git(
+            "add",
+            "--",
+            always_clean.name,
+            becomes_dirty.name,
+            intended.name,
+            cwd=repo,
+        )
+        _git("commit", "-qm", "init", cwd=repo)
+
+        original_open = Path.open
+        opened: set[Path] = set()
+        observed = {always_clean, becomes_dirty, intended, untracked}
+
+        def tracking_open(path: Path, *args: Any, **kwargs: Any) -> Any:
+            mode = args[0] if args else kwargs.get("mode", "r")
+            if path in observed and mode == "rb":
+                opened.add(path)
+            return original_open(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "open", tracking_open)
+
+        first, first_err = _working_tree_fingerprint_excluding(
+            repo, [intended.name]
+        )
+        assert first_err is None
+        assert first is not None
+
+        intended.write_text("excluded update\n", encoding="utf-8")
+        after_intended, intended_err = _working_tree_fingerprint_excluding(
+            repo, [intended.name]
+        )
+        assert intended_err is None
+        assert after_intended == first
+
+        becomes_dirty.write_text("dirty working tree\n", encoding="utf-8")
+        after_dirty, dirty_err = _working_tree_fingerprint_excluding(
+            repo, [intended.name]
+        )
+        assert dirty_err is None
+        assert after_dirty != after_intended
+
+        becomes_dirty.write_text("updated dirty working tree\n", encoding="utf-8")
+        after_dirty_update, dirty_update_err = _working_tree_fingerprint_excluding(
+            repo, [intended.name]
+        )
+        assert dirty_update_err is None
+        assert after_dirty_update != after_dirty
+
+        untracked.write_text("untracked\n", encoding="utf-8")
+        after_untracked, untracked_err = _working_tree_fingerprint_excluding(
+            repo, [intended.name]
+        )
+        assert untracked_err is None
+        assert after_untracked == after_dirty_update
+
+        becomes_dirty.unlink()
+        after_delete, delete_err = _working_tree_fingerprint_excluding(
+            repo, [intended.name]
+        )
+        assert delete_err is None
+        assert after_delete != after_dirty_update
+
+        assert becomes_dirty in opened
+        assert untracked not in opened
+        assert intended not in opened
+        assert always_clean in opened
+
+    def test_reads_regular_files_in_bounded_chunks(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        repo = _init_repo(tmp_path)
+        payload = repo / "payload.bin"
+        payload.write_bytes(b"0123456789abcdef")
+        _git("add", "--", payload.name, cwd=repo)
+        _git("commit", "-qm", "init", cwd=repo)
+        payload.write_bytes(b"fedcba9876543210")
+
+        original_open = Path.open
+        read_sizes: list[int] = []
+
+        class BoundedReader:
+            def __init__(self, handle: Any) -> None:
+                self.handle = handle
+
+            def __enter__(self) -> "BoundedReader":
+                self.handle.__enter__()
+                return self
+
+            def __exit__(self, *args: Any) -> Any:
+                return self.handle.__exit__(*args)
+
+            def read(self, size: int = -1) -> bytes:
+                assert size > 0, "working-tree fingerprints must use bounded reads"
+                read_sizes.append(size)
+                return self.handle.read(min(size, 7))
+
+        def guarded_open(path: Path, *args: Any, **kwargs: Any) -> Any:
+            handle = original_open(path, *args, **kwargs)
+            mode = args[0] if args else kwargs.get("mode", "r")
+            if path == payload and mode == "rb":
+                return BoundedReader(handle)
+            return handle
+
+        monkeypatch.setattr(Path, "open", guarded_open)
+
+        fingerprint, err = _working_tree_fingerprint_excluding(repo, [])
+
+        assert err is None
+        assert fingerprint is not None
+        assert len(read_sizes) > 1
+
+    def test_bare_home_worktree_does_not_read_untracked_tree(
+        self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+    ) -> None:
+        home = tmp_path / "home"
+        git_dir = tmp_path / "dotfiles.git"
+        home.mkdir()
+        code, _out, err = run_git(["init", "--bare", str(git_dir)], tmp_path)
+        assert code == 0, err
+        git_env = {"GIT_DIR": str(git_dir), "GIT_WORK_TREE": str(home)}
+        for args in (
+            ["config", "user.email", "test@example.com"],
+            ["config", "user.name", "Test User"],
+            ["config", "commit.gpgsign", "false"],
+        ):
+            code, _out, err = run_git(args, home, env=git_env)
+            assert code == 0, err
+
+        tracked = home / ".zshrc"
+        tracked.write_text("prompt=v1\n", encoding="utf-8")
+        code, _out, err = run_git(["add", "--", tracked.name], home, env=git_env)
+        assert code == 0, err
+        code, _out, err = run_git(["commit", "-qm", "init"], home, env=git_env)
+        assert code == 0, err
+
+        untracked = home / "Library" / "cache.bin"
+        untracked.parent.mkdir()
+        untracked.write_bytes(b"unrelated cache")
+        original_open = Path.open
+
+        def reject_untracked_open(path: Path, *args: Any, **kwargs: Any) -> Any:
+            mode = args[0] if args else kwargs.get("mode", "r")
+            if path == untracked and mode == "rb":
+                raise AssertionError("untracked home content must not be fingerprinted")
+            return original_open(path, *args, **kwargs)
+
+        monkeypatch.setattr(Path, "open", reject_untracked_open)
+        for key, value in git_env.items():
+            monkeypatch.setenv(key, value)
+
+        clean, clean_err = _working_tree_fingerprint_excluding(home, [])
+        assert clean_err is None
+        assert clean is not None
+
+        tracked.write_text("prompt=v2\n", encoding="utf-8")
+        dirty, dirty_err = _working_tree_fingerprint_excluding(home, [])
+        assert dirty_err is None
+        assert dirty != clean
 
 
 @pytest.mark.unit
