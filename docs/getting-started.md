@@ -48,6 +48,18 @@ sudo apt-get install -y git curl
 curl -LsSf https://astral.sh/uv/install.sh | sh
 ```
 
+WSL does not inherit trusted certificate authorities from Windows. On a managed
+network, verify `curl -I https://astral.sh` before running the installer. If curl
+reports `unable to get local issuer certificate`, import your organization's
+approved root certificate into `/usr/local/share/ca-certificates`, then run:
+
+```bash
+sudo update-ca-certificates
+```
+
+Retry the verified download after the trust store is updated. Do not use `curl -k`
+or another option that disables certificate verification.
+
 Close and reopen the WSL shell so it receives the updated PATH, then verify both
 prerequisites:
 

@@ -17,7 +17,10 @@ Current status:
   2026-09-13. The smoke run covered private-registry installation, PATH
   discovery, both command entry points, repository status, and a commit dry run.
 - macOS with Zsh: released-wheel qualification pending.
-- WSL with Ubuntu 24.04 or newer: released-wheel qualification pending.
+- WSL1 on Ubuntu 26.04 ARM64: released version 0.4.1 passed on 2026-09-13 using
+  the Linux home filesystem. The smoke run covered the same installation, PATH,
+  dispatch, status, and dry-run checks. WSL2 is not available on the qualification
+  host and is outside the current launch claim.
 
 Run the published package through the documented private-registry installation
 path on the environments most users will have:
