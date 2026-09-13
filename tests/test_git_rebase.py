@@ -8,6 +8,7 @@ from typing import Dict, Tuple
 
 import pytest
 
+import git_atomic.rebase as rebase_module
 from git_atomic.rebase import (
     git_rebase_abort,
     git_rebase_continue,
@@ -427,6 +428,32 @@ class TestGitRebaseStart:
         assert _git("stash", "list", cwd=repo) == ""
         assert _git("config", "--bool", "rebase.autostash", cwd=repo) == "true"
         assert _git("config", "--bool", "rebase.updateRefs", cwd=repo) == "true"
+
+    def test_disables_update_refs_without_requiring_native_cli_flag(
+        self,
+        repository: Tuple[Path, Path],
+        monkeypatch: pytest.MonkeyPatch,
+    ) -> None:
+        repo, _remote = repository
+        _make_divergent_history(repo)
+        commands = []
+        real_run_git = rebase_module.run_git
+
+        def record_run_git(*args: object, **kwargs: object):
+            command = args[0]
+            assert isinstance(command, list)
+            commands.append(command)
+            return real_run_git(*args, **kwargs)
+
+        monkeypatch.setattr(rebase_module, "run_git", record_run_git)
+
+        code, _message = git_rebase_start("main", cwd=repo)
+
+        assert code == 0
+        native_rebases = [command for command in commands if "rebase" in command]
+        assert len(native_rebases) == 1
+        assert "rebase.updateRefs=false" in native_rebases[0]
+        assert "--no-update-refs" not in native_rebases[0]
 
 
 @pytest.mark.integration
