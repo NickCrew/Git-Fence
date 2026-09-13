@@ -302,7 +302,6 @@ def git_rebase_start(
             *_NONINTERACTIVE_REBASE_ARGS,
             "rebase",
             "--no-autostash",
-            "--no-update-refs",
             "--no-fork-point",
             "--no-gpg-sign",
             "--no-rerere-autoupdate",
