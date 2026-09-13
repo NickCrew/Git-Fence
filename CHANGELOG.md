@@ -7,6 +7,35 @@ hand.
 
 <!-- version list -->
 
+## v0.4.0 (2026-09-13)
+
+### Bug Fixes
+
+- **rebase**: Avoid update-refs cli flag
+  ([`733c2af`](https://github.com/NickCrew/git-atomic/-/commit/733c2afa1156c87b404f8e8157808b6863aca543))
+
+- **release**: Publish usable install steps
+  ([`fde1bfc`](https://github.com/NickCrew/git-atomic/-/commit/fde1bfc862fe47873b12d82dc6b33188e09a2fef))
+
+### Continuous Integration
+
+- **release**: Gate target platforms
+  ([`626ee1e`](https://github.com/NickCrew/git-atomic/-/commit/626ee1e85ef1a47ee2f452244ad4f6e73cc650f3))
+
+### Features
+
+- **rebase**: Add guarded lifecycle
+  ([`9253b41`](https://github.com/NickCrew/git-atomic/-/commit/9253b419c705018fab09547e3e9ada2b2b6c4cb9))
+
+### Testing
+
+- **rebase**: Cover guarded lifecycle
+  ([`f8baa5d`](https://github.com/NickCrew/git-atomic/-/commit/f8baa5d1e6b31487119a56d6311003f77f5e1ef1))
+
+- **release**: Guard launch contracts
+  ([`5d779a0`](https://github.com/NickCrew/git-atomic/-/commit/5d779a02844bfebeaa52f7b788a529fad515550a))
+
+
 ## v0.3.0 (2026-09-11)
 
 ### Documentation
