@@ -7,6 +7,24 @@ hand.
 
 <!-- version list -->
 
+## v0.4.1 (2026-09-13)
+
+### Bug Fixes
+
+- **release**: Skip non-release commits
+  ([`e193090`](https://github.com/NickCrew/git-atomic/-/commit/e1930900a619e06c44c91796c904cccfab5d7fbf))
+
+### Documentation
+
+- **brand**: Position guarded git
+  ([`492b388`](https://github.com/NickCrew/git-atomic/-/commit/492b3885a7a194e2f72cdee3e27e0b924d7c0b7e))
+
+### Testing
+
+- **release**: Pin positioning sentence
+  ([`1334c63`](https://github.com/NickCrew/git-atomic/-/commit/1334c63369e5ab6607183620550a1891e9d6ca56))
+
+
 ## v0.4.0 (2026-09-13)
 
 ### Bug Fixes
