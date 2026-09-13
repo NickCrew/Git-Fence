@@ -54,6 +54,13 @@ class OperationRecord(TypedDict, total=False):
     cleanup_complete: bool
     unfinished_operation: str
     recovery_action: str
+    remote: str
+    branch: str
+    target_head: str
+    remote_contacted: bool
+    fetch_completed: bool
+    remote_ref_updated: bool
+    fast_forward_validated: bool
     stashes: List[StashEntry]
     worktrees: List[WorktreeRecord]
     base_directory: str

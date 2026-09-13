@@ -41,6 +41,7 @@ from .stash import (
     git_stash_list,
     git_stash_save,
 )
+from .sync import _git_sync_with_details
 from .worktree import (
     worktree_add,
     worktree_clear_base_dir,
@@ -120,6 +121,18 @@ _COMMAND_HELP = {
         {
             "ref": "Commit or ref to fast-forward to",
             "ff_only": "Require fast-forward (always on)",
+        },
+    ),
+    "sync": (
+        "Fetch and fast-forward under one lock",
+        "Fetch one configured remote branch and fast-forward the current clean "
+        "branch to the exact fetched commit under one shared lock. With no "
+        "arguments, use the current branch's unambiguous upstream. Dry-run "
+        "contacts the remote but cannot prove the final fast-forward.",
+        "git atomic sync origin main --dry-run --json",
+        {
+            "remote": "Configured remote name; omit both names to use the upstream",
+            "branch": "Remote branch name; omit both names to use the upstream",
         },
     ),
     "rebase": (
@@ -345,6 +358,12 @@ def build_parser() -> argparse.ArgumentParser:
     merge.add_argument("--dry-run", action="store_true")
     merge.add_argument("--json", action="store_true")
 
+    sync = sub.add_parser("sync", help="Fetch and fast-forward under one lock")
+    sync.add_argument("remote", nargs="?")
+    sync.add_argument("branch", nargs="?")
+    sync.add_argument("--dry-run", action="store_true")
+    sync.add_argument("--json", action="store_true")
+
     rebase = sub.add_parser("rebase", help="Rebase a clean topic branch")
     rebase.add_argument("upstream", nargs="?")
     rebase_action = rebase.add_mutually_exclusive_group()
@@ -469,26 +488,32 @@ def _operation_json(
     cwd: Path,
     dry_run: bool = False,
     starting_head: str = "",
+    extra: Optional[Dict[str, Any]] = None,
 ) -> OperationRecord:
     repo_root, _error = _repository(cwd)
     status: Dict[str, Any] = {}
     if repo_root is not None:
         _status_code, status = repository_status(repo_root)
-    return {
+    if code == 0:
+        outcome = "ready" if dry_run else "succeeded"
+    elif code == 2:
+        outcome = "attention_required"
+    else:
+        outcome = "rejected"
+    record: OperationRecord = {
         "schema_version": 1,
         "operation": operation,
         "repository_root": str(repo_root) if repo_root is not None else "",
-        "outcome": (
-            "ready"
-            if code == 0 and dry_run
-            else "succeeded" if code == 0 else "rejected"
-        ),
+        "outcome": outcome,
         "exit_code": code,
         "message": message,
         "starting_head": starting_head,
         "ending_head": str(status.get("head", "")),
         "cleanup_complete": bool(status.get("cleanup_complete", False)),
     }
+    if extra:
+        record.update(extra)
+    return record
 
 
 def _emit_operation(
@@ -499,6 +524,7 @@ def _emit_operation(
     as_json: bool,
     dry_run: bool = False,
     starting_head: str = "",
+    extra: Optional[Dict[str, Any]] = None,
 ) -> int:
     code, message = result
     if as_json:
@@ -511,6 +537,7 @@ def _emit_operation(
                 cwd=cwd,
                 dry_run=dry_run,
                 starting_head=starting_head,
+                extra=extra,
             ),
         )
     return _emit(code, message)
@@ -790,6 +817,29 @@ def main(argv: Optional[List[str]] = None) -> int:
             as_json=args.json,
             dry_run=args.dry_run,
             starting_head=starting_head,
+        )
+    if command == "sync":
+        repo, _error = _repository(cwd)
+        starting_head = ""
+        if repo is not None:
+            _status_code, before = repository_status(repo)
+            starting_head = str(before.get("head", ""))
+        result, details = _git_sync_with_details(
+            args.remote,
+            args.branch,
+            dry_run=args.dry_run,
+            cwd=cwd,
+        )
+        if result[0] == 2:
+            details["recovery_action"] = "inspect git status and git reflog"
+        return _emit_operation(
+            "sync",
+            result,
+            cwd=cwd,
+            as_json=args.json,
+            dry_run=args.dry_run,
+            starting_head=starting_head,
+            extra=details,
         )
     if command == "rebase":
         if args.continue_rebase:

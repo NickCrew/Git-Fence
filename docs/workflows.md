@@ -81,7 +81,33 @@ git atomic push --set-upstream origin feature/example
 `--force` is rejected. `--force-with-lease` is available for non-protected
 destinations and preserves Git's stale-lease check.
 
-## Fetch and fast-forward the current branch
+## Sync the current branch
+
+Use `sync` to fetch one remote branch and fast-forward the current branch while
+holding one shared lock:
+
+```bash
+git atomic sync origin main --dry-run --json
+git atomic sync origin main
+```
+
+Omit both names when the current branch has one configured upstream:
+
+```bash
+git atomic sync
+```
+
+Dry-run contacts the remote and checks whether the fetch would succeed, but it
+does not download new objects or update refs. The final fast-forward is therefore
+validated only during execution. JSON reports that boundary through
+`remote_contacted`, `fetch_completed`, `remote_ref_updated`, and
+`fast_forward_validated`.
+
+Sync requires a clean, attached branch. It fetches no tags, rejects ambiguous
+tracking configuration, and refuses divergence. A rejected divergent sync may
+have updated the named remote-tracking ref, but it leaves HEAD unchanged.
+
+## Fetch and merge separately
 
 Fetch remote state under the shared lock, preview the merge, then fast-forward:
 

@@ -65,6 +65,7 @@ git atomic commit "fix(auth): reject expired device codes" src/auth.py tests/tes
 git atomic patch  "refactor(auth): extract validator" --diff ~/tmp/hunks.diff src/auth.py
 git atomic status --json
 git atomic push origin feature/branch
+git atomic sync origin main --dry-run --json
 git atomic fetch origin --prune
 git atomic merge origin/main --ff-only
 git atomic rebase origin/main --dry-run --json
@@ -79,6 +80,10 @@ two unrelated changes can be split across two commits. Mutating commands provide
 is useful. Rebase is a guarded native Git operation, not an isolated-index
 transaction. It refuses protected branches and requires confirmation before it
 rewrites commits found on local remote-tracking refs.
+
+`sync` closes the gap between a separate fetch and fast-forward. It holds one
+shared lock, fetches one named branch without tags, rechecks local state, and
+advances the current branch only when the fetched commit is a fast-forward.
 
 ## Documentation
 

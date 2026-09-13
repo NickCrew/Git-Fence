@@ -101,7 +101,7 @@ Possible mutation outcomes are `committed`, `rolled_back`, and
 
 ## Guarded-operation result
 
-Push, fetch, merge, rebase execution, stash, branch, worktree, and lock actions use
+Push, fetch, sync, merge, rebase execution, stash, branch, worktree, and lock actions use
 a smaller common record when `--json` is present:
 
 ```json
@@ -120,6 +120,32 @@ a smaller common record when `--json` is present:
 
 A successful execution uses `succeeded`; a successful dry run uses `ready`; a
 failed preflight or operation uses `rejected`.
+
+### Sync evidence
+
+`sync --json` adds fields that distinguish network preflight from a proven
+fast-forward:
+
+```json
+{
+  "branch": "main",
+  "fast_forward_validated": false,
+  "fetch_completed": false,
+  "operation": "sync",
+  "outcome": "ready",
+  "remote": "origin",
+  "remote_contacted": true,
+  "remote_ref_updated": false,
+  "schema_version": 1
+}
+```
+
+For a dry run, `fetch_completed` and `fast_forward_validated` are `false` because
+Git does not download an unseen remote commit. During execution, a completed fetch sets
+`fetch_completed`; `remote_ref_updated` states whether the tracking ref changed;
+and `fast_forward_validated` becomes `true` only after the fetched commit is
+proven to be a descendant of HEAD. A non-fast-forward result can therefore report
+a completed fetch and updated tracking ref while leaving HEAD unchanged.
 
 Rebase dry-run returns a richer plan with `branch`, `upstream`, `starting_head`,
 `upstream_head`, `merge_base`, `action`, `commits_to_replay`,

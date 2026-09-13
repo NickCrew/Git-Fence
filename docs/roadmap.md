@@ -28,6 +28,8 @@ is captured in [Getting started](getting-started.md).
 
 ## 2. Add guarded sync
 
+Status: implemented in source; release qualification remains.
+
 Add a narrow command for the most common missing daily workflow:
 
 ```bash

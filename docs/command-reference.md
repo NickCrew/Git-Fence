@@ -10,7 +10,7 @@ The executable name may be written as either `git atomic` or `git-atomic`.
 <!-- cli:global -->
 
 ```text
-git atomic [-h] [-C REPO] [--version] {status,commit,patch,push,fetch,merge,rebase,stash,branch,worktree,lock} ...
+git atomic [-h] [-C REPO] [--version] {status,commit,patch,push,fetch,merge,sync,rebase,stash,branch,worktree,lock} ...
 ```
 
 | Argument or option | Meaning |
@@ -144,6 +144,27 @@ git atomic merge [-h] [--ff-only] [--dry-run] [--json] ref
 
 ```bash
 git atomic merge origin/main --dry-run
+```
+
+## `git atomic sync`
+
+<!-- cli:sync -->
+
+Fetch one configured remote branch and fast-forward the current clean branch to the exact fetched commit under one shared lock. With no arguments, use the current branch's unambiguous upstream. Dry-run contacts the remote but cannot prove the final fast-forward.
+
+```text
+git atomic sync [-h] [--dry-run] [--json] [remote] [branch]
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `[remote]` | Configured remote name; omit both names to use the upstream |
+| `[branch]` | Remote branch name; omit both names to use the upstream |
+| `--dry-run` | Validate and preview without performing the mutation |
+| `--json` | Emit a versioned JSON record |
+
+```bash
+git atomic sync origin main --dry-run --json
 ```
 
 ## `git atomic rebase`

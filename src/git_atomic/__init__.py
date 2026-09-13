@@ -58,6 +58,7 @@ from .stash import (
     git_stash_list,
     git_stash_save,
 )
+from .sync import git_sync
 from .validate import check_atomicity, validate_commit_message
 from .worktree import (
     WorktreeInfo,
@@ -110,6 +111,7 @@ __all__ = [
     "git_push",
     "git_fetch",
     "git_merge_ff_only",
+    "git_sync",
     "git_rebase_preview",
     "git_rebase_start",
     "git_rebase_continue",

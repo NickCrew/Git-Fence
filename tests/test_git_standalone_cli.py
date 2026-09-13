@@ -138,6 +138,7 @@ class TestStandaloneParser:
             "push",
             "fetch",
             "merge",
+            "sync",
             "rebase",
             "stash",
             "branch",

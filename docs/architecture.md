@@ -17,7 +17,7 @@ if HEAD still has the value observed at the start.
 | `diagnostics.py` | Status, divergence, dry-run inspection, stale-lock handling, and recovery adapters. |
 | `results.py` | Public tuple aliases and structured-result typing contracts. |
 | `safety.py` | Shared mutation preflight and lock wrapper for ordinary Git mutations. |
-| `push.py`, `fetch.py`, `merge.py`, `rebase.py` | Remote publication, fetch, clean fast-forward, and guarded history rewriting. |
+| `push.py`, `fetch.py`, `sync.py`, `merge.py`, `rebase.py` | Remote publication, fetch, one-lock sync, clean fast-forward, and guarded history rewriting. |
 | `stash.py`, `branch.py`, `worktree.py` | Narrow safety wrappers around ordinary Git commands. |
 
 ## Commit transaction

@@ -232,6 +232,26 @@ Fast-forwards a clean working tree to `ref`. It rejects unresolved refs, dirty
 working trees, unfinished Git operations, unmerged paths, and any update that would
 require a merge commit or conflict resolution.
 
+### `git_sync`
+
+<!-- api:git_sync -->
+
+```python
+git_sync(
+    remote: str | None = None,
+    branch: str | None = None,
+    *,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Fetches one remote branch and fast-forwards the current branch to the exact
+fetched commit while holding one shared mutation lock. Omit both names to use one
+unambiguous configured upstream. The command rejects dirty or detached state,
+alternate indexes, divergence, and changes to HEAD, branch identity, or the
+tracking ref detected between fetch and merge.
+
 ### `git_rebase_preview`
 
 <!-- api:git_rebase_preview -->

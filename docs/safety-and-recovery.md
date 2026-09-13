@@ -29,7 +29,7 @@ commit without changing an index, which is guarded separately.
 
 ## Guarded native Git commands
 
-Push, fetch, fast-forward merge, rebase, stash, branch, and mutating worktree
+Push, fetch, sync, fast-forward merge, rebase, stash, branch, and mutating worktree
 commands run the shared mutation preflight, acquire the same transaction lock,
 check the preflight again, and then call native Git. They do not use the commit
 transaction journal because they do not publish an isolated-index commit.
@@ -38,6 +38,7 @@ transaction journal because they do not publish an isolated-index commit.
 | --- | --- | --- |
 | `push` | Rejects detached HEAD, missing tracking remote, deletion and wildcard refspecs, unconditional force flags and refspecs, and leased force to protected patterns. | Network, remote hooks, and server protection. |
 | `fetch` | Holds the active-index transaction lock while updating refs. | Network, remote configuration, pruning semantics, and other worktrees with separate indexes. |
+| `sync` | Holds one lock across a one-branch fetch, local-state recheck, fast-forward proof, and merge of the fetched commit ID. Requires the default index and a clean, attached branch. | Network failure and remote-tracking-ref updates. A rejected divergence leaves HEAD unchanged but may leave the tracking ref updated. |
 | `merge` | Requires a clean tree and a provable fast-forward. | Git updates HEAD, the index, and the working tree. |
 | `rebase` | Requires a clean, attached, non-protected branch; rejects merge commits; and requires confirmation when replayed commits are reachable from local remote-tracking refs. | Git rewrites commits and may stop with conflicts. Continue and confirmed abort remain available under the shared lock. |
 | `stash drop` | Requires `--confirm`. | The stash entry is deleted by Git. |
