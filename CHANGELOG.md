@@ -7,6 +7,33 @@ hand.
 
 <!-- version list -->
 
+## v0.5.0 (2026-09-13)
+
+### Bug Fixes
+
+- **transaction**: Bound working-tree fingerprint
+  ([`78f4e61`](https://github.com/NickCrew/git-atomic/-/commit/78f4e612527e8125c8dc62188f3afdc197ac0527))
+
+### Documentation
+
+- **macos**: Record launch qualification
+  ([`e9e0df4`](https://github.com/NickCrew/git-atomic/-/commit/e9e0df4c574f9244945504be481b5a2d331f6628))
+
+- **roadmap**: Prioritize guarded sync
+  ([`5beb133`](https://github.com/NickCrew/git-atomic/-/commit/5beb133de975fccb9c55e9ed1147fb1ed7e95cff))
+
+- **windows**: Record native qualification
+  ([`70a0e8d`](https://github.com/NickCrew/git-atomic/-/commit/70a0e8dd2fa0460a32c686ef3b010e00d475f0a1))
+
+- **wsl**: Record WSL1 qualification
+  ([`869b987`](https://github.com/NickCrew/git-atomic/-/commit/869b987e0e7329d2cda4a38038812b62ac31757d))
+
+### Features
+
+- **sync**: Add guarded fast-forward
+  ([`c33793b`](https://github.com/NickCrew/git-atomic/-/commit/c33793b3cdd2c19b80159232fb730569382db8ea))
+
+
 ## v0.4.1 (2026-09-13)
 
 ### Bug Fixes
