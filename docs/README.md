@@ -1,7 +1,7 @@
 # git-atomic documentation
 
-`git-atomic` gives scripts and developers narrow Git operations with explicit
-safety checks. Start with the task you need to complete.
+`git-atomic` gives developers, scripts, and coding agents narrow Git operations
+with explicit safety checks. Start with the task you need to complete.
 
 | Need | Read |
 | --- | --- |

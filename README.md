@@ -1,20 +1,22 @@
-![git-atomic: Transaction-safe Git operations from the command line.](docs/assets/readme-banner.webp)
+![git-atomic: Guarded Git operations for developers, scripts, and coding agents.](docs/assets/readme-banner.webp)
 
 # git-atomic
 
-Transaction-safe Git operations from the command line. Stage and commit through an
-isolated index, publish refs with a compare-and-swap, and recover cleanly when a run
-is interrupted. It shells out to the installed `git` binary and uses nothing outside
-the Python standard library.
+Guarded Git operations for developers, scripts, and coding agents. `git-atomic`
+isolates staging, checks shared repository state before mutations, and leaves native
+Git recovery paths intact. It shells out to the installed `git` binary and uses
+nothing outside the Python standard library.
 
 Because the binary is named `git-atomic`, Git dispatches it as a subcommand:
 `git atomic commit` and `git-atomic commit` are the same thing.
 
 ## Why
 
-`git add` plus `git commit` is not atomic. An interrupted run can leave a partially
-staged index, a half-written ref, or a stale `index.lock`, and the recovery is
-manual every time. `git-atomic` puts a transaction boundary around the operation:
+Git's index and refs are shared state. When developers, scripts, and coding agents
+use the same checkout, an ordinary `git add` plus `git commit` sequence can capture
+someone else's staged work. An interrupted run can also leave a partially staged
+index, a half-written ref, or a stale `index.lock`. `git-atomic` puts an explicit
+safety boundary around each operation:
 
 - Staging happens in an isolated index, so unrelated staged content survives.
 - Refs are published with a compare-and-swap, so a concurrent commit fails loudly

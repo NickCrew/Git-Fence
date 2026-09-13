@@ -5,10 +5,10 @@ build-backend = "hatchling.build"
 [project]
 name = "git-atomic"
 version = "0.4.0"
-description = "Transaction-safe ordinary Git command-line operations"
+description = "Guarded Git operations for developers, scripts, and coding agents"
 requires-python = ">=3.9"
 readme = "README.md"
-keywords = ["git", "atomic commits", "transaction", "cli"]
+keywords = ["git", "atomic commits", "transaction", "cli", "automation", "coding agents"]
 classifiers = [
   "Development Status :: 4 - Beta",
   "Environment :: Console",
