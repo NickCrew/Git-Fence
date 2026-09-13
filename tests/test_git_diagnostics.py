@@ -272,7 +272,7 @@ class TestDiagnostics:
 
         assert code == 1
         assert result["outcome"] == "rejected"
-        assert "patch contains unexpected path other.txt" in result["blockers"]
+        assert any("Patch staged unexpected file: other.txt" in item for item in result["blockers"])
 
     def test_lock_status_and_confirmed_break(self, tmp_path: Path) -> None:
         repo = _repo(tmp_path)

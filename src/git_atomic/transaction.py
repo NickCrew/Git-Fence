@@ -74,6 +74,7 @@ class TransactionResult:
     outcome: TransactionOutcome
     exit_code: int
     message: str
+    tree_oid: str = ""
 
 
 class CortexLockPayload(TypedDict):
@@ -834,6 +835,21 @@ def cleanup_temp_index(temp_index: Path) -> None:
     _safe_unlink(Path(str(temp_index) + ".lock"))
 
 
+def cleanup_temp_index_checked(temp_index: Path) -> Optional[str]:
+    """Remove a disposable index and report any artifact that remains."""
+    errors: List[str] = []
+    for path in (temp_index, Path(str(temp_index) + ".lock")):
+        try:
+            path.unlink()
+        except FileNotFoundError:
+            continue
+        except OSError as exc:
+            errors.append(f"{path}: {exc}")
+    if errors:
+        return "Failed to clean preview index: " + "; ".join(errors)
+    return None
+
+
 def initialize_temp_index(
     repo_root: Path,
     env: Mapping[str, str],
@@ -849,6 +865,82 @@ def initialize_temp_index(
         detail = (err or "").strip() or "read-tree failed"
         return f"Failed to initialize temporary index: {detail}"
     return None
+
+
+def prepare_isolated_tree(
+    operation: str,
+    *,
+    repo_root: Path,
+    env: Mapping[str, str],
+    paths: List[str],
+    files: List[str],
+    diff_path: Optional[Path] = None,
+) -> Tuple[Optional[str], Optional[str]]:
+    """Prepare and snapshot the exact tree used by preview and execution."""
+    if operation not in {"commit", "patch"}:
+        return None, f"Unsupported transaction operation: {operation}"
+
+    init_err = initialize_temp_index(repo_root, env)
+    if init_err:
+        return None, init_err
+    specs = [literal_pathspec(path) for path in paths]
+
+    if operation == "commit":
+        code, out, err = run_git(
+            ["add", "-A", "--", *specs],
+            repo_root,
+            env=env,
+        )
+        if code != 0:
+            detail = (err or out or "staging failed").strip()
+            return None, f"Error staging files: {detail}"
+    else:
+        if diff_path is None:
+            return None, "Patch input is unavailable"
+        code, out, err = run_git(
+            ["apply", "--cached", "--", str(diff_path)],
+            repo_root,
+            env=env,
+        )
+        if code != 0:
+            detail = (err or out or "patch does not apply").strip()
+            return None, f"Error: Failed to apply patch to index: {detail}"
+        code, staged_out, staged_err = run_git(
+            ["diff", "--cached", "--name-only", "-z"],
+            repo_root,
+            env=env,
+        )
+        if code != 0:
+            return None, (
+                "Failed to inspect staged patch paths: "
+                f"{(staged_err or staged_out).strip()}"
+            )
+        staged_paths = _nul_paths(staged_out)
+        if not staged_paths:
+            return None, "No staged changes detected from patch input"
+        unexpected = sorted(staged_paths.difference(paths))
+        if unexpected:
+            return None, (
+                "Error: Patch staged unexpected file: "
+                f"{unexpected[0]}\nAllowed files: {' '.join(files)}"
+            )
+
+    code, tree, tree_err = run_git(["write-tree"], repo_root, env=env)
+    if code != 0:
+        return None, (
+            f"Failed to snapshot prepared {operation} tree: "
+            f"{(tree_err or tree).strip()}"
+        )
+    prepared_tree = tree.strip()
+    if operation == "commit":
+        starting_head = _head_oid(repo_root)
+        if starting_head:
+            code, starting_tree, _tree_err = run_git(
+                ["rev-parse", f"{starting_head}^{{tree}}"], repo_root
+            )
+            if code == 0 and starting_tree.strip() == prepared_tree:
+                return None, f"No staged changes detected for: {' '.join(files)}"
+    return prepared_tree, None
 
 
 def canonicalize_repo_path(
@@ -1520,6 +1612,7 @@ def commit_patch(
     repo_root: Path,
     cwd: Path,
     force_lock: bool = False,
+    expected_tree: Optional[str] = None,
 ) -> TransactionResult:
     """Commit patch hunks through an isolated index.
 
@@ -1624,46 +1717,21 @@ def commit_patch(
         if journal_err:
             return _rolled_back(journal_err)
         env = isolated_git_env(temp_index)
-        init_err = initialize_temp_index(repo_root, env)
-        if init_err:
-            return _rolled_back(init_err)
-
-        code, out, apply_err = run_git(
-            ["apply", "--cached", "--", str(diff_path)],
-            repo_root,
+        prepared_tree, prepare_err = prepare_isolated_tree(
+            "patch",
+            repo_root=repo_root,
             env=env,
+            paths=paths,
+            files=files,
+            diff_path=diff_path,
         )
-        if code != 0:
-            detail = (apply_err or out or "patch does not apply").strip()
-            return _rolled_back(f"Error: Failed to apply patch to index: {detail}")
-
-        code, staged_out, staged_err = run_git(
-            ["diff", "--cached", "--name-only", "-z"],
-            repo_root,
-            env=env,
-        )
-        if code != 0:
+        if prepare_err or prepared_tree is None:
+            return _rolled_back(prepare_err or "Failed to prepare patch tree")
+        if expected_tree is not None and prepared_tree != expected_tree.lower():
             return _rolled_back(
-                "Failed to inspect staged patch paths: "
-                f"{(staged_err or staged_out).strip()}"
+                "Prepared tree does not match --expect-tree; repository or patch "
+                "content changed after preview"
             )
-        staged_paths = _nul_paths(staged_out)
-        if not staged_paths:
-            return _rolled_back("No staged changes detected from patch input")
-        unexpected = sorted(staged_paths.difference(paths))
-        if unexpected:
-            return _rolled_back(
-                "Error: Patch staged unexpected file: "
-                f"{unexpected[0]}\nAllowed files: {' '.join(files)}"
-            )
-
-        code, prepared_tree, tree_err = run_git(["write-tree"], repo_root, env=env)
-        if code != 0:
-            return _rolled_back(
-                "Failed to snapshot prepared patch tree: "
-                f"{(tree_err or prepared_tree).strip()}"
-            )
-        prepared_tree = prepared_tree.strip()
 
         before_patch_commit(repo_root=repo_root, active_index=active_index)
         preparation_err = _preparation_state_error(
@@ -1745,6 +1813,7 @@ def commit_patch(
             outcome=TransactionOutcome.COMMITTED,
             exit_code=0,
             message=f'Committed "{message}" with {len(files)} file(s)',
+            tree_oid=prepared_tree,
         )
     except TransactionInterrupted as exc:
         if journal is not None and journal["commit_oid"]:
@@ -1784,6 +1853,7 @@ def commit_full_files(
     repo_root: Path,
     cwd: Path,
     force_lock: bool = False,
+    expected_tree: Optional[str] = None,
 ) -> TransactionResult:
     """Commit complete working-tree versions through an isolated index."""
     lock_path: Optional[Path] = None
@@ -1888,33 +1958,20 @@ def commit_full_files(
         if journal_err:
             return _rolled_back(journal_err)
         env = isolated_git_env(temp_index)
-        init_err = initialize_temp_index(repo_root, env)
-        if init_err:
-            return _rolled_back(init_err)
-        code, add_out, add_err = run_git(
-            ["add", "-A", "--", *specs],
-            repo_root,
+        prepared_tree, prepare_err = prepare_isolated_tree(
+            "commit",
+            repo_root=repo_root,
             env=env,
+            paths=paths,
+            files=files,
         )
-        if code != 0:
-            detail = (add_err or add_out or "staging failed").strip()
-            return _rolled_back(f"Error staging files: {detail}")
-
-        code, prepared_tree, tree_err = run_git(["write-tree"], repo_root, env=env)
-        if code != 0:
+        if prepare_err or prepared_tree is None:
+            return _rolled_back(prepare_err or "Failed to prepare commit tree")
+        if expected_tree is not None and prepared_tree != expected_tree.lower():
             return _rolled_back(
-                "Failed to snapshot prepared commit tree: "
-                f"{(tree_err or prepared_tree).strip()}"
+                "Prepared tree does not match --expect-tree; repository content "
+                "changed after preview"
             )
-        prepared_tree = prepared_tree.strip()
-        if starting_head:
-            code, starting_tree, _tree_err = run_git(
-                ["rev-parse", f"{starting_head}^{{tree}}"], repo_root
-            )
-            if code == 0 and starting_tree.strip() == prepared_tree:
-                return _rolled_back(
-                    f"No staged changes detected for: {' '.join(files)}"
-                )
 
         before_full_file_commit(repo_root=repo_root, active_index=active_index)
         preparation_err = _preparation_state_error(
@@ -2000,6 +2057,7 @@ def commit_full_files(
             outcome=TransactionOutcome.COMMITTED,
             exit_code=0,
             message=f'Committed "{message}" with {len(files)} file(s)',
+            tree_oid=prepared_tree,
         )
     except TransactionInterrupted as exc:
         if journal is not None and journal["commit_oid"]:

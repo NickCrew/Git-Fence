@@ -14,17 +14,18 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from .branch import git_branch_create, git_branch_switch
-from .commit import git_commit
+from .commit import _git_commit_result, _validate_inputs, _verify_files_exist
 from .diagnostics import (
     break_cortex_lock,
     lock_status,
     recover_cortex_transaction,
     repository_status,
+    transaction_diff_preview,
     transaction_dry_run,
 )
 from .fetch import git_fetch
 from .merge import git_merge_ff_only
-from .patch import git_patch
+from .patch import _git_patch_result
 from .push import git_push
 from .rebase import (
     git_rebase_abort,
@@ -59,6 +60,8 @@ _COMMON_ARGUMENT_HELP = {
     "json": "Emit a versioned JSON record",
     "confirm": "Confirm an operation that can discard or recover state",
     "force": "Permit the command-specific forced behavior",
+    "show_diff": "Emit the exact prepared diff; requires --dry-run and may expose secrets",
+    "expect_tree": "Commit only if the prepared tree matches this full object ID",
 }
 
 _COMMAND_HELP = {
@@ -73,7 +76,12 @@ _COMMAND_HELP = {
         "Commit only complete explicit files through an isolated index. "
         "Directories and . are rejected; deleted tracked files are accepted.",
         'git atomic commit "fix(parser): reject empty input" src/parser.py',
-        {"message": "Commit message", "files": "Repository files to commit"},
+        {
+            "message": "Commit message",
+            "files": "Repository files to commit",
+            "show_diff": "Show the prepared native diff; may expose secrets",
+            "expect_tree": "Require the tree ID returned by a prior preview",
+        },
     ),
     "patch": (
         "Commit intended patch hunks",
@@ -84,6 +92,8 @@ _COMMAND_HELP = {
             "message": "Commit message",
             "files": "Allowed repository files",
             "diff_files": "Patch file, or - for standard input; repeatable",
+            "show_diff": "Show the prepared native diff; may expose secrets",
+            "expect_tree": "Require the tree ID returned by a prior preview",
         },
     ),
     "push": (
@@ -323,14 +333,20 @@ def build_parser() -> argparse.ArgumentParser:
     commit.add_argument("message")
     commit.add_argument("files", nargs="+")
     commit.add_argument("--dry-run", action="store_true")
-    commit.add_argument("--json", action="store_true")
+    commit_preview = commit.add_mutually_exclusive_group()
+    commit_preview.add_argument("--json", action="store_true")
+    commit_preview.add_argument("--show-diff", action="store_true")
+    commit.add_argument("--expect-tree")
 
     patch = sub.add_parser("patch", help="Commit intended patch hunks")
     patch.add_argument("message")
     patch.add_argument("files", nargs="+")
     patch.add_argument("--diff", action="append", required=True, dest="diff_files")
     patch.add_argument("--dry-run", action="store_true")
-    patch.add_argument("--json", action="store_true")
+    patch_preview = patch.add_mutually_exclusive_group()
+    patch_preview.add_argument("--json", action="store_true")
+    patch_preview.add_argument("--show-diff", action="store_true")
+    patch.add_argument("--expect-tree")
 
     push = sub.add_parser("push", help="Push with protected-branch checks")
     push.add_argument("remote", nargs="?")
@@ -459,6 +475,18 @@ def _emit(code: int, message: str) -> int:
 def _emit_json(code: int, value: Any) -> int:
     sys.stdout.write(json.dumps(value, indent=2, sort_keys=True) + "\n")
     return code
+
+
+def _emit_diff_preview(code: int, result: Dict[str, Any], diff: bytes) -> int:
+    if code != 0:
+        return _emit(code, "; ".join(result.get("blockers", [])))
+    sys.stderr.write(
+        "Warning: preview diff includes file content and may expose secrets.\n"
+    )
+    sys.stdout.flush()
+    sys.stdout.buffer.write(diff)
+    sys.stdout.buffer.flush()
+    return 0
 
 
 def _read_diffs(paths: List[str]) -> tuple[Optional[str], Optional[str]]:
@@ -624,6 +652,7 @@ def _mutation_json(
     *,
     starting_head: str,
     repo_root: Path,
+    committed_tree: str = "",
 ) -> Any:
     _status_code, status = repository_status(repo_root)
     recovery = status.get("recovery", {})
@@ -638,7 +667,7 @@ def _mutation_json(
             )
             if item
         ]
-    return {
+    record = {
         "schema_version": 1,
         "operation": operation,
         "repository_root": str(repo_root),
@@ -656,6 +685,23 @@ def _mutation_json(
         "cleanup_complete": status.get("cleanup_complete", False),
         "recovery_artifacts": artifacts,
     }
+    if committed_tree:
+        record["committed_tree"] = committed_tree
+    return record
+
+
+def _preview_input_error(
+    message: str,
+    files: List[str],
+    *,
+    cwd: Path,
+    repo_root: Path,
+) -> Optional[str]:
+    error = _validate_inputs(message, files, cwd)
+    if error:
+        return f"Error: {error}"
+    error = _verify_files_exist(files, cwd, repo_root)
+    return f"Error: {error}" if error else None
 
 
 def main(argv: Optional[List[str]] = None) -> int:
@@ -664,6 +710,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     command = args.command
     cwd = args.repo.resolve() if args.repo else Path.cwd()
     if command == "commit":
+        if args.show_diff and not args.dry_run:
+            return _emit(1, "--show-diff requires --dry-run")
+        if args.expect_tree and args.dry_run:
+            return _emit(1, "--expect-tree is only valid during execution")
         if args.dry_run:
             repo, err = _repository(cwd)
             if err or repo is None:
@@ -674,6 +724,22 @@ def main(argv: Optional[List[str]] = None) -> int:
                     as_json=args.json,
                     dry_run=True,
                 )
+            input_err = _preview_input_error(
+                args.message, args.files, cwd=cwd, repo_root=repo
+            )
+            if input_err:
+                return _emit_operation(
+                    "commit",
+                    (1, input_err),
+                    cwd=cwd,
+                    as_json=args.json,
+                    dry_run=True,
+                )
+            if args.show_diff:
+                code, result, diff = transaction_diff_preview(
+                    "commit", args.files, repo_root=repo, cwd=cwd
+                )
+                return _emit_diff_preview(code, result, diff)
             code, result = transaction_dry_run(
                 "commit", args.files, repo_root=repo, cwd=cwd
             )
@@ -682,7 +748,14 @@ def main(argv: Optional[List[str]] = None) -> int:
                 if args.json
                 else _emit(
                     code,
-                    "Dry run ready" if code == 0 else "; ".join(result["blockers"]),
+                    (
+                        "Dry run ready: "
+                        f"{result.get('changed_file_count', 0)} file(s), tree "
+                        f"{result.get('prepared_tree', '')}. Content hidden; use "
+                        "--show-diff to inspect it."
+                        if code == 0
+                        else "; ".join(result["blockers"])
+                    ),
                 )
             )
         repo, err = _repository(cwd)
@@ -694,7 +767,13 @@ def main(argv: Optional[List[str]] = None) -> int:
                 as_json=args.json,
             )
         _status_code, before = repository_status(repo)
-        code, message = git_commit(args.message, args.files, cwd=cwd)
+        transaction = _git_commit_result(
+            args.message,
+            args.files,
+            cwd=cwd,
+            expected_tree=args.expect_tree,
+        )
+        code, message = transaction.exit_code, transaction.message
         if args.json:
             return _emit_json(
                 code,
@@ -705,16 +784,32 @@ def main(argv: Optional[List[str]] = None) -> int:
                     message,
                     starting_head=str(before.get("head", "")),
                     repo_root=repo,
+                    committed_tree=transaction.tree_oid,
                 ),
             )
         return _emit(code, message)
     if command == "patch":
+        if args.show_diff and not args.dry_run:
+            return _emit(1, "--show-diff requires --dry-run")
+        if args.expect_tree and args.dry_run:
+            return _emit(1, "--expect-tree is only valid during execution")
         if args.dry_run:
             repo, err = _repository(cwd)
             if err or repo is None:
                 return _emit_operation(
                     "patch",
                     (1, err or "Not a git repository"),
+                    cwd=cwd,
+                    as_json=args.json,
+                    dry_run=True,
+                )
+            input_err = _preview_input_error(
+                args.message, args.files, cwd=cwd, repo_root=repo
+            )
+            if input_err:
+                return _emit_operation(
+                    "patch",
+                    (1, input_err),
                     cwd=cwd,
                     as_json=args.json,
                     dry_run=True,
@@ -728,6 +823,15 @@ def main(argv: Optional[List[str]] = None) -> int:
                     as_json=args.json,
                     dry_run=True,
                 )
+            if args.show_diff:
+                code, result, diff = transaction_diff_preview(
+                    "patch",
+                    args.files,
+                    repo_root=repo,
+                    cwd=cwd,
+                    diff_content=content,
+                )
+                return _emit_diff_preview(code, result, diff)
             code, result = transaction_dry_run(
                 "patch",
                 args.files,
@@ -740,7 +844,14 @@ def main(argv: Optional[List[str]] = None) -> int:
                 if args.json
                 else _emit(
                     code,
-                    "Dry run ready" if code == 0 else "; ".join(result["blockers"]),
+                    (
+                        "Dry run ready: "
+                        f"{result.get('changed_file_count', 0)} file(s), tree "
+                        f"{result.get('prepared_tree', '')}. Content hidden; use "
+                        "--show-diff to inspect it."
+                        if code == 0
+                        else "; ".join(result["blockers"])
+                    ),
                 )
             )
         content, err = _read_diffs(args.diff_files)
@@ -760,7 +871,14 @@ def main(argv: Optional[List[str]] = None) -> int:
                 as_json=args.json,
             )
         _status_code, before = repository_status(repo)
-        code, message = git_patch(args.message, args.files, content, cwd=cwd)
+        transaction = _git_patch_result(
+            args.message,
+            args.files,
+            content,
+            cwd=cwd,
+            expected_tree=args.expect_tree,
+        )
+        code, message = transaction.exit_code, transaction.message
         if args.json:
             return _emit_json(
                 code,
@@ -771,6 +889,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     message,
                     starting_head=str(before.get("head", "")),
                     repo_root=repo,
+                    committed_tree=transaction.tree_oid,
                 ),
             )
         return _emit(code, message)

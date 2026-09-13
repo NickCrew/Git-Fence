@@ -13,6 +13,7 @@ from .diagnostics import (
     lock_status,
     recover_cortex_transaction,
     repository_status,
+    transaction_diff_preview,
     transaction_dry_run,
 )
 from .fetch import git_fetch
@@ -104,6 +105,7 @@ __all__ = [
     "git_patch",
     "repository_status",
     "transaction_dry_run",
+    "transaction_diff_preview",
     "lock_status",
     "break_cortex_lock",
     "recover_cortex_transaction",

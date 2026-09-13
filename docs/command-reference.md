@@ -43,7 +43,7 @@ git atomic status --json
 Commit only complete explicit files through an isolated index. Directories and . are rejected; deleted tracked files are accepted.
 
 ```text
-git atomic commit [-h] [--dry-run] [--json] message files [files ...]
+git atomic commit [-h] [--dry-run] [--json | --show-diff] [--expect-tree EXPECT_TREE] message files [files ...]
 ```
 
 | Argument or option | Meaning |
@@ -52,6 +52,8 @@ git atomic commit [-h] [--dry-run] [--json] message files [files ...]
 | `files ...` | Repository files to commit |
 | `--dry-run` | Validate and preview without performing the mutation |
 | `--json` | Emit a versioned JSON record |
+| `--show-diff` | Show the prepared native diff; may expose secrets |
+| `--expect-tree EXPECT_TREE` | Require the tree ID returned by a prior preview |
 
 ```bash
 git atomic commit "fix(parser): reject empty input" src/parser.py
@@ -64,7 +66,7 @@ git atomic commit "fix(parser): reject empty input" src/parser.py
 Apply patch text to an isolated index and restrict it to explicit files. Empty patches and intended paths with existing staging are rejected.
 
 ```text
-git atomic patch [-h] --diff DIFF_FILES [--dry-run] [--json] message files [files ...]
+git atomic patch [-h] --diff DIFF_FILES [--dry-run] [--json | --show-diff] [--expect-tree EXPECT_TREE] message files [files ...]
 ```
 
 | Argument or option | Meaning |
@@ -74,6 +76,8 @@ git atomic patch [-h] --diff DIFF_FILES [--dry-run] [--json] message files [file
 | `--diff DIFF_FILES` | Patch file, or - for standard input; repeatable |
 | `--dry-run` | Validate and preview without performing the mutation |
 | `--json` | Emit a versioned JSON record |
+| `--show-diff` | Show the prepared native diff; may expose secrets |
+| `--expect-tree EXPECT_TREE` | Require the tree ID returned by a prior preview |
 
 ```bash
 git atomic patch "fix(parser): reject empty input" src/parser.py --diff change.diff

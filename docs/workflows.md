@@ -12,14 +12,33 @@ that can discard work carry an explicit warning.
    git atomic status
    ```
 
-2. Preview the intended file set:
+2. Preview bounded metadata for the intended file set:
 
    ```bash
    git atomic commit "fix(parser): reject empty input" \
      src/parser.py tests/test_parser.py --dry-run --json
    ```
 
-3. Run the same command without `--dry-run`.
+   JSON includes `prepared_tree`, change counts, the diff byte count, and a diff
+   digest, but never includes file content. To inspect the native diff explicitly:
+
+   ```bash
+   git atomic commit "fix(parser): reject empty input" \
+     src/parser.py tests/test_parser.py --dry-run --show-diff
+   ```
+
+   Diff output may contain secrets. It is capped at 1 MiB and is never truncated.
+
+3. Run the command without `--dry-run`. To bind execution to the reviewed tree,
+   pass the `prepared_tree` value returned by JSON:
+
+   ```bash
+   git atomic commit "fix(parser): reject empty input" \
+     src/parser.py tests/test_parser.py --expect-tree <prepared-tree-id>
+   ```
+
+   A mismatch fails without publishing a commit. Hooks and signing are not run
+   during preview and can still reject execution.
 4. Verify both the commit and remaining staging:
 
    ```bash
@@ -43,6 +62,9 @@ that can discard work carry an explicit warning.
    git atomic patch "refactor(parser): extract tokenizer" \
      src/parser.py --diff "$HOME/tmp/change.diff" --dry-run --json
    ```
+
+   Use `--show-diff` instead of `--json` to inspect content, and use
+   `--expect-tree <prepared-tree-id>` during execution to require the reviewed tree.
 
 4. Commit the patch, inspect `git show HEAD`, then prepare the next patch from the
    remaining working-tree change.

@@ -154,6 +154,14 @@ not proof that the operation will be conflict-free. A rebase that stops for
 conflicts returns `attention_required`, sets `cleanup_complete` to `false`, and
 reports `unfinished_operation` plus `recovery_action`.
 
+Commit and patch dry-run JSON adds `prepared_tree`, `diff_sha256`,
+`diff_byte_count`, `changed_file_count`, `binary_file_count`,
+`preview_limit_bytes`, and `content_included`. `content_included` is always false:
+patch text and changed lines are never placed in JSON. Automation can pass
+`prepared_tree` back through `--expect-tree` during execution to reject drift.
+The preview does not run hooks or signing, so a matching tree is not a guarantee
+that execution will succeed.
+
 ### Structured collection records
 
 `stash list --json` adds a `stashes` array. Each entry contains `index`, `ref`,

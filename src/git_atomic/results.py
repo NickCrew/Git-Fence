@@ -113,6 +113,13 @@ class TransactionPreview(TypedDict, total=False):
     blockers: List[str]
     cleanup_complete: bool
     recovery_artifacts: List[str]
+    prepared_tree: str
+    diff_sha256: str
+    diff_byte_count: int
+    changed_file_count: int
+    binary_file_count: int
+    content_included: bool
+    preview_limit_bytes: int
 
 
 class RebasePreview(TypedDict):

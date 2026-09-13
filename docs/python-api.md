@@ -96,7 +96,8 @@ record returned by `repository_status`.
 <!-- api:TransactionPreview -->
 
 A `TypedDict` for commit and patch dry-run results, including blockers, intended
-paths, starting state, and recovery artifacts.
+paths, starting state, prepared tree identity, bounded diff metadata, and recovery
+artifacts. Patch content is never included.
 
 ### `RebasePreview`
 
@@ -131,6 +132,7 @@ git_commit(
     files: list[str],
     *,
     force_lock: bool = False,
+    expected_tree: str | None = None,
     cwd: Path | None = None,
 ) -> tuple[int, str]
 ```
@@ -139,6 +141,8 @@ Commits the complete contents of explicit repository files through an isolated
 index. Directories and `.` are rejected. Existing unrelated staging is preserved.
 `force_lock=True` may replace a provably stale transaction lock, but never removes
 Git's `index.lock`.
+`expected_tree` rejects execution unless the newly prepared tree matches a full
+object ID returned by preview.
 
 ```python
 from pathlib import Path
@@ -164,12 +168,14 @@ git_patch(
     diff_content: str,
     *,
     force_lock: bool = False,
+    expected_tree: str | None = None,
     cwd: Path | None = None,
 ) -> tuple[int, str]
 ```
 
 Applies patch text to an isolated index and commits it. Every path in the patch must
 appear in `files`. Intended paths with existing staged changes are rejected.
+`expected_tree` provides the same preview-to-execution drift guard as `git_commit`.
 
 ## Remote and integration operations
 
@@ -618,10 +624,29 @@ transaction_dry_run(
 ) -> tuple[int, dict[str, Any]]
 ```
 
-Inspects an isolated-index transaction without acquiring a lock or changing Git.
-Supported `operation` values are `commit` and `patch`. Other strings do not receive
-operation-specific validation. Patch validation requires `diff_content`. The
-returned outcome is `ready` or `rejected`.
+Prepares an isolated-index transaction without acquiring a lock or changing Git.
+Supported `operation` values are `commit` and `patch`; other values are rejected.
+Patch validation requires `diff_content`. The returned outcome is `ready` or
+`rejected`, and content-safe metadata identifies the exact prepared tree and diff.
+
+### `transaction_diff_preview`
+
+<!-- api:transaction_diff_preview -->
+
+```python
+transaction_diff_preview(
+    operation: str,
+    files: list[str],
+    *,
+    repo_root: Path,
+    cwd: Path,
+    diff_content: str | None = None,
+) -> tuple[int, TransactionPreview, bytes]
+```
+
+Returns the same metadata plus the explicit native diff bytes. The diff is returned
+only when it does not exceed the fixed preview limit. Callers must treat it as
+sensitive file content.
 
 ### `lock_status`
 

@@ -8,6 +8,7 @@ unrelated staged content (Tower, raw ``git add``) is left untouched.
 from __future__ import annotations
 
 import os
+import re
 import stat
 import sys
 from pathlib import Path
@@ -16,6 +17,7 @@ from typing import List, Optional, Tuple
 from .run import resolve_repo_root, run_git
 from .transaction import (
     TransactionOutcome,
+    TransactionResult,
     canonicalize_repo_path,
     commit_full_files,
     literal_pathspec,
@@ -95,6 +97,7 @@ def git_commit(
     files: List[str],
     *,
     force_lock: bool = False,
+    expected_tree: Optional[str] = None,
     cwd: Optional[Path] = None,
 ) -> Tuple[int, str]:
     """Stage files and commit atomically.
@@ -109,33 +112,66 @@ def git_commit(
     ``force_lock`` recovers a stale transaction lock for this repository and
     active index.  It never deletes Git's ``index.lock``.
     """
+    result = _git_commit_result(
+        message,
+        files,
+        force_lock=force_lock,
+        expected_tree=expected_tree,
+        cwd=cwd,
+    )
+    if result.outcome is TransactionOutcome.COMMITTED:
+        return 0, f'Committed "{message}" with {len(files)} file(s)'
+    return result.exit_code, result.message
+
+
+def _git_commit_result(
+    message: str,
+    files: List[str],
+    *,
+    force_lock: bool = False,
+    expected_tree: Optional[str] = None,
+    cwd: Optional[Path] = None,
+) -> TransactionResult:
+    """Return the detailed transaction result used by the standalone CLI."""
     repo_root, err = resolve_repo_root(cwd)
     if err or repo_root is None:
-        return 1, err or "Not a git repository"
+        return TransactionResult(
+            TransactionOutcome.ROLLED_BACK, 1, err or "Not a git repository"
+        )
 
     work_cwd = cwd or repo_root
 
     # 1. Validate inputs
     input_err = _validate_inputs(message, files, work_cwd)
     if input_err:
-        return 1, f"Error: {input_err}"
+        return TransactionResult(
+            TransactionOutcome.ROLLED_BACK, 1, f"Error: {input_err}"
+        )
 
     file_err = _verify_files_exist(files, work_cwd, repo_root)
     if file_err:
-        return 1, f"Error: {file_err}"
+        return TransactionResult(
+            TransactionOutcome.ROLLED_BACK, 1, f"Error: {file_err}"
+        )
+    if expected_tree is not None and not re.fullmatch(
+        r"(?:[0-9a-fA-F]{40}|[0-9a-fA-F]{64})", expected_tree
+    ):
+        return TransactionResult(
+            TransactionOutcome.ROLLED_BACK,
+            1,
+            "Error: --expect-tree requires a full Git tree object ID",
+        )
 
     # 2. Advisory warnings
     _emit_warnings(validate_commit_message(message))
     _emit_warnings(check_atomicity(message, files))
 
     # 3. Cortex-locked native --only commit
-    result = commit_full_files(
+    return commit_full_files(
         message,
         files,
         repo_root=repo_root,
         cwd=work_cwd,
         force_lock=force_lock,
+        expected_tree=expected_tree,
     )
-    if result.outcome is TransactionOutcome.COMMITTED:
-        return 0, f'Committed "{message}" with {len(files)} file(s)'
-    return result.exit_code, result.message

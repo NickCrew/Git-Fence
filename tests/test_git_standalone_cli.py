@@ -497,4 +497,11 @@ class TestStandaloneParser:
         assert result["outcome"] == "committed"
         assert result["starting_head"] == ""
         assert result["ending_head"]
+        assert result["committed_tree"] == subprocess.run(
+            ["git", "rev-parse", "HEAD^{tree}"],
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
         assert result["cleanup_complete"] is True

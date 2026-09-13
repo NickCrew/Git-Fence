@@ -43,7 +43,7 @@ is captured in [Getting started](getting-started.md).
 
 ## 2. Add guarded sync
 
-Status: implemented in source; release qualification remains.
+Status: released in v0.5.0 and verified on the qualified launch environments.
 
 Add a narrow command for the most common missing daily workflow:
 
@@ -67,6 +67,8 @@ of scope. Users can choose the existing guarded rebase command when they intend
 to rewrite history.
 
 ## 3. Show the exact commit preview
+
+Status: implemented in source; release qualification remains.
 
 Extend commit and patch previews so users can inspect the isolated-index change
 that would become the commit. The preview should make file and hunk boundaries
