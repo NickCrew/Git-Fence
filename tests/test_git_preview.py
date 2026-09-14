@@ -20,14 +20,19 @@ def _git(*args: str, cwd: Path) -> str:
     return result.stdout.strip()
 
 
+def _write_utf8(path: Path, content: str) -> None:
+    """Write exact LF bytes without Windows newline translation."""
+    path.write_bytes(content.encode("utf-8"))
+
+
 def _repo(path: Path) -> Path:
     _git("init", "-q", "-b", "main", cwd=path)
     _git("config", "user.name", "Test User", cwd=path)
     _git("config", "user.email", "test@example.com", cwd=path)
     _git("config", "commit.gpgsign", "false", cwd=path)
     _git("config", "core.autocrlf", "false", cwd=path)
-    (path / "intended.txt").write_text("one\ntwo\nthree\n", encoding="utf-8")
-    (path / "unrelated.txt").write_text("safe\n", encoding="utf-8")
+    _write_utf8(path / "intended.txt", "one\ntwo\nthree\n")
+    _write_utf8(path / "unrelated.txt", "safe\n")
     _git("add", "intended.txt", "unrelated.txt", cwd=path)
     _git("commit", "-qm", "initial", cwd=path)
     return path
@@ -43,7 +48,7 @@ class TestExactPreview:
     ) -> None:
         repo = _repo(tmp_path)
         secret = "PREVIEW_SECRET_84021"
-        (repo / "intended.txt").write_text(f"one\n{secret}\nthree\n", encoding="utf-8")
+        _write_utf8(repo / "intended.txt", f"one\n{secret}\nthree\n")
         monkeypatch.chdir(repo)
 
         assert main(["commit", "fix: intended", "intended.txt", "--dry-run", "--json"]) == 0
@@ -79,12 +84,8 @@ class TestExactPreview:
         repo = _repo(tmp_path)
         intended_secret = "INTENDED_SECRET_191"
         unrelated_secret = "UNRELATED_SECRET_922"
-        (repo / "intended.txt").write_text(
-            f"one\n{intended_secret}\nthree\n", encoding="utf-8"
-        )
-        (repo / "unrelated.txt").write_text(
-            f"safe\n{unrelated_secret}\n", encoding="utf-8"
-        )
+        _write_utf8(repo / "intended.txt", f"one\n{intended_secret}\nthree\n")
+        _write_utf8(repo / "unrelated.txt", f"safe\n{unrelated_secret}\n")
         _git("add", "unrelated.txt", cwd=repo)
         head_before = _git("rev-parse", "HEAD", cwd=repo)
         index_before = (repo / ".git" / "index").read_bytes()
@@ -108,12 +109,12 @@ class TestExactPreview:
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         repo = _repo(tmp_path)
-        (repo / "intended.txt").write_text("changed once\n", encoding="utf-8")
+        _write_utf8(repo / "intended.txt", "changed once\n")
         monkeypatch.chdir(repo)
         assert main(["commit", "fix: intended", "intended.txt", "--dry-run", "--json"]) == 0
         preview = json.loads(capsys.readouterr().out)
         head_before = _git("rev-parse", "HEAD", cwd=repo)
-        (repo / "intended.txt").write_text("changed twice\n", encoding="utf-8")
+        _write_utf8(repo / "intended.txt", "changed twice\n")
 
         assert main(
             [
@@ -136,9 +137,10 @@ class TestExactPreview:
     ) -> None:
         repo = _repo(tmp_path)
         target = repo / "intended.txt"
-        target.write_text("ONE\ntwo\nTHREE\n", encoding="utf-8")
+        _write_utf8(target, "ONE\ntwo\nTHREE\n")
         patch = repo / "first.diff"
-        patch.write_text(
+        _write_utf8(
+            patch,
             "diff --git a/intended.txt b/intended.txt\n"
             "--- a/intended.txt\n"
             "+++ b/intended.txt\n"
@@ -146,7 +148,6 @@ class TestExactPreview:
             "-one\n"
             "+ONE\n"
             " two\n",
-            encoding="utf-8",
         )
         monkeypatch.chdir(repo)
 
@@ -218,9 +219,7 @@ class TestExactPreview:
     ) -> None:
         repo = _repo(tmp_path)
         secret = "OVER_LIMIT_SECRET"
-        (repo / "intended.txt").write_text(
-            secret + ("x" * 2_000_000) + "\n", encoding="utf-8"
-        )
+        _write_utf8(repo / "intended.txt", secret + ("x" * 2_000_000) + "\n")
         monkeypatch.setattr(diagnostics_module, "PREVIEW_DIFF_LIMIT_BYTES", 32)
         monkeypatch.chdir(repo)
 
@@ -238,7 +237,7 @@ class TestExactPreview:
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         repo = _repo(tmp_path)
-        (repo / "intended.txt").write_text("changed\n", encoding="utf-8")
+        _write_utf8(repo / "intended.txt", "changed\n")
         monkeypatch.chdir(repo)
 
         assert main(["commit", "fix: intended", "intended.txt", "--show-diff"]) == 1
@@ -250,7 +249,7 @@ class TestExactPreview:
         monkeypatch: pytest.MonkeyPatch,
     ) -> None:
         repo = _repo(tmp_path)
-        (repo / "intended.txt").write_text("changed\n", encoding="utf-8")
+        _write_utf8(repo / "intended.txt", "changed\n")
         monkeypatch.setattr(
             diagnostics_module,
             "cleanup_temp_index_checked",
@@ -273,7 +272,7 @@ class TestExactPreview:
     ) -> None:
         repo = _repo(tmp_path)
         target = repo / "intended.txt"
-        target.write_text("changed\n", encoding="utf-8")
+        _write_utf8(target, "changed\n")
         diff_content = _git("diff", "--", "intended.txt", cwd=repo)
         created: list[Path] = []
         named_temp_file = diagnostics_module.tempfile.NamedTemporaryFile
