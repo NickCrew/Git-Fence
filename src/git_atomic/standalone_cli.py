@@ -470,7 +470,12 @@ def build_parser() -> argparse.ArgumentParser:
     worktree_prune_parser.add_argument("--dry-run", action="store_true")
     worktree_prune_parser.add_argument("--verbose", action="store_true")
     worktree_prune_parser.add_argument("--json", action="store_true")
-    worktree_dir_parser = worktree_sub.add_parser("dir")
+    # Python 3.14 renders an optional positional/flag exclusive group differently
+    # from 3.9 through 3.13. Pin the public usage string across supported runtimes.
+    worktree_dir_parser = worktree_sub.add_parser(
+        "dir",
+        usage="%(prog)s [-h] [--clear] [--dry-run] [--json] [path]",
+    )
     worktree_dir_target = worktree_dir_parser.add_mutually_exclusive_group()
     worktree_dir_target.add_argument("path", nargs="?")
     worktree_dir_target.add_argument("--clear", action="store_true")

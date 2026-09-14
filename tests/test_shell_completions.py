@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -17,6 +18,16 @@ from git_atomic.standalone_cli import build_parser, main
 
 ROOT = Path(__file__).resolve().parents[1]
 COMPLETIONS = ROOT / "src" / "git_atomic" / "completions"
+
+
+def _bash_executable() -> str | None:
+    if os.name == "nt":
+        git = shutil.which("git")
+        if git is not None:
+            git_bash = Path(git).parent.parent / "bin" / "bash.exe"
+            if git_bash.is_file():
+                return str(git_bash)
+    return shutil.which("bash")
 
 
 def _parser_tree() -> Dict[str, Any]:
@@ -136,11 +147,12 @@ def test_cli_prints_exact_packaged_completion(
 
 @pytest.mark.unit
 def test_bash_completion_syntax_and_context() -> None:
-    bash = shutil.which("bash")
+    bash = _bash_executable()
     if bash is None:
         pytest.skip("bash is unavailable")
     script = COMPLETIONS / "git-atomic.bash"
-    subprocess.run([bash, "-n", str(script)], check=True)
+    shell_path = script.as_posix() if os.name == "nt" else str(script)
+    subprocess.run([bash, "-n", shell_path], check=True)
     probe = subprocess.run(
         [
             bash,
@@ -148,7 +160,7 @@ def test_bash_completion_syntax_and_context() -> None:
             'source "$1"; COMP_WORDS=(git-atomic stash a); COMP_CWORD=2; '
             '_git_atomic; printf "%s\\n" "${COMPREPLY[@]}"',
             "bash",
-            str(script),
+            shell_path,
         ],
         check=True,
         capture_output=True,
@@ -162,7 +174,7 @@ def test_bash_completion_syntax_and_context() -> None:
             'source "$1"; COMP_WORDS=(git-atomic completion z); COMP_CWORD=2; '
             '_git_atomic; printf "%s\\n" "${COMPREPLY[@]}"',
             "bash",
-            str(script),
+            shell_path,
         ],
         check=True,
         capture_output=True,
