@@ -77,9 +77,11 @@ Local commit `05d1a73` writes exact fixture bytes and passes the focused preview
 suite. A candidate wheel built from the local commits passed exact-preview,
 dispatch, and doctor smoke checks on macOS, WSL1 Ubuntu 26.04, and native Windows
 11 Git Bash. The complete native Windows source suite then passed at `ac7f265`
-with 339 tests passing and 10 platform skips. These are candidate results, not
-release evidence. A new pipeline and newly published package are still required
-before the preview is qualified on all three environments.
+with 339 tests passing and 10 platform skips. On WSL1 Ubuntu 26.04 ARM64, the
+complete source suite at `d7455e5` passed against the candidate wheel with 348
+tests passing and one platform skip. These are candidate results, not release
+evidence. A new pipeline and newly published package are still required before
+the preview is qualified on all three environments.
 
 Extend commit and patch previews so users can inspect the isolated-index change
 that would become the commit. The preview should make file and hunk boundaries
