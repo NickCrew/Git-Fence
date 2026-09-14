@@ -70,6 +70,13 @@ to rewrite history.
 
 Status: implemented in source; release qualification remains.
 
+Pipeline 409370 tested commit `6c42e06` on 2026-09-13. Python 3.13, Python
+3.9, and Ubuntu 24.04 passed. Native Windows reached 321 passing tests but failed
+two preview tests because their text fixture used platform newline translation.
+Local commit `05d1a73` writes exact fixture bytes and passes the focused preview
+suite. A new pipeline and a newly published package are still required before the
+preview is qualified on macOS, WSL1, and native Windows.
+
 Extend commit and patch previews so users can inspect the isolated-index change
 that would become the commit. The preview should make file and hunk boundaries
 obvious without touching the real index, worktree, or refs.
@@ -83,6 +90,8 @@ Done means the preview and the eventual commit are derived from the same prepare
 index state, with tests proving unrelated staged and unstaged changes remain out.
 
 ## 4. Add environment diagnostics
+
+Status: implemented locally; pipeline and released-package qualification remain.
 
 Add a read-only command:
 
@@ -101,6 +110,13 @@ schema version and stable check identifiers. The command must never repair or
 rewrite anything.
 
 ## 5. Reduce adoption friction
+
+Status: implemented locally; pipeline and released-package qualification remain.
+
+The current source includes lifecycle and platform troubleshooting, an expanded
+bug-report template, generated static Bash, Zsh, and PowerShell completion assets,
+and parser-drift and native-shell checks. Publication evidence remains separate
+from these source and test results.
 
 Finish the smaller pieces that matter once more people install the tool:
 

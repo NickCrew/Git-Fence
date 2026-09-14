@@ -82,9 +82,7 @@ def test_git_dispatch_applies_crlf_diff_file_through_installed_cli(
     target = tmp_path / "file.txt"
     target.write_bytes(b"one\ntwo\n")
     subprocess.run(["git", "add", "file.txt"], cwd=tmp_path, check=True)
-    subprocess.run(
-        ["git", "commit", "-qm", "initial"], cwd=tmp_path, check=True
-    )
+    subprocess.run(["git", "commit", "-qm", "initial"], cwd=tmp_path, check=True)
     target.write_bytes(b"ONE\ntwo\n")
     diff = subprocess.run(
         ["git", "diff", "--binary", "--", "file.txt"],
@@ -132,6 +130,8 @@ class TestStandaloneParser:
             if item.__class__.__name__ == "_SubParsersAction"
         )
         assert set(action.choices) == {
+            "completion",
+            "doctor",
             "status",
             "commit",
             "patch",
@@ -164,9 +164,13 @@ class TestStandaloneParser:
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
-        subprocess.run(["git", "config", "user.name", "Test User"], cwd=tmp_path, check=True)
         subprocess.run(
-            ["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True
+            ["git", "config", "user.name", "Test User"], cwd=tmp_path, check=True
+        )
+        subprocess.run(
+            ["git", "config", "user.email", "test@example.com"],
+            cwd=tmp_path,
+            check=True,
         )
         target = tmp_path / "file.txt"
         target.write_text("one\n", encoding="utf-8")
@@ -192,9 +196,13 @@ class TestStandaloneParser:
         capsys: pytest.CaptureFixture[str],
     ) -> None:
         subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
-        subprocess.run(["git", "config", "user.name", "Test User"], cwd=tmp_path, check=True)
         subprocess.run(
-            ["git", "config", "user.email", "test@example.com"], cwd=tmp_path, check=True
+            ["git", "config", "user.name", "Test User"], cwd=tmp_path, check=True
+        )
+        subprocess.run(
+            ["git", "config", "user.email", "test@example.com"],
+            cwd=tmp_path,
+            check=True,
         )
         target = tmp_path / "file.txt"
         target.write_text("one\n", encoding="utf-8")
@@ -360,13 +368,16 @@ class TestStandaloneParser:
         assert result["action"] == "rewrite"
         assert len(result["commits_to_replay"]) == 1
         assert result["starting_head"] == starting_head
-        assert subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=tmp_path,
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.strip() == starting_head
+        assert (
+            subprocess.run(
+                ["git", "rev-parse", "HEAD"],
+                cwd=tmp_path,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+            == starting_head
+        )
 
     def test_rebase_conflict_json_reports_recovery_state(
         self,
@@ -497,11 +508,14 @@ class TestStandaloneParser:
         assert result["outcome"] == "committed"
         assert result["starting_head"] == ""
         assert result["ending_head"]
-        assert result["committed_tree"] == subprocess.run(
-            ["git", "rev-parse", "HEAD^{tree}"],
-            cwd=tmp_path,
-            check=True,
-            capture_output=True,
-            text=True,
-        ).stdout.strip()
+        assert (
+            result["committed_tree"]
+            == subprocess.run(
+                ["git", "rev-parse", "HEAD^{tree}"],
+                cwd=tmp_path,
+                check=True,
+                capture_output=True,
+                text=True,
+            ).stdout.strip()
+        )
         assert result["cleanup_complete"] is True

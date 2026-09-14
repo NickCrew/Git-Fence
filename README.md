@@ -64,6 +64,7 @@ registry rather than Artifactory, which has no PyPI repository; see CONTRIBUTING
 git atomic commit "fix(auth): reject expired device codes" src/auth.py tests/test_auth.py
 git atomic commit "fix(auth): reject expired device codes" src/auth.py --dry-run --show-diff
 git atomic patch  "refactor(auth): extract validator" --diff ~/tmp/hunks.diff src/auth.py
+git atomic doctor --json
 git atomic status --json
 git atomic push origin feature/branch
 git atomic sync origin main --dry-run --json
@@ -86,6 +87,11 @@ signing run only during execution, so they can still reject a reviewed preview.
 Rebase is a guarded native Git operation, not an isolated-index
 transaction. It refuses protected branches and requires confirmation before it
 rewrites commits found on local remote-tracking refs.
+
+`doctor` is read-only and checks Python, Git, command dispatch, and repository
+transaction state. Static Bash, Zsh, and PowerShell scripts are available through
+`git atomic completion SHELL`; setup and lifecycle instructions are in
+[Getting started](docs/getting-started.md).
 
 `sync` closes the gap between a separate fetch and fast-forward. It holds one
 shared lock, fetches one named branch without tags, rechecks local state, and

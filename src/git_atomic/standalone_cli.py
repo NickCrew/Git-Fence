@@ -15,6 +15,7 @@ from typing import Any, Dict, List, Optional
 
 from .branch import git_branch_create, git_branch_switch
 from .commit import _git_commit_result, _validate_inputs, _verify_files_exist
+from .completion import completion_script
 from .diagnostics import (
     break_cortex_lock,
     lock_status,
@@ -23,6 +24,7 @@ from .diagnostics import (
     transaction_diff_preview,
     transaction_dry_run,
 )
+from .doctor import doctor_report
 from .fetch import git_fetch
 from .merge import git_merge_ff_only
 from .patch import _git_patch_result
@@ -65,6 +67,21 @@ _COMMON_ARGUMENT_HELP = {
 }
 
 _COMMAND_HELP = {
+    "completion": (
+        "Print a generated shell completion script",
+        "Print the bundled static completion script for Bash, Zsh, or PowerShell. "
+        "The script performs no Git or network calls while completing input.",
+        "git atomic completion zsh",
+        {"shell": "Shell whose completion script should be printed"},
+    ),
+    "doctor": (
+        "Inspect the installation and repository environment",
+        "Run read-only checks for Python, Git, command dispatch, and repository "
+        "transaction state. The command reports recommendations but never repairs "
+        "or rewrites anything.",
+        "git atomic doctor --json",
+        {"json": "Emit versioned environment diagnostic JSON"},
+    ),
     "status": (
         "Inspect repository transaction state",
         "Inspect ordinary repository state, transaction artifacts, and recovery needs.",
@@ -299,7 +316,7 @@ def _enrich_parser(parser: argparse.ArgumentParser, prefix: str = "") -> None:
 
     for action in parser._actions:
         choices = getattr(action, "choices", None)
-        if choices:
+        if isinstance(action, argparse._SubParsersAction):
             for choice_action in action._choices_actions:
                 command = f"{prefix} {choice_action.dest}".strip()
                 choice_action.help = _COMMAND_HELP[command][0]
@@ -325,6 +342,16 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-C", "--repo", type=Path, help="Run as if started in PATH")
     parser.add_argument("--version", action="version", version=f"%(prog)s {version}")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    doctor = sub.add_parser(
+        "doctor", help="Inspect the installation and repository environment"
+    )
+    doctor.add_argument("--json", action="store_true")
+
+    completion = sub.add_parser(
+        "completion", help="Print a generated shell completion script"
+    )
+    completion.add_argument("shell", choices=("bash", "zsh", "powershell"))
 
     status = sub.add_parser("status", help="Inspect repository transaction state")
     status.add_argument("--json", action="store_true")
@@ -709,6 +736,24 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     command = args.command
     cwd = args.repo.resolve() if args.repo else Path.cwd()
+    if command == "completion":
+        sys.stdout.write(completion_script(args.shell))
+        return 0
+    if command == "doctor":
+        try:
+            version = importlib.metadata.version("git-atomic")
+        except importlib.metadata.PackageNotFoundError:
+            version = "unknown"
+        code, report = doctor_report(cwd=cwd, version=version)
+        if args.json:
+            return _emit_json(code, report)
+        for check in report["checks"]:
+            label = str(check["status"]).upper()
+            sys.stdout.write(f"{label:<7} {check['id']}: {check['summary']}\n")
+            if check["detail"]:
+                sys.stdout.write(f"        {check['detail']}\n")
+        sys.stdout.write(f"Next command: {report['recommended_action']}\n")
+        return code
     if command == "commit":
         if args.show_diff and not args.dry_run:
             return _emit(1, "--show-diff requires --dry-run")
@@ -1117,25 +1162,17 @@ def main(argv: Optional[List[str]] = None) -> int:
             )
             operation = "worktree.remove"
         elif args.worktree_command == "prune":
-            result = worktree_prune(
-                dry_run=args.dry_run, verbose=args.verbose, cwd=cwd
-            )
+            result = worktree_prune(dry_run=args.dry_run, verbose=args.verbose, cwd=cwd)
             operation = "worktree.prune"
         elif args.clear:
             result = worktree_clear_base_dir(dry_run=args.dry_run, cwd=cwd)
             operation = "worktree.dir.clear"
         elif args.path:
-            result = worktree_set_base_dir(
-                args.path, dry_run=args.dry_run, cwd=cwd
-            )
+            result = worktree_set_base_dir(args.path, dry_run=args.dry_run, cwd=cwd)
             operation = "worktree.dir.set"
         else:
             base_dir, source, dir_err = worktree_get_base_dir(cwd=cwd)
-            result = (
-                (1, dir_err)
-                if dir_err
-                else (0, f"{base_dir} ({source})")
-            )
+            result = (1, dir_err) if dir_err else (0, f"{base_dir} ({source})")
             operation = "worktree.dir.get"
         return _emit_operation(
             operation,

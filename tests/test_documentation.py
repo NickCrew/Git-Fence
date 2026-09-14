@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import argparse
 import re
 import shlex
 import subprocess
@@ -25,10 +26,9 @@ def _command_parsers() -> Iterator[Tuple[str, object]]:
     while pending:
         prefix, parser = pending.pop()
         for action in parser._actions:
-            choices = getattr(action, "choices", None)
-            if not choices:
+            if not isinstance(action, argparse._SubParsersAction):
                 continue
-            for name, child in choices.items():
+            for name, child in action.choices.items():
                 command = f"{prefix} {name}".strip()
                 yield command, child
                 pending.append((command, child))
@@ -52,18 +52,18 @@ def test_command_reference_covers_every_parser_and_option() -> None:
     for action in root_parser._actions:
         for option in action.option_strings:
             if option not in {"-h", "--help"}:
-                assert option in global_section, (
-                    f"global option {option} is missing from the reference"
-                )
+                assert (
+                    option in global_section
+                ), f"global option {option} is missing from the reference"
 
     for command, parser in _command_parsers():
         section = _section(reference, command)
         for action in parser._actions:
             for option in action.option_strings:
                 if option not in {"-h", "--help"}:
-                    assert option in section, (
-                    f"{command} option {option} is missing from its reference section"
-                )
+                    assert (
+                        option in section
+                    ), f"{command} option {option} is missing from its reference section"
 
 
 @pytest.mark.unit
@@ -106,7 +106,11 @@ def test_python_api_reference_covers_exactly_the_public_exports() -> None:
 @pytest.mark.unit
 def test_generated_command_reference_is_current() -> None:
     result = subprocess.run(
-        [sys.executable, str(ROOT / "scripts" / "generate_cli_reference.py"), "--check"],
+        [
+            sys.executable,
+            str(ROOT / "scripts" / "generate_cli_reference.py"),
+            "--check",
+        ],
         cwd=ROOT,
         capture_output=True,
         text=True,

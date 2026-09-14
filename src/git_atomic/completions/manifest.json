@@ -1,0 +1,1249 @@
+{
+  "commands": {
+    "": {
+      "children": [
+        {
+          "help": "Run read-only checks for Python, Git, command dispatch, and repository transaction state. The command reports recommendations but never repairs or rewrites anything.",
+          "name": "doctor"
+        },
+        {
+          "help": "Print the bundled static completion script for Bash, Zsh, or PowerShell. The script performs no Git or network calls while completing input.",
+          "name": "completion"
+        },
+        {
+          "help": "Inspect ordinary repository state, transaction artifacts, and recovery needs.",
+          "name": "status"
+        },
+        {
+          "help": "Commit only complete explicit files through an isolated index. Directories and . are rejected; deleted tracked files are accepted.",
+          "name": "commit"
+        },
+        {
+          "help": "Apply patch text to an isolated index and restrict it to explicit files. Empty patches and intended paths with existing staging are rejected.",
+          "name": "patch"
+        },
+        {
+          "help": "Push a branch or refspec under the shared lock. Deletion and wildcard refspecs are rejected. Unconditional force is rejected, and lease force is blocked for protected destinations. Native push is guarded, not an isolated-index transaction; dry-run may contact the remote.",
+          "name": "push"
+        },
+        {
+          "help": "Fetch remote refs while excluding concurrent git-atomic mutations. Native fetch is guarded, not an isolated-index transaction; dry-run may contact the remote.",
+          "name": "fetch"
+        },
+        {
+          "help": "Advance HEAD only when the working tree is clean and the update is a fast-forward. Merge commits and conflict-producing modes are unsupported.",
+          "name": "merge"
+        },
+        {
+          "help": "Fetch one configured remote branch and fast-forward the current clean branch to the exact fetched commit under one shared lock. With no arguments, use the current branch's unambiguous upstream. Dry-run contacts the remote but cannot prove the final fast-forward.",
+          "name": "sync"
+        },
+        {
+          "help": "Replay the current non-protected branch onto an explicit upstream under the shared lock. The operation is non-interactive and native Git owns conflict state. Rewriting commits found on local remote-tracking refs requires explicit confirmation.",
+          "name": "rebase"
+        },
+        {
+          "help": "Save, list, apply, or explicitly drop stash entries.",
+          "name": "stash"
+        },
+        {
+          "help": "Create or safely switch local branches.",
+          "name": "branch"
+        },
+        {
+          "help": "List, add, remove, prune, or configure linked worktrees.",
+          "name": "worktree"
+        },
+        {
+          "help": "Inspect transaction artifacts, break stale locks, or recover durable journals.",
+          "name": "lock"
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "-C",
+            "--repo"
+          ],
+          "kind": "directory",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--version"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "branch": {
+      "children": [
+        {
+          "help": "Create a local branch without switching worktrees.",
+          "name": "create"
+        },
+        {
+          "help": "Switch to an existing branch only from a clean working tree.",
+          "name": "switch"
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "branch create": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--from"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "name",
+          "nargs": null
+        }
+      ]
+    },
+    "branch switch": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "name",
+          "nargs": null
+        }
+      ]
+    },
+    "commit": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--show-diff"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--expect-tree"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "message",
+          "nargs": null
+        },
+        {
+          "choices": [],
+          "kind": "path",
+          "name": "files",
+          "nargs": "+"
+        }
+      ]
+    },
+    "completion": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [
+            "bash",
+            "zsh",
+            "powershell"
+          ],
+          "kind": "choice",
+          "name": "shell",
+          "nargs": null
+        }
+      ]
+    },
+    "doctor": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "fetch": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--prune"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "remote",
+          "nargs": "?"
+        },
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "refspec",
+          "nargs": "?"
+        }
+      ]
+    },
+    "lock": {
+      "children": [
+        {
+          "help": "Inspect the active index, transaction lock, Git index lock, and recovery journal.",
+          "name": "status"
+        },
+        {
+          "help": "Remove only a confirmed, provably stale transaction lock without a recovery journal. Live and indeterminate owners are refused.",
+          "name": "break"
+        },
+        {
+          "help": "Verify and reconcile a durable transaction journal after interruption. Recovery validates repository, index, HEAD, and prepared state before mutation.",
+          "name": "recover"
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "lock break": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--confirm"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "lock recover": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--confirm"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "lock status": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "merge": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--ff-only"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "ref",
+          "nargs": null
+        }
+      ]
+    },
+    "patch": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--diff"
+          ],
+          "kind": "path",
+          "repeatable": true,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--show-diff"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--expect-tree"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "message",
+          "nargs": null
+        },
+        {
+          "choices": [],
+          "kind": "path",
+          "name": "files",
+          "nargs": "+"
+        }
+      ]
+    },
+    "push": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--force"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--force-with-lease"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "-u",
+            "--set-upstream"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "remote",
+          "nargs": "?"
+        },
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "branch",
+          "nargs": "?"
+        }
+      ]
+    },
+    "rebase": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--continue"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--abort"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--confirm-rewrite-published"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--confirm"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "upstream",
+          "nargs": "?"
+        }
+      ]
+    },
+    "stash": {
+      "children": [
+        {
+          "help": "Save current changes as a stash entry.",
+          "name": "save"
+        },
+        {
+          "help": "Apply an entry without dropping it. The default index is 0.",
+          "name": "apply"
+        },
+        {
+          "help": "List stash entries without mutation.",
+          "name": "list"
+        },
+        {
+          "help": "Drop one entry after explicit confirmation. Dry-run does not require confirmation.",
+          "name": "drop"
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "stash apply": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "index",
+          "nargs": "?"
+        }
+      ]
+    },
+    "stash drop": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--confirm"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "index",
+          "nargs": "?"
+        }
+      ]
+    },
+    "stash list": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "stash save": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "message",
+          "nargs": "?"
+        }
+      ]
+    },
+    "status": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "sync": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "remote",
+          "nargs": "?"
+        },
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "branch",
+          "nargs": "?"
+        }
+      ]
+    },
+    "worktree": {
+      "children": [
+        {
+          "help": "List linked worktrees and their state.",
+          "name": "list"
+        },
+        {
+          "help": "Check out an existing branch or create a branch in a linked worktree. The configured base directory supplies the default path.",
+          "name": "add"
+        },
+        {
+          "help": "Remove a linked worktree by path or branch while protecting the main worktree. Forced removal requires confirmation because it can discard changes.",
+          "name": "remove"
+        },
+        {
+          "help": "Ask Git to remove stale linked-worktree administrative records.",
+          "name": "prune"
+        },
+        {
+          "help": "Show, set, or clear the local worktree base-directory configuration.",
+          "name": "dir"
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "worktree add": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--path"
+          ],
+          "kind": "directory",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--base"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--force"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "branch",
+          "nargs": null
+        }
+      ]
+    },
+    "worktree dir": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--clear"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "directory",
+          "name": "path",
+          "nargs": "?"
+        }
+      ]
+    },
+    "worktree list": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "worktree prune": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--verbose"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "worktree remove": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--force"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--confirm"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "target",
+          "nargs": null
+        }
+      ]
+    }
+  },
+  "schema_version": 1
+}

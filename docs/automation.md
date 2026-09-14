@@ -4,6 +4,39 @@ Use JSON output for decisions and human output for terminal workflows. JSON
 contracts include `schema_version`; consumers should reject unknown major schema
 versions instead of guessing.
 
+## Environment diagnostics
+
+```bash
+git atomic doctor --json
+```
+
+Doctor returns all checks in a fixed order. Repository checks remain present with
+status `skipped` when the command runs outside a repository. A warning produces
+`attention_required` with exit code `0`; a failed required probe produces exit code
+`1`.
+
+```json
+{
+  "schema_version": 1,
+  "operation": "doctor",
+  "outcome": "healthy",
+  "exit_code": 0,
+  "checks": [
+    {
+      "id": "runtime.git_atomic_version",
+      "status": "pass",
+      "summary": "git-atomic 0.6.0",
+      "detail": "",
+      "recommendation": ""
+    }
+  ],
+  "recommended_action": "git atomic status --json"
+}
+```
+
+Check IDs and status values are machine-facing. Summaries and details are for
+diagnosis and may become more specific without a schema change.
+
 ## Repository status
 
 ```bash

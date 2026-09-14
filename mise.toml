@@ -25,6 +25,7 @@ description = "Verify generated documentation and Markdown links"
 depends = ["install"]
 run = """
 uv run python scripts/generate_cli_reference.py --check
+uv run python scripts/generate_shell_completions.py --check
 uv run python scripts/check_markdown_links.py
 """
 

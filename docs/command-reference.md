@@ -10,13 +10,49 @@ The executable name may be written as either `git atomic` or `git-atomic`.
 <!-- cli:global -->
 
 ```text
-git atomic [-h] [-C REPO] [--version] {status,commit,patch,push,fetch,merge,sync,rebase,stash,branch,worktree,lock} ...
+git atomic [-h] [-C REPO] [--version] {doctor,completion,status,commit,patch,push,fetch,merge,sync,rebase,stash,branch,worktree,lock} ...
 ```
 
 | Argument or option | Meaning |
 | --- | --- |
 | `-C, --repo REPO` | Run as if started in PATH |
 | `--version` | show program's version number and exit |
+
+## `git atomic doctor`
+
+<!-- cli:doctor -->
+
+Run read-only checks for Python, Git, command dispatch, and repository transaction state. The command reports recommendations but never repairs or rewrites anything.
+
+```text
+git atomic doctor [-h] [--json]
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `--json` | Emit versioned environment diagnostic JSON |
+
+```bash
+git atomic doctor --json
+```
+
+## `git atomic completion`
+
+<!-- cli:completion -->
+
+Print the bundled static completion script for Bash, Zsh, or PowerShell. The script performs no Git or network calls while completing input.
+
+```text
+git atomic completion [-h] {bash,zsh,powershell}
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `shell` | Shell whose completion script should be printed |
+
+```bash
+git atomic completion zsh
+```
 
 ## `git atomic status`
 

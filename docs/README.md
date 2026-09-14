@@ -5,7 +5,7 @@ with explicit safety checks. Start with the task you need to complete.
 
 | Need | Read |
 | --- | --- |
-| Install the CLI and make a first commit | [Getting started](getting-started.md) |
+| Install, upgrade, troubleshoot, enable completion, and make a first commit | [Getting started](getting-started.md) |
 | Look up arguments, output, or exit behavior | [Command reference](command-reference.md) |
 | Understand what is atomic and what is only guarded | [Safety and recovery](safety-and-recovery.md) |
 | Follow a complete commit, patch, push, rebase, stash, branch, or worktree procedure | [Workflows](workflows.md) |

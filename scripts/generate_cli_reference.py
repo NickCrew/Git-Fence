@@ -22,9 +22,8 @@ def _child_parsers(
     parser: argparse.ArgumentParser,
 ) -> Iterator[Tuple[str, argparse.ArgumentParser]]:
     for action in parser._actions:
-        choices = getattr(action, "choices", None)
-        if choices:
-            yield from choices.items()
+        if isinstance(action, argparse._SubParsersAction):
+            yield from action.choices.items()
 
 
 def _argument_label(action: argparse.Action) -> str:
@@ -46,7 +45,7 @@ def _ordinary_actions(parser: argparse.ArgumentParser) -> List[argparse.Action]:
     return [
         action
         for action in parser._actions
-        if action.dest != "help" and not getattr(action, "choices", None)
+        if action.dest != "help" and not isinstance(action, argparse._SubParsersAction)
     ]
 
 
@@ -56,9 +55,7 @@ def _render_parser(
     title = "Global options" if not command else f"`git atomic {command}`"
     marker = "global" if not command else command
     usage = " ".join(
-        parser.format_usage()
-        .replace("usage: git-atomic", "git atomic", 1)
-        .split()
+        parser.format_usage().replace("usage: git-atomic", "git atomic", 1).split()
     )
     lines = [f"{'#' * level} {title}", "", f"<!-- cli:{marker} -->", ""]
     if parser.description:
@@ -131,7 +128,9 @@ def main() -> int:
     rendered = render_reference()
     if args.check:
         if not REFERENCE.exists() or REFERENCE.read_text(encoding="utf-8") != rendered:
-            print("docs/command-reference.md is stale; run scripts/generate_cli_reference.py")
+            print(
+                "docs/command-reference.md is stale; run scripts/generate_cli_reference.py"
+            )
             return 1
         return 0
     REFERENCE.write_text(rendered, encoding="utf-8")

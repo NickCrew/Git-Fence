@@ -238,6 +238,153 @@ git atomic -h
 Both commands must succeed. If `uv` reports that its executable directory is not on
 PATH, run `uv tool update-shell`, restart the shell, and verify again.
 
+Run the read-only environment checks before the first repository mutation:
+
+```text
+git atomic doctor
+git atomic doctor --json
+```
+
+The command checks the installed version, Python, Git, command dispatch, and, when
+run inside a repository, index placement, protected branch patterns, worktree
+placement, unfinished operations, locks, and recovery state. It reports a next
+command but never repairs or rewrites anything.
+
+## Upgrade or uninstall
+
+For a uv tool installation, set the same temporary registry credential variables
+used during installation, then run:
+
+```bash
+uv tool upgrade git-atomic \
+  --index "git-atomic=https://example.invalid"
+```
+
+On managed Windows, add `--system-certs` immediately after `uv`. Clear the temporary
+credential variables after the command. Remove a uv tool installation with:
+
+```bash
+uv tool uninstall git-atomic
+```
+
+For an activated pip environment, supply `PIP_INDEX_URL` only to the child process
+as shown in [Install with pip](#install-from-the-private-registry-with-pip), and
+change the install arguments to:
+
+```text
+python -m pip install --upgrade git-atomic
+```
+
+Remove it from that same environment with:
+
+```text
+python -m pip uninstall git-atomic
+```
+
+Uninstalling the package does not remove completion files that you copied into a
+shell configuration directory. Remove those files and their `source` or dot-source
+line separately.
+
+## Enable shell completion
+
+The package contains static completion scripts. Generating or using them does not
+run Git, contact the network, or add a runtime dependency.
+
+For Bash on WSL or Git Bash, save the script:
+
+```bash
+mkdir -p "$HOME/.config/git-atomic"
+git atomic completion bash > "$HOME/.config/git-atomic/git-atomic.bash"
+```
+
+Then add this line to `~/.bashrc` and start a new shell:
+
+```bash
+source "$HOME/.config/git-atomic/git-atomic.bash"
+```
+
+The function completes direct `git-atomic` commands. When Git's standard Bash
+completion is loaded, it also supplies the function used by `git atomic`.
+
+For Zsh on macOS, save the script:
+
+```zsh
+mkdir -p "$HOME/.config/git-atomic"
+git atomic completion zsh > "$HOME/.config/git-atomic/git-atomic.zsh"
+```
+
+Add these lines to `~/.zshrc` after any existing `compinit` setup:
+
+```zsh
+autoload -Uz compinit
+compinit
+source "$HOME/.config/git-atomic/git-atomic.zsh"
+```
+
+For PowerShell, save the script under your profile directory and dot-source it from
+the profile:
+
+```powershell
+$completionDirectory = Join-Path (Split-Path -Parent $PROFILE) "git-atomic"
+New-Item -ItemType Directory -Path $completionDirectory -Force | Out-Null
+$completionPath = Join-Path $completionDirectory "git-atomic.ps1"
+git-atomic completion powershell | Out-File -FilePath $completionPath -Encoding utf8
+# Add the following profile line once.
+Add-Content -Path $PROFILE -Value ". `"$completionPath`""
+. $completionPath
+```
+
+The PowerShell script registers `git-atomic` and `git-atomic.exe`. It does not
+replace an existing completer for `git`, so use the direct `git-atomic` spelling
+when you want completion in PowerShell.
+
+## Troubleshooting installation
+
+Start with `git atomic doctor --json` when command dispatch works. Its stable check
+identifiers separate runtime, dispatch, and repository problems.
+
+### Authentication
+
+- `401 Unauthorized` usually means the token name or token value is wrong.
+- `403 Forbidden` usually means the account cannot read project 4172 or the token
+  lacks `read_api` (personal access token) or `read_package_registry` (deploy token).
+- Prompt for credentials again. Do not place the token in the URL, command line,
+  saved pip configuration, issue report, or terminal transcript.
+
+### PATH and command dispatch
+
+Run `uv tool dir --bin` to locate uv-installed executables, then run
+`uv tool update-shell` and reopen every terminal that was already running. In Bash
+or Zsh, use `command -v git-atomic`. In PowerShell, use
+`Get-Command git-atomic -All`. If `git-atomic --version` works but
+`git atomic --version` does not, confirm that the same executable directory is on
+the PATH inherited by Git.
+
+### Git Bash
+
+Install and upgrade from Git Bash when that is the shell that will run the tool.
+After a WinGet or uv installation, close every Git Bash window so the next process
+receives the updated Windows PATH. Use `type -a git-atomic` to find duplicate or
+older installations. Paths printed by diagnostics use native Windows separators;
+Git Bash may display an equivalent `/c/...` path.
+
+### WSL
+
+WSL is a separate Linux environment. Install Git, uv, credentials, and `git-atomic`
+inside the distribution instead of relying on Windows executables. Keep active
+repositories under the Linux home directory when possible. If TLS trust fails,
+follow the certificate procedure above rather than disabling verification. WSL1
+Ubuntu 24.04 or newer is supported; WSL2 is not part of the current qualification
+claim.
+
+### Package index and certificates
+
+The simple-index endpoint must end in `/packages/pypi/simple`, and the package name
+is `git-atomic`. A `404` can mean the endpoint is wrong or the authenticated account
+cannot see the project. An empty version list can mean the requested version has
+not been published. On managed Windows, retry uv with `--system-certs` when the
+error is `UnknownIssuer`. Never use a flag that disables TLS verification.
+
 ## Install from source
 
 From a repository checkout:
