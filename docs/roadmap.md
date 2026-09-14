@@ -74,8 +74,12 @@ Pipeline 409370 tested commit `6c42e06` on 2026-09-13. Python 3.13, Python
 3.9, and Ubuntu 24.04 passed. Native Windows reached 321 passing tests but failed
 two preview tests because their text fixture used platform newline translation.
 Local commit `05d1a73` writes exact fixture bytes and passes the focused preview
-suite. A new pipeline and a newly published package are still required before the
-preview is qualified on macOS, WSL1, and native Windows.
+suite. A candidate wheel built from the local commits passed exact-preview,
+dispatch, and doctor smoke checks on macOS, WSL1 Ubuntu 26.04, and native Windows
+11 Git Bash. The complete native Windows source suite then passed at `ac7f265`
+with 339 tests passing and 10 platform skips. These are candidate results, not
+release evidence. A new pipeline and newly published package are still required
+before the preview is qualified on all three environments.
 
 Extend commit and patch previews so users can inspect the isolated-index change
 that would become the commit. The preview should make file and hunk boundaries
