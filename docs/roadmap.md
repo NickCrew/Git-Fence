@@ -68,7 +68,29 @@ to rewrite history.
 
 ## 3. Show the exact commit preview
 
-Status: implemented in source; release qualification remains.
+Status: released in v0.6.0; published wheel verified on all three launch environments.
+
+Release evidence from 2026-09-15:
+
+- [Pipeline 410619](https://github.com/NickCrew/git-atomic/-/pipelines/410619)
+  passed at `3fdd37a`, including standard Python, Python 3.9, Ubuntu 24.04,
+  native Windows, and release jobs.
+- Registry package `5013` contains v0.6.0. Release tag `v0.6.0` points to
+  `1e7a1f6`. The published wheel SHA-256 is
+  `f15cf1cba6f214b1a52515cdb72846339ec3b365373b0e8cb14d7fbaec9d1229`.
+- That wheel passed isolated uv installation and doctor, exact-preview, and
+  completion checks: macOS ARM64, 29 passed; native Windows 11 ARM64, 28 passed
+  and one Zsh skip; WSL1 Ubuntu 26.04 ARM64, 27 passed and two unavailable-shell
+  skips. Native Windows Git Bash also passed command dispatch and doctor.
+
+The wheel was downloaded through the authenticated registry API, with its hash
+verified before installation. A fresh credential-based index installation was
+not completed: the unauthenticated index probe returned 401, and no registry
+credentials were supplied. These results verify the published artifact, not a
+new run of the prompted index-authentication procedure. The earlier v0.4.1
+installation qualification remains recorded above; WSL2 remains outside scope.
+
+Earlier candidate evidence:
 
 Pipeline 409370 tested commit `6c42e06` on 2026-09-13. Python 3.13, Python
 3.9, and Ubuntu 24.04 passed. Native Windows reached 321 passing tests but failed
@@ -82,8 +104,8 @@ exact-preview smoke checks. The complete native Windows source suite passed at
 `ac7f265` with 339 tests passing and 10 platform skips. On WSL1 Ubuntu 26.04
 ARM64, the complete source suite at `d7455e5` passed against the candidate wheel
 with 348 tests passing and one platform skip. These are candidate results, not
-release evidence. A new pipeline and newly published package are still required
-before the preview is qualified on all three environments.
+release evidence. The pipeline and published-wheel checks above close the
+remaining preview release verification.
 
 Extend commit and patch previews so users can inspect the isolated-index change
 that would become the commit. The preview should make file and hunk boundaries
@@ -99,7 +121,7 @@ index state, with tests proving unrelated staged and unstaged changes remain out
 
 ## 4. Add environment diagnostics
 
-Status: implemented locally; pipeline and released-package qualification remain.
+Status: released in v0.6.0; pipeline and published-wheel checks passed.
 
 Add a read-only command:
 
@@ -119,12 +141,12 @@ rewrite anything.
 
 ## 5. Reduce adoption friction
 
-Status: implemented locally; pipeline and released-package qualification remain.
+Status: released in v0.6.0; pipeline and packaged completion checks passed.
 
 The current source includes lifecycle and platform troubleshooting, an expanded
 bug-report template, generated static Bash, Zsh, and PowerShell completion assets,
-and parser-drift and native-shell checks. Publication evidence remains separate
-from these source and test results.
+and parser-drift and native-shell checks. The release and published-wheel evidence
+is recorded under the exact-preview item above, separately from source tests.
 
 Finish the smaller pieces that matter once more people install the tool:
 
