@@ -7,6 +7,41 @@ hand.
 
 <!-- version list -->
 
+## v0.6.0 (2026-09-16)
+
+### Continuous Integration
+
+- Expose installed entry points in platform jobs
+  ([`3fdd37a`](https://github.com/NickCrew/git-atomic/-/commit/3fdd37ad64353fe3bfccaec920f9e18452b4d4fe))
+
+### Documentation
+
+- **roadmap**: Record candidate platform evidence
+  ([`d7455e5`](https://github.com/NickCrew/git-atomic/-/commit/d7455e52c0b4119ea2c628bb0f93f3f735b0e6fa))
+
+- **roadmap**: Record exact macOS candidate evidence
+  ([`4b7b009`](https://github.com/NickCrew/git-atomic/-/commit/4b7b009b366f3cf881f7d19a5225724e4067d105))
+
+- **roadmap**: Record WSL candidate validation
+  ([`e0f768e`](https://github.com/NickCrew/git-atomic/-/commit/e0f768ed9b4584d5192559cf20ad4f3b60534780))
+
+### Features
+
+- **cli**: Add diagnostics and shell completions
+  ([`b6abbfa`](https://github.com/NickCrew/git-atomic/-/commit/b6abbfacbf8aa160de00c74d5893e4e59fbec7b3))
+
+- **preview**: Show exact isolated commit diff
+  ([`6c42e06`](https://github.com/NickCrew/git-atomic/-/commit/6c42e063639bd519a1fe96e0538a1373963852d3))
+
+### Testing
+
+- **cli**: Make generated checks portable on Windows
+  ([`ac7f265`](https://github.com/NickCrew/git-atomic/-/commit/ac7f2657b6213eb8ead5efd49dedfdf2662b9251))
+
+- **preview**: Stabilize line endings on Windows
+  ([`05d1a73`](https://github.com/NickCrew/git-atomic/-/commit/05d1a73881ae9abb19980218e135f88e234b3d7f))
+
+
 ## v0.5.0 (2026-09-13)
 
 ### Bug Fixes
