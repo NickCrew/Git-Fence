@@ -250,6 +250,24 @@ run inside a repository, index placement, protected branch patterns, worktree
 placement, unfinished operations, locks, and recovery state. It reports a next
 command but never repairs or rewrites anything.
 
+After installation or upgrade, run the behavioral self-test:
+
+```text
+git atomic self-test
+git atomic self-test --json
+```
+
+The command creates and removes a disposable repository in the operating system's
+temporary directory. It exercises installed command dispatch, isolated commit
+preview and execution, transaction locking, fast-forward merge, explicit merge
+commit, and cleanup. It ignores inherited Git configuration, does not run network
+commands, and does not inspect or modify the repository where it was started.
+
+A passing self-test verifies the local installation and those bounded workflows.
+It does not qualify remotes, authentication, hooks, signing, conflict recovery, or
+the current repository's policy and state. Use `doctor` and `status` for those
+environment and repository checks.
+
 ## Upgrade or uninstall
 
 For a uv tool installation, set the same temporary registry credential variables
@@ -341,7 +359,9 @@ when you want completion in PowerShell.
 ## Troubleshooting installation
 
 Start with `git atomic doctor --json` when command dispatch works. Its stable check
-identifiers separate runtime, dispatch, and repository problems.
+identifiers separate runtime, dispatch, and repository problems. If doctor passes
+but a workflow still fails, run `git atomic self-test --json` to separate an
+installation problem from repository-specific state.
 
 ### Authentication
 

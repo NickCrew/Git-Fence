@@ -65,6 +65,7 @@ git atomic commit "fix(auth): reject expired device codes" src/auth.py tests/tes
 git atomic commit "fix(auth): reject expired device codes" src/auth.py --dry-run --show-diff
 git atomic patch  "refactor(auth): extract validator" --diff ~/tmp/hunks.diff src/auth.py
 git atomic doctor --json
+git atomic self-test --json
 git atomic status --json
 git atomic push origin feature/branch
 git atomic sync origin main --dry-run --json
@@ -94,9 +95,11 @@ conflicts. If Git stops on conflicts, resolve and stage them before continuing,
 or use the confirmed abort path to restore the original state.
 
 `doctor` is read-only and checks Python, Git, command dispatch, and repository
-transaction state. Static Bash, Zsh, and PowerShell scripts are available through
-`git atomic completion SHELL`; setup and lifecycle instructions are in
-[Getting started](docs/getting-started.md).
+transaction state. `self-test` creates a disposable repository and exercises the
+installed commit, lock, fast-forward, and merge-commit paths. It does not run
+network commands or touch the repository where it was started. Static Bash, Zsh,
+and PowerShell scripts are available through `git atomic completion SHELL`; setup
+and lifecycle instructions are in [Getting started](docs/getting-started.md).
 
 `sync` closes the gap between a separate fetch and fast-forward. It holds one
 shared lock, fetches one named branch without tags, rechecks local state, and

@@ -37,6 +37,50 @@ status `skipped` when the command runs outside a repository. A warning produces
 Check IDs and status values are machine-facing. Summaries and details are for
 diagnosis and may become more specific without a schema change.
 
+## Behavioral self-test
+
+```bash
+git atomic self-test --json
+```
+
+Self-test creates a disposable repository and invokes the installed CLI through
+Git command dispatch. It exercises commit preview and execution, live transaction
+lock exclusion, fast-forward merge, explicit merge commit, and final cleanup. The
+command does not run network commands or inspect the caller's repository.
+
+Checks use stable identifiers and remain in a fixed order. A failed prerequisite
+marks dependent checks as `skipped`; any failed check produces exit code `1`.
+Diagnostic details omit the disposable repository path. `sandbox_removed` reports
+whether final cleanup succeeded.
+
+```json
+{
+  "schema_version": 1,
+  "operation": "self-test",
+  "outcome": "passed",
+  "exit_code": 0,
+  "version": "0.7.0",
+  "platform": {
+    "system": "Darwin",
+    "machine": "arm64",
+    "python": "3.13.11"
+  },
+  "sandbox_removed": true,
+  "checks": [
+    {
+      "id": "commit.execute",
+      "status": "pass",
+      "summary": "Atomic commit execution succeeded",
+      "detail": "previewed tree committed and repository is clean"
+    }
+  ]
+}
+```
+
+The example abbreviates `checks`; actual output always includes every check.
+Self-test does not qualify remote access, credentials, user hooks, signing,
+conflict recovery, or repository-specific configuration.
+
 ## Repository status
 
 ```bash

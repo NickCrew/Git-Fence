@@ -10,7 +10,7 @@ The executable name may be written as either `git atomic` or `git-atomic`.
 <!-- cli:global -->
 
 ```text
-git atomic [-h] [-C REPO] [--version] {doctor,completion,status,commit,patch,push,fetch,merge,sync,rebase,stash,branch,worktree,lock} ...
+git atomic [-h] [-C REPO] [--version] {doctor,self-test,completion,status,commit,patch,push,fetch,merge,sync,rebase,stash,branch,worktree,lock} ...
 ```
 
 | Argument or option | Meaning |
@@ -34,6 +34,24 @@ git atomic doctor [-h] [--json]
 
 ```bash
 git atomic doctor --json
+```
+
+## `git atomic self-test`
+
+<!-- cli:self-test -->
+
+Create a disposable repository and exercise installed commit, merge, locking, and cleanup behavior without contacting a remote or touching the caller's repository.
+
+```text
+git atomic self-test [-h] [--json]
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `--json` | Emit versioned behavioral self-test JSON |
+
+```bash
+git atomic self-test --json
 ```
 
 ## `git atomic completion`

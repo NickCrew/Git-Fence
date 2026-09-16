@@ -182,6 +182,28 @@ contract. Release completion requires the standard Python, Python 3.9, Ubuntu
 24.04, native Windows, generated-documentation, packaged-wheel, and published
 artifact checks.
 
+## 7. Add an installed behavioral self-test
+
+Status: implemented for the next release; cross-platform release qualification is
+pending.
+
+Add a bounded post-installation harness:
+
+```bash
+git atomic self-test --json
+```
+
+The command creates a disposable repository and exercises real installed command
+dispatch, exact commit preview and execution, transaction lock exclusion,
+fast-forward merge, explicit merge commit, and cleanup. It seals inherited Git
+configuration, never runs network commands, and leaves the caller's repository
+untouched.
+
+Stable check identifiers and versioned JSON let installation scripts distinguish
+failed prerequisites, skipped dependent checks, behavioral failures, and cleanup
+failures. This is an installation confidence check, not a replacement for
+platform qualification, remote authentication checks, or the complete test suite.
+
 ## Deferred
 
 Do not add `reset`, `clean`, branch deletion, automatic conflict resolution, or

@@ -7,6 +7,10 @@
           "name": "doctor"
         },
         {
+          "help": "Create a disposable repository and exercise installed commit, merge, locking, and cleanup behavior without contacting a remote or touching the caller's repository.",
+          "name": "self-test"
+        },
+        {
           "help": "Print the bundled static completion script for Bash, Zsh, or PowerShell. The script performs no Git or network calls while completing input.",
           "name": "completion"
         },
@@ -779,6 +783,29 @@
           "nargs": "?"
         }
       ]
+    },
+    "self-test": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
     },
     "stash": {
       "children": [

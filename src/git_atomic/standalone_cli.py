@@ -43,6 +43,7 @@ from .rebase import (
 )
 from .results import OperationRecord
 from .run import resolve_repo_root
+from .self_test import self_test_report
 from .stash import (
     git_stash_apply,
     git_stash_drop,
@@ -87,6 +88,14 @@ _COMMAND_HELP = {
         "or rewrites anything.",
         "git atomic doctor --json",
         {"json": "Emit versioned environment diagnostic JSON"},
+    ),
+    "self-test": (
+        "Exercise installed commands in an isolated repository",
+        "Create a disposable repository and exercise installed commit, merge, "
+        "locking, and cleanup behavior without contacting a remote or touching "
+        "the caller's repository.",
+        "git atomic self-test --json",
+        {"json": "Emit versioned behavioral self-test JSON"},
     ),
     "status": (
         "Inspect repository transaction state",
@@ -361,6 +370,11 @@ def build_parser() -> argparse.ArgumentParser:
         "doctor", help="Inspect the installation and repository environment"
     )
     doctor.add_argument("--json", action="store_true")
+
+    self_test = sub.add_parser(
+        "self-test", help="Exercise installed commands in an isolated repository"
+    )
+    self_test.add_argument("--json", action="store_true")
 
     completion = sub.add_parser(
         "completion", help="Print a generated shell completion script"
@@ -814,6 +828,23 @@ def main(argv: Optional[List[str]] = None) -> int:
             if check["detail"]:
                 sys.stdout.write(f"        {check['detail']}\n")
         sys.stdout.write(f"Next command: {report['recommended_action']}\n")
+        return code
+    if command == "self-test":
+        try:
+            version = importlib.metadata.version("git-atomic")
+        except importlib.metadata.PackageNotFoundError:
+            version = "unknown"
+        code, report = self_test_report(version=version)
+        if args.json:
+            return _emit_json(code, report)
+        for check in report["checks"]:
+            label = str(check["status"]).upper()
+            sys.stdout.write(f"{label:<7} {check['id']}: {check['summary']}\n")
+            if check["detail"]:
+                sys.stdout.write(f"        {check['detail']}\n")
+        sys.stdout.write(
+            "Self-test passed\n" if code == 0 else "Self-test failed\n"
+        )
         return code
     if command == "commit":
         if args.show_diff and not args.dry_run:

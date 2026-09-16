@@ -132,6 +132,7 @@ class TestStandaloneParser:
         assert set(action.choices) == {
             "completion",
             "doctor",
+            "self-test",
             "status",
             "commit",
             "patch",
