@@ -74,8 +74,8 @@ A `TypedDict` containing `ready`, `blockers`, `dirty_paths`, and `active_index`.
 <!-- api:OperationRecord -->
 
 A `TypedDict` for versioned guarded-operation JSON. Collection commands may add
-typed `stashes` or `worktrees` arrays and worktree base-directory fields. Rebase
-records may report an unfinished operation and its recovery action.
+typed `stashes` or `worktrees` arrays and worktree base-directory fields. Merge
+and rebase records may report an unfinished operation and its recovery action.
 
 ### `LockStatus`
 
@@ -105,6 +105,14 @@ artifacts. Patch content is never included.
 
 A `TypedDict` for rebase planning, including the branch, resolved commits, merge
 base, graph action, commits to replay, published commits, and blockers.
+
+### `MergePreview`
+
+<!-- api:MergePreview -->
+
+A `TypedDict` for explicit merge-commit planning, including resolved parents,
+merge base, graph action, conflict paths, the exact conflict-free result tree,
+and blockers. `merge_tree` is empty when conflicts are predicted.
 
 ### `StashEntry`
 
@@ -237,6 +245,70 @@ git_merge_ff_only(
 Fast-forwards a clean working tree to `ref`. It rejects unresolved refs, dirty
 working trees, unfinished Git operations, unmerged paths, and any update that would
 require a merge commit or conflict resolution.
+
+### `git_merge_preview`
+
+<!-- api:git_merge_preview -->
+
+```python
+git_merge_preview(
+    ref: str,
+    *,
+    cwd: Path | None = None,
+) -> tuple[int, MergePreview]
+```
+
+Returns a read-only plan for an explicit merge commit. The plan pins HEAD and the
+target commit, reports predicted conflict paths, and returns the exact result tree
+only when Git predicts a conflict-free merge.
+
+### `git_merge_no_ff`
+
+<!-- api:git_merge_no_ff -->
+
+```python
+git_merge_no_ff(
+    ref: str,
+    *,
+    expected_tree: str | None = None,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Creates an explicit merge commit from a clean working tree. The operation
+revalidates both parents and the merge-tree preview under the shared lock.
+`expected_tree` binds execution to a conflict-free preview and is rejected during
+dry-run or when conflicts are predicted. The command disables autostash,
+automatic rerere staging, commit signing, and editor prompts. Native Git owns any
+conflict state.
+
+### `git_merge_continue`
+
+<!-- api:git_merge_continue -->
+
+```python
+git_merge_continue(*, cwd: Path | None = None) -> tuple[int, str]
+```
+
+Continues an active merge after every unmerged path has been resolved and staged.
+Automatic rerere staging, the commit editor, and commit signing are disabled.
+
+### `git_merge_abort`
+
+<!-- api:git_merge_abort -->
+
+```python
+git_merge_abort(
+    *,
+    confirm: bool = False,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, str]
+```
+
+Restores the state recorded by Git when the merge began. Execution requires
+`confirm=True`; a dry run does not.
 
 ### `git_sync`
 

@@ -134,8 +134,9 @@ Possible mutation outcomes are `committed`, `rolled_back`, and
 
 ## Guarded-operation result
 
-Push, fetch, sync, merge, rebase execution, stash, branch, worktree, and lock actions use
-a smaller common record when `--json` is present:
+Push, fetch, sync, default fast-forward merge, merge and rebase execution, stash,
+branch, worktree, and lock actions use a smaller common record when `--json` is
+present:
 
 ```json
 {
@@ -179,6 +180,32 @@ Git does not download an unseen remote commit. During execution, a completed fet
 and `fast_forward_validated` becomes `true` only after the fetched commit is
 proven to be a descendant of HEAD. A non-fast-forward result can therefore report
 a completed fetch and updated tracking ref while leaving HEAD unchanged.
+
+An explicit merge-commit dry run returns `MergePreview` instead of the common
+record:
+
+```json
+{
+  "action": "merge_commit",
+  "blockers": [],
+  "cleanup_complete": true,
+  "conflicts": [],
+  "merge_base": "base-commit-id",
+  "merge_tree": "result-tree-id",
+  "operation": "merge",
+  "outcome": "ready",
+  "ref": "feature/topic",
+  "repository_root": "/repo",
+  "schema_version": 1,
+  "starting_head": "current-head-id",
+  "target_head": "resolved-target-id"
+}
+```
+
+When conflicts are predicted, `conflicts` lists their paths and `merge_tree` is
+empty because the final resolution does not exist yet. A merge that stops for
+conflicts returns the common execution record with `attention_required`,
+`unfinished_operation`, and `recovery_action`.
 
 Rebase dry-run returns a richer plan with `branch`, `upstream`, `starting_head`,
 `upstream_head`, `merge_base`, `action`, `commits_to_replay`,

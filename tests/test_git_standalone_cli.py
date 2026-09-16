@@ -320,6 +320,134 @@ class TestStandaloneParser:
         assert result["outcome"] == "ready"
         assert result["starting_head"] == result["ending_head"]
 
+    def test_no_ff_merge_dry_run_json_reports_exact_plan(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+        subprocess.run(
+            ["git", "config", "user.name", "Test User"], cwd=tmp_path, check=True
+        )
+        subprocess.run(
+            ["git", "config", "user.email", "test@example.com"],
+            cwd=tmp_path,
+            check=True,
+        )
+        (tmp_path / "base.txt").write_text("base\n", encoding="utf-8")
+        subprocess.run(["git", "add", "base.txt"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "commit", "-qm", "base"], cwd=tmp_path, check=True)
+        subprocess.run(
+            ["git", "switch", "-q", "-c", "feature"], cwd=tmp_path, check=True
+        )
+        (tmp_path / "feature.txt").write_text("feature\n", encoding="utf-8")
+        subprocess.run(["git", "add", "feature.txt"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "commit", "-qm", "feature"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "switch", "-q", "main"], cwd=tmp_path, check=True)
+        (tmp_path / "main.txt").write_text("main\n", encoding="utf-8")
+        subprocess.run(["git", "add", "main.txt"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "commit", "-qm", "main"], cwd=tmp_path, check=True)
+        starting_head = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        monkeypatch.chdir(tmp_path)
+
+        code = main(["merge", "feature", "--no-ff", "--dry-run", "--json"])
+
+        assert code == 0
+        result = json.loads(capsys.readouterr().out)
+        assert result["schema_version"] == 1
+        assert result["operation"] == "merge"
+        assert result["outcome"] == "ready"
+        assert result["ref"] == "feature"
+        assert result["starting_head"] == starting_head
+        assert result["target_head"]
+        assert result["merge_base"]
+        assert result["action"] == "merge_commit"
+        assert result["merge_tree"]
+        assert result["conflicts"] == []
+        assert result["blockers"] == []
+        assert result["cleanup_complete"] is True
+
+    @pytest.mark.parametrize(
+        "arguments",
+        [
+            ["merge"],
+            ["merge", "feature", "--expect-tree", "0" * 40],
+            ["merge", "feature", "--no-ff", "--dry-run", "--expect-tree", "0" * 40],
+            ["merge", "feature", "--continue"],
+            ["merge", "--continue", "--dry-run"],
+            ["merge", "feature", "--abort"],
+            ["merge", "feature", "--confirm"],
+        ],
+    )
+    def test_merge_action_option_combinations_are_rejected(
+        self,
+        arguments: list[str],
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+        monkeypatch.chdir(tmp_path)
+
+        assert main([*arguments, "--json"]) == 1
+        result = json.loads(capsys.readouterr().out)
+        assert result["outcome"] == "rejected"
+
+    def test_no_ff_conflict_json_reports_native_recovery_state(
+        self,
+        tmp_path: Path,
+        monkeypatch: pytest.MonkeyPatch,
+        capsys: pytest.CaptureFixture[str],
+    ) -> None:
+        subprocess.run(["git", "init", "-q", "-b", "main"], cwd=tmp_path, check=True)
+        subprocess.run(
+            ["git", "config", "user.name", "Test User"], cwd=tmp_path, check=True
+        )
+        subprocess.run(
+            ["git", "config", "user.email", "test@example.com"],
+            cwd=tmp_path,
+            check=True,
+        )
+        target = tmp_path / "shared.txt"
+        target.write_text("base\n", encoding="utf-8")
+        subprocess.run(["git", "add", "shared.txt"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "commit", "-qm", "base"], cwd=tmp_path, check=True)
+        subprocess.run(
+            ["git", "switch", "-q", "-c", "feature"], cwd=tmp_path, check=True
+        )
+        target.write_text("feature\n", encoding="utf-8")
+        subprocess.run(["git", "commit", "-qam", "feature"], cwd=tmp_path, check=True)
+        subprocess.run(["git", "switch", "-q", "main"], cwd=tmp_path, check=True)
+        target.write_text("main\n", encoding="utf-8")
+        subprocess.run(["git", "commit", "-qam", "main"], cwd=tmp_path, check=True)
+        starting_head = subprocess.run(
+            ["git", "rev-parse", "HEAD"],
+            cwd=tmp_path,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.strip()
+        monkeypatch.chdir(tmp_path)
+
+        code = main(["merge", "feature", "--no-ff", "--json"])
+
+        assert code == 1
+        result = json.loads(capsys.readouterr().out)
+        assert result["operation"] == "merge"
+        assert result["outcome"] == "attention_required"
+        assert result["starting_head"] == starting_head
+        assert result["ending_head"] == starting_head
+        assert result["unfinished_operation"] == "merge"
+        assert result["recovery_action"] == "resolve and continue, or abort"
+        assert main(["merge", "--abort", "--confirm"]) == 0
+
     def test_rebase_dry_run_json_reports_plan(
         self,
         tmp_path: Path,

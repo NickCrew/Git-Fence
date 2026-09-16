@@ -26,7 +26,13 @@ from .diagnostics import (
 )
 from .doctor import doctor_report
 from .fetch import git_fetch
-from .merge import git_merge_ff_only
+from .merge import (
+    git_merge_abort,
+    git_merge_continue,
+    git_merge_ff_only,
+    git_merge_no_ff,
+    git_merge_preview,
+)
 from .patch import _git_patch_result
 from .push import git_push
 from .rebase import (
@@ -141,13 +147,21 @@ _COMMAND_HELP = {
         },
     ),
     "merge": (
-        "Fast-forward a clean working tree",
-        "Advance HEAD only when the working tree is clean and the update is a "
-        "fast-forward. Merge commits and conflict-producing modes are unsupported.",
+        "Fast-forward or explicitly create a merge commit",
+        "Fast-forward by default. With --no-ff, preview and run a guarded merge "
+        "commit while leaving conflict resolution in native Git state.",
         "git atomic merge origin/main --dry-run",
         {
-            "ref": "Commit or ref to fast-forward to",
-            "ff_only": "Require fast-forward (always on)",
+            "ref": "Commit or ref to merge",
+            "ff_only": "Require fast-forward (the default)",
+            "no_ff": "Create a merge commit even when fast-forwarding is possible",
+            "continue_merge": "Continue an active merge after resolving conflicts",
+            "abort_merge": "Abort an active merge and restore its original state",
+            "confirm": "Confirm merge --abort",
+            "expect_tree": (
+                "During --no-ff execution, require the tree ID returned by a "
+                "conflict-free preview"
+            ),
         },
     ),
     "sync": (
@@ -395,9 +409,20 @@ def build_parser() -> argparse.ArgumentParser:
     fetch.add_argument("--dry-run", action="store_true")
     fetch.add_argument("--json", action="store_true")
 
-    merge = sub.add_parser("merge", help="Fast-forward a clean working tree")
-    merge.add_argument("ref")
-    merge.add_argument("--ff-only", action="store_true", default=True)
+    merge = sub.add_parser(
+        "merge", help="Fast-forward or explicitly create a merge commit"
+    )
+    merge.add_argument("ref", nargs="?")
+    merge_mode = merge.add_mutually_exclusive_group()
+    merge_mode.add_argument("--ff-only", action="store_true")
+    merge_mode.add_argument("--no-ff", action="store_true")
+    merge_action = merge.add_mutually_exclusive_group()
+    merge_action.add_argument(
+        "--continue", action="store_true", dest="continue_merge"
+    )
+    merge_action.add_argument("--abort", action="store_true", dest="abort_merge")
+    merge.add_argument("--confirm", action="store_true")
+    merge.add_argument("--expect-tree")
     merge.add_argument("--dry-run", action="store_true")
     merge.add_argument("--json", action="store_true")
 
@@ -629,6 +654,37 @@ def _emit_rebase_operation(
         unfinished = str(status.get("unfinished_operation", ""))
         record["unfinished_operation"] = unfinished
         if code != 0 and unfinished.startswith("rebase"):
+            record["outcome"] = "attention_required"
+            record["recovery_action"] = "resolve and continue, or abort"
+    return _emit_json(code, record)
+
+
+def _emit_merge_operation(
+    operation: str,
+    result: tuple[int, str],
+    *,
+    cwd: Path,
+    as_json: bool,
+    dry_run: bool = False,
+    starting_head: str = "",
+) -> int:
+    if not as_json:
+        return _emit(result[0], result[1])
+    code, message = result
+    record = _operation_json(
+        operation,
+        code,
+        message,
+        cwd=cwd,
+        dry_run=dry_run,
+        starting_head=starting_head,
+    )
+    repo_root, _error = _repository(cwd)
+    if repo_root is not None:
+        _status_code, status = repository_status(repo_root)
+        unfinished = str(status.get("unfinished_operation", ""))
+        record["unfinished_operation"] = unfinished
+        if code != 0 and unfinished == "merge":
             record["outcome"] = "attention_required"
             record["recovery_action"] = "resolve and continue, or abort"
     return _emit_json(code, record)
@@ -979,6 +1035,105 @@ def main(argv: Optional[List[str]] = None) -> int:
         if repo is not None:
             _status_code, before = repository_status(repo)
             starting_head = str(before.get("head", ""))
+        if args.continue_merge:
+            if args.ref or args.ff_only or args.no_ff or args.expect_tree:
+                return _emit_merge_operation(
+                    "merge.continue",
+                    (1, "Merge --continue does not accept start options"),
+                    cwd=cwd,
+                    as_json=args.json,
+                    starting_head=starting_head,
+                )
+            if args.dry_run or args.confirm:
+                return _emit_merge_operation(
+                    "merge.continue",
+                    (1, "Merge --continue does not accept dry-run or abort options"),
+                    cwd=cwd,
+                    as_json=args.json,
+                    starting_head=starting_head,
+                )
+            return _emit_merge_operation(
+                "merge.continue",
+                git_merge_continue(cwd=cwd),
+                cwd=cwd,
+                as_json=args.json,
+                starting_head=starting_head,
+            )
+        if args.abort_merge:
+            if args.ref or args.ff_only or args.no_ff or args.expect_tree:
+                return _emit_merge_operation(
+                    "merge.abort",
+                    (1, "Merge --abort does not accept start options"),
+                    cwd=cwd,
+                    as_json=args.json,
+                    dry_run=args.dry_run,
+                    starting_head=starting_head,
+                )
+            return _emit_merge_operation(
+                "merge.abort",
+                git_merge_abort(
+                    confirm=args.confirm,
+                    dry_run=args.dry_run,
+                    cwd=cwd,
+                ),
+                cwd=cwd,
+                as_json=args.json,
+                dry_run=args.dry_run,
+                starting_head=starting_head,
+            )
+        if args.confirm:
+            return _emit_merge_operation(
+                "merge",
+                (1, "--confirm is only valid with merge --abort"),
+                cwd=cwd,
+                as_json=args.json,
+                dry_run=args.dry_run,
+                starting_head=starting_head,
+            )
+        if not args.ref:
+            return _emit_merge_operation(
+                "merge",
+                (1, "Merge ref is required"),
+                cwd=cwd,
+                as_json=args.json,
+                dry_run=args.dry_run,
+                starting_head=starting_head,
+            )
+        if args.expect_tree and not args.no_ff:
+            return _emit_merge_operation(
+                "merge",
+                (1, "--expect-tree requires --no-ff"),
+                cwd=cwd,
+                as_json=args.json,
+                dry_run=args.dry_run,
+                starting_head=starting_head,
+            )
+        if args.expect_tree and args.dry_run:
+            return _emit_merge_operation(
+                "merge",
+                (1, "--expect-tree is only valid during execution"),
+                cwd=cwd,
+                as_json=args.json,
+                dry_run=True,
+                starting_head=starting_head,
+            )
+        if args.no_ff:
+            if args.dry_run and args.json:
+                code, preview = git_merge_preview(args.ref, cwd=cwd)
+                return _emit_json(code, preview)
+            return _emit_merge_operation(
+                "merge",
+                git_merge_no_ff(
+                    args.ref,
+                    expected_tree=args.expect_tree,
+                    dry_run=args.dry_run,
+                    cwd=cwd,
+                ),
+                cwd=cwd,
+                as_json=args.json,
+                dry_run=args.dry_run,
+                starting_head=starting_head,
+            )
         return _emit_operation(
             "merge",
             git_merge_ff_only(args.ref, dry_run=args.dry_run, cwd=cwd),

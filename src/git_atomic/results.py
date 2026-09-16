@@ -139,3 +139,21 @@ class RebasePreview(TypedDict):
     published_commits: List[str]
     blockers: List[str]
     cleanup_complete: bool
+
+
+class MergePreview(TypedDict):
+    """Structured dry-run contract for an explicit merge commit."""
+
+    schema_version: int
+    operation: str
+    outcome: str
+    repository_root: str
+    ref: str
+    starting_head: str
+    target_head: str
+    merge_base: str
+    action: str
+    merge_tree: str
+    conflicts: List[str]
+    blockers: List[str]
+    cleanup_complete: bool

@@ -169,16 +169,21 @@ git atomic fetch origin --prune
 
 <!-- cli:merge -->
 
-Advance HEAD only when the working tree is clean and the update is a fast-forward. Merge commits and conflict-producing modes are unsupported.
+Fast-forward by default. With --no-ff, preview and run a guarded merge commit while leaving conflict resolution in native Git state.
 
 ```text
-git atomic merge [-h] [--ff-only] [--dry-run] [--json] ref
+git atomic merge [-h] [--ff-only | --no-ff] [--continue | --abort] [--confirm] [--expect-tree EXPECT_TREE] [--dry-run] [--json] [ref]
 ```
 
 | Argument or option | Meaning |
 | --- | --- |
-| `ref` | Commit or ref to fast-forward to |
-| `--ff-only` | Require fast-forward (always on) |
+| `[ref]` | Commit or ref to merge |
+| `--ff-only` | Require fast-forward (the default) |
+| `--no-ff` | Create a merge commit even when fast-forwarding is possible |
+| `--continue` | Continue an active merge after resolving conflicts |
+| `--abort` | Abort an active merge and restore its original state |
+| `--confirm` | Confirm merge --abort |
+| `--expect-tree EXPECT_TREE` | During --no-ff execution, require the tree ID returned by a conflict-free preview |
 | `--dry-run` | Validate and preview without performing the mutation |
 | `--json` | Emit a versioned JSON record |
 

@@ -17,7 +17,13 @@ from .diagnostics import (
     transaction_dry_run,
 )
 from .fetch import git_fetch
-from .merge import git_merge_ff_only
+from .merge import (
+    git_merge_abort,
+    git_merge_continue,
+    git_merge_ff_only,
+    git_merge_no_ff,
+    git_merge_preview,
+)
 from .patch import git_patch
 from .push import git_push
 from .rebase import (
@@ -29,6 +35,7 @@ from .rebase import (
 from .results import (
     GitCommandResult,
     LockStatus,
+    MergePreview,
     MutationPreflightState,
     OperationRecord,
     OperationResult,
@@ -93,6 +100,7 @@ __all__ = [
     "OperationResult",
     "GitCommandResult",
     "LockStatus",
+    "MergePreview",
     "MutationPreflightState",
     "OperationRecord",
     "RepositoryStatus",
@@ -113,6 +121,10 @@ __all__ = [
     "git_push",
     "git_fetch",
     "git_merge_ff_only",
+    "git_merge_preview",
+    "git_merge_no_ff",
+    "git_merge_continue",
+    "git_merge_abort",
     "git_sync",
     "git_rebase_preview",
     "git_rebase_start",

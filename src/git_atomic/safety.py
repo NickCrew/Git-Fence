@@ -174,16 +174,16 @@ def guarded_git_mutation(
 
 
 @contextmanager
-def _rebase_mutation_guard(
+def _native_operation_guard(
     repo_root: Path,
     *,
-    rebase_operations: FrozenSet[str],
+    allowed_operations: FrozenSet[str],
     allow_unmerged_paths: bool = False,
 ) -> Iterator[Optional[str]]:
-    """Hold the shared lock while resuming or aborting native rebase state."""
+    """Hold the shared lock while resuming or aborting native Git state."""
     code, state = _mutation_preflight(
         repo_root,
-        allowed_unfinished_operations=rebase_operations,
+        allowed_unfinished_operations=allowed_operations,
         allow_unmerged_paths=allow_unmerged_paths,
     )
     if code != 0:
@@ -207,7 +207,7 @@ def _rebase_mutation_guard(
         code, state = _mutation_preflight(
             repo_root,
             ignore_transaction_lock=True,
-            allowed_unfinished_operations=rebase_operations,
+            allowed_unfinished_operations=allowed_operations,
             allow_unmerged_paths=allow_unmerged_paths,
         )
         if code != 0:
@@ -216,3 +216,19 @@ def _rebase_mutation_guard(
         yield None
     finally:
         release_cortex_lock(lock)
+
+
+@contextmanager
+def _rebase_mutation_guard(
+    repo_root: Path,
+    *,
+    rebase_operations: FrozenSet[str],
+    allow_unmerged_paths: bool = False,
+) -> Iterator[Optional[str]]:
+    """Compatibility wrapper for guarded native rebase state."""
+    with _native_operation_guard(
+        repo_root,
+        allowed_operations=rebase_operations,
+        allow_unmerged_paths=allow_unmerged_paths,
+    ) as guard_error:
+        yield guard_error

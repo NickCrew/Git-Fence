@@ -1,7 +1,7 @@
 # Roadmap
 
 `git-atomic` already covers its initial set of guarded Git operations:
-isolated-index commits and patches, push, fetch, fast-forward merge,
+isolated-index commits and patches, push, fetch, guarded merge,
 rebase, stash, branch, worktree, status, and transaction recovery. The next work
 should close common workflow gaps without turning the CLI into a second Git.
 
@@ -63,8 +63,8 @@ one shared transaction lock. It must:
 - report clearly that a dry run may contact the remote.
 
 Implicit rebase, merge commits, conflict resolution, and force behavior are out
-of scope. Users can choose the existing guarded rebase command when they intend
-to rewrite history.
+of scope for `sync`. Users can choose guarded rebase when they intend to rewrite
+history, or explicit `merge --no-ff` when they intend to preserve both parents.
 
 ## 3. Show the exact commit preview
 
@@ -160,6 +160,27 @@ Finish the smaller pieces that matter once more people install the tool:
 
 These can ship independently. Documentation and the bug-report template should
 land before completions if user feedback starts arriving first.
+
+## 6. Add guarded merge commits
+
+Status: implemented for the next release; cross-platform release qualification is
+pending.
+
+Keep fast-forward-only behavior as the default, then add an explicit `--no-ff`
+path for histories where the merge commit is intentional. The implementation:
+
+- previews the resolved parents, merge base, predicted conflicts, and exact
+  conflict-free result tree without changing repository state;
+- rechecks both parents and the preview under the shared lock;
+- accepts `--expect-tree` only when the preview is conflict-free;
+- disables autostash, automatic rerere staging, signing, and editor prompts; and
+- leaves conflicts in native Git state for manual resolution, guarded continue,
+  or confirmed abort.
+
+Automatic conflict resolution and implicit merge commits remain outside the
+contract. Release completion requires the standard Python, Python 3.9, Ubuntu
+24.04, native Windows, generated-documentation, packaged-wheel, and published
+artifact checks.
 
 ## Deferred
 

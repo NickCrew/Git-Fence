@@ -17,7 +17,7 @@ if HEAD still has the value observed at the start.
 | `diagnostics.py` | Status, divergence, dry-run inspection, stale-lock handling, and recovery adapters. |
 | `results.py` | Public tuple aliases and structured-result typing contracts. |
 | `safety.py` | Shared mutation preflight and lock wrapper for ordinary Git mutations. |
-| `push.py`, `fetch.py`, `sync.py`, `merge.py`, `rebase.py` | Remote publication, fetch, one-lock sync, clean fast-forward, and guarded history rewriting. |
+| `push.py`, `fetch.py`, `sync.py`, `merge.py`, `rebase.py` | Remote publication, fetch, one-lock sync, guarded merges, and guarded history rewriting. |
 | `stash.py`, `branch.py`, `worktree.py` | Narrow safety wrappers around ordinary Git commands. |
 
 ## Commit transaction
@@ -65,9 +65,18 @@ Guarded native commands use the same lock without writing a journal. They run
 preflight before and after lock acquisition to close the inspection-to-execution
 race. Transaction artifacts, Git's index lock, unfinished Git operations, and
 unmerged paths block the mutation. Commands that move HEAD also require a clean
-working tree. Rebase continuation and abort are the bounded exception: they admit
-only Git's existing rebase state, then rely on Git to continue or restore that
-operation while the shared lock is held.
+working tree. Merge and rebase continuation and abort are the bounded exceptions:
+they admit only the matching native Git state, then rely on Git to continue or
+restore that operation while the shared lock is held.
+
+An explicit no-fast-forward merge resolves both parent commits and computes a
+read-only merge-tree preview before acquiring the lock. Under the lock it resolves
+both parents and recomputes the preview, rejecting parent drift before invoking
+Git with the pinned target commit. Parent drift is always rejected; `--expect-tree`
+also rejects a changed conflict-free result tree. A successful conflict-free merge
+is checked against the locked preview tree. Conflict-producing merges leave
+`MERGE_HEAD`, the index, and the worktree to native Git rather than creating a
+separate recovery record.
 
 ## Process handling
 

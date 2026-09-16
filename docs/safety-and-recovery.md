@@ -29,7 +29,7 @@ commit without changing an index, which is guarded separately.
 
 ## Guarded native Git commands
 
-Push, fetch, sync, fast-forward merge, rebase, stash, branch, and mutating worktree
+Push, fetch, sync, merge, rebase, stash, branch, and mutating worktree
 commands run the shared mutation preflight, acquire the same transaction lock,
 check the preflight again, and then call native Git. They do not use the commit
 transaction journal because they do not publish an isolated-index commit.
@@ -39,7 +39,7 @@ transaction journal because they do not publish an isolated-index commit.
 | `push` | Rejects detached HEAD, missing tracking remote, deletion and wildcard refspecs, unconditional force flags and refspecs, and leased force to protected patterns. | Network, remote hooks, and server protection. |
 | `fetch` | Holds the active-index transaction lock while updating refs. | Network, remote configuration, pruning semantics, and other worktrees with separate indexes. |
 | `sync` | Holds one lock across a one-branch fetch, local-state recheck, fast-forward proof, and merge of the fetched commit ID. Requires the default index and a clean, attached branch. | Network failure and remote-tracking-ref updates. A rejected divergence leaves HEAD unchanged but may leave the tracking ref updated. |
-| `merge` | Requires a clean tree and a provable fast-forward. | Git updates HEAD, the index, and the working tree. |
+| `merge` | Defaults to a provable fast-forward. Explicit `--no-ff` pins both parents, recomputes the merge-tree preview under the lock, and can require the conflict-free preview tree with `--expect-tree`. | Git creates the merge commit or stops in native merge state. Continue and confirmed abort remain available under the shared lock. |
 | `rebase` | Requires a clean, attached, non-protected branch; rejects merge commits; and requires confirmation when replayed commits are reachable from local remote-tracking refs. | Git rewrites commits and may stop with conflicts. Continue and confirmed abort remain available under the shared lock. |
 | `stash drop` | Requires `--confirm`. | The stash entry is deleted by Git. |
 | `branch switch` | Requires an empty porcelain status. | Git performs the switch. |
@@ -105,9 +105,17 @@ transaction-owned index.
 
 ## Unfinished Git operations
 
-Commit and patch reject an active merge, cherry-pick, revert, or rebase. Resolve or
-abort merge, cherry-pick, and revert operations with the corresponding Git command,
-then verify the working tree and index before retrying `git atomic`.
+Commit and patch reject an active merge, cherry-pick, revert, or rebase. A merge
+started through the wrapper can be continued after every conflict is resolved and
+staged, or restored with a confirmed abort:
+
+```bash
+git atomic merge --continue
+git atomic merge --abort --confirm
+```
+
+Resolve or abort cherry-pick and revert operations with the corresponding Git
+command, then verify the working tree and index before retrying `git atomic`.
 
 For a rebase started through the wrapper, resolve and stage conflicts before
 continuing, or restore the original branch and HEAD with a confirmed abort:
@@ -117,5 +125,5 @@ git atomic rebase --continue
 git atomic rebase --abort --confirm
 ```
 
-Rebase is not journaled by git-atomic. Git's native rebase state is the recovery
-record until the operation finishes or is aborted.
+Merge and rebase are not journaled by git-atomic. Git's native operation state is
+the recovery record until the operation finishes or is aborted.

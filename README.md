@@ -70,6 +70,7 @@ git atomic push origin feature/branch
 git atomic sync origin main --dry-run --json
 git atomic fetch origin --prune
 git atomic merge origin/main --ff-only
+git atomic merge feature/topic --no-ff --dry-run --json
 git atomic rebase origin/main --dry-run --json
 git atomic branch create feature/next
 git atomic stash save "wip: parser"
@@ -87,6 +88,10 @@ signing run only during execution, so they can still reject a reviewed preview.
 Rebase is a guarded native Git operation, not an isolated-index
 transaction. It refuses protected branches and requires confirmation before it
 rewrites commits found on local remote-tracking refs.
+Merge remains fast-forward-only unless `--no-ff` is explicit. A no-fast-forward
+preview pins both parents and returns the exact result tree when Git predicts no
+conflicts. If Git stops on conflicts, resolve and stage them before continuing,
+or use the confirmed abort path to restore the original state.
 
 `doctor` is read-only and checks Python, Git, command dispatch, and repository
 transaction state. Static Bash, Zsh, and PowerShell scripts are available through

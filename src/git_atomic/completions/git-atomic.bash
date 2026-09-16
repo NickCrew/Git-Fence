@@ -43,7 +43,7 @@ _git_atomic_options() {
     'patch') printf '%s' '-h --help --diff --dry-run --json --show-diff --expect-tree' ;;
     'push') printf '%s' '-h --help --force --force-with-lease -u --set-upstream --dry-run --json' ;;
     'fetch') printf '%s' '-h --help --prune --dry-run --json' ;;
-    'merge') printf '%s' '-h --help --ff-only --dry-run --json' ;;
+    'merge') printf '%s' '-h --help --ff-only --no-ff --continue --abort --confirm --expect-tree --dry-run --json' ;;
     'sync') printf '%s' '-h --help --dry-run --json' ;;
     'rebase') printf '%s' '-h --help --continue --abort --confirm-rewrite-published --confirm --dry-run --json' ;;
     'stash') printf '%s' '-h --help' ;;
@@ -77,7 +77,7 @@ _git_atomic_value_options() {
     'patch') printf '%s' '--diff --expect-tree' ;;
     'push') printf '%s' '' ;;
     'fetch') printf '%s' '' ;;
-    'merge') printf '%s' '' ;;
+    'merge') printf '%s' '--expect-tree' ;;
     'sync') printf '%s' '' ;;
     'rebase') printf '%s' '' ;;
     'stash') printf '%s' '' ;;

@@ -140,9 +140,47 @@ git atomic merge origin/main --ff-only --dry-run --json
 git atomic merge origin/main --ff-only
 ```
 
-Merge requires a clean working tree and rejects divergence. Inspect
+The default fast-forward merge requires a clean working tree and rejects
+divergence. Inspect
 `git log --left-right HEAD...origin/main` when it reports that a fast-forward is
 not possible.
+
+## Create an explicit merge commit
+
+Use `--no-ff` only when the merge commit itself is part of the intended history:
+
+```bash
+git atomic merge feature/topic --no-ff --dry-run --json
+git atomic merge feature/topic --no-ff --expect-tree <merge-tree-id>
+```
+
+The JSON preview resolves the current HEAD, target commit, and merge base. When
+Git predicts a conflict-free merge, `merge_tree` contains the exact result tree
+and can be passed back with `--expect-tree`. A conflict preview lists affected
+paths but leaves `merge_tree` empty because the final resolution is not known.
+
+The command requires a clean working tree. It disables autostash, automatic
+rerere staging, signing, and editor prompts. The target ref and HEAD are resolved
+again under the shared lock; any movement rejects the merge instead of changing
+the reviewed parents.
+
+If Git stops on conflicts, resolve each path and stage the result before
+continuing:
+
+```bash
+git add path/to/resolved-file
+git atomic merge --continue
+```
+
+To restore the pre-merge state instead:
+
+```bash
+git atomic merge --abort --dry-run
+git atomic merge --abort --confirm
+```
+
+The wrapper does not choose a resolution. Git's native merge state remains the
+recovery record until continue or abort completes.
 
 ## Rebase a topic branch
 

@@ -31,7 +31,7 @@
           "name": "fetch"
         },
         {
-          "help": "Advance HEAD only when the working tree is clean and the update is a fast-forward. Merge commits and conflict-producing modes are unsupported.",
+          "help": "Fast-forward by default. With --no-ff, preview and run a guarded merge commit while leaving conflict resolution in native Git state.",
           "name": "merge"
         },
         {
@@ -509,6 +509,46 @@
         },
         {
           "flags": [
+            "--no-ff"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--continue"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--abort"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--confirm"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--expect-tree"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
             "--dry-run"
           ],
           "kind": "free-text",
@@ -529,7 +569,7 @@
           "choices": [],
           "kind": "free-text",
           "name": "ref",
-          "nargs": null
+          "nargs": "?"
         }
       ]
     },
