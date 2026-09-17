@@ -7,6 +7,7 @@ import os
 import platform
 import re
 import shutil
+import stat
 import subprocess
 import tempfile
 from pathlib import Path
@@ -31,6 +32,7 @@ SELF_TEST_CHECK_IDS = (
 )
 _FULL_OBJECT_ID = re.compile(r"(?:[0-9a-f]{40}|[0-9a-f]{64})\Z")
 _COMMAND_TIMEOUT_SECONDS = 30
+_WINDOWS = os.name == "nt"
 
 
 class _SelfTestFailure(RuntimeError):
@@ -188,6 +190,22 @@ def _require(condition: bool, message: str) -> None:
 def _write(repo: Path, name: str, content: str) -> None:
     with (repo / name).open("w", encoding="utf-8", newline="\n") as stream:
         stream.write(content)
+
+
+def _retry_readonly_removal(
+    function: Any,
+    path: str,
+    error_info: Any,
+) -> None:
+    error = error_info[1]
+    if not _WINDOWS or not isinstance(error, PermissionError):
+        raise error
+    os.chmod(path, stat.S_IWRITE)
+    function(path)
+
+
+def _remove_sandbox(sandbox: Path) -> None:
+    shutil.rmtree(sandbox, onerror=_retry_readonly_removal)
 
 
 def _initialize_repository(repo: Path, env: Mapping[str, str]) -> None:
@@ -599,7 +617,7 @@ def self_test_report(*, version: str = "unknown") -> Tuple[int, Dict[str, Any]]:
             )
         else:
             try:
-                shutil.rmtree(sandbox)
+                _remove_sandbox(sandbox)
                 sandbox_removed = not sandbox.exists()
                 if not sandbox_removed:
                     raise OSError("sandbox directory still exists after cleanup")

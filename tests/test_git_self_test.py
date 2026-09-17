@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import shutil
+import stat
 import subprocess
 import sysconfig
 from pathlib import Path
@@ -38,6 +39,131 @@ def _caller_state(repo: Path) -> dict[str, object]:
         ).stdout,
         "files": files,
     }
+
+
+@pytest.mark.unit
+def test_remove_sandbox_deletes_read_only_file(tmp_path: Path) -> None:
+    sandbox = tmp_path / "sandbox"
+    sandbox.mkdir()
+    read_only = sandbox / "read-only-object"
+    read_only.write_bytes(b"git object")
+    read_only.chmod(stat.S_IREAD)
+
+    try:
+        self_test_module._remove_sandbox(sandbox)
+    finally:
+        if read_only.exists():
+            read_only.chmod(read_only.stat().st_mode | stat.S_IWRITE)
+
+    assert not sandbox.exists()
+
+
+@pytest.mark.unit
+def test_windows_permission_retry_makes_path_writable_and_retries_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = tmp_path / "read-only-object"
+    target.write_bytes(b"git object")
+    target.chmod(stat.S_IREAD)
+    calls = []
+
+    def remove(path: str) -> None:
+        calls.append(path)
+        assert Path(path).stat().st_mode & stat.S_IWRITE
+        Path(path).unlink()
+
+    monkeypatch.setattr(self_test_module, "_WINDOWS", True)
+    error = PermissionError("read-only object")
+
+    self_test_module._retry_readonly_removal(
+        remove,
+        str(target),
+        (PermissionError, error, None),
+    )
+
+    assert calls == [str(target)]
+    assert not target.exists()
+
+
+@pytest.mark.unit
+def test_permission_retry_propagates_other_errors_without_retry(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = tmp_path / "object"
+    target.write_bytes(b"git object")
+    calls = []
+
+    def remove(path: str) -> None:
+        calls.append(path)
+
+    monkeypatch.setattr(self_test_module, "_WINDOWS", True)
+    error = OSError("unexpected cleanup failure")
+
+    with pytest.raises(OSError) as caught:
+        self_test_module._retry_readonly_removal(
+            remove,
+            str(target),
+            (OSError, error, None),
+        )
+
+    assert caught.value is error
+    assert calls == []
+    assert target.exists()
+
+
+@pytest.mark.unit
+def test_permission_retry_propagates_a_second_failure(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    target = tmp_path / "read-only-object"
+    target.write_bytes(b"git object")
+    target.chmod(stat.S_IREAD)
+    retry_error = PermissionError("still denied")
+
+    def reject(_path: str) -> None:
+        raise retry_error
+
+    monkeypatch.setattr(self_test_module, "_WINDOWS", True)
+
+    with pytest.raises(PermissionError) as caught:
+        self_test_module._retry_readonly_removal(
+            reject,
+            str(target),
+            (PermissionError, PermissionError("read-only object"), None),
+        )
+
+    assert caught.value is retry_error
+
+
+@pytest.mark.unit
+def test_cleanup_retry_failure_is_reported(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sandbox = tmp_path / "git-atomic-self-test-cleanup-failure"
+    real_remove = self_test_module._remove_sandbox
+    cleanup_error = PermissionError("still denied")
+
+    def reject_cleanup(_sandbox: Path) -> None:
+        raise cleanup_error
+
+    monkeypatch.setattr(
+        self_test_module.tempfile,
+        "mkdtemp",
+        lambda **_kwargs: str(sandbox.mkdir() or sandbox),
+    )
+    monkeypatch.setattr(self_test_module, "_remove_sandbox", reject_cleanup)
+
+    try:
+        code, report = self_test_report(version="0.6.0")
+    finally:
+        if sandbox.exists():
+            real_remove(sandbox)
+
+    checks = {item["id"]: item for item in report["checks"]}
+    assert code == 1
+    assert report["sandbox_removed"] is False
+    assert checks["sandbox.cleanup"]["status"] == "failure"
+    assert checks["sandbox.cleanup"]["detail"] == str(cleanup_error)
 
 
 @pytest.fixture
@@ -168,7 +294,9 @@ def test_failure_skips_dependent_checks_sanitizes_path_and_cleans_up(
 
     assert code == 1
     checks = {item["id"]: item for item in report["checks"]}
-    assert checks["commit.preview"]["status"] == "failure"
+    assert checks["commit.preview"]["status"] == "failure", json.dumps(
+        report, indent=2
+    )
     assert str(sandbox) not in checks["commit.preview"]["detail"]
     assert checks["commit.execute"]["status"] == "skipped"
     assert checks["sandbox.cleanup"]["status"] == "pass"
