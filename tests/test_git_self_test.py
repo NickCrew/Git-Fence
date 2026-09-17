@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.metadata
 import json
 import os
 import shutil
@@ -154,7 +155,9 @@ def test_cleanup_retry_failure_is_reported(
     monkeypatch.setattr(self_test_module, "_remove_sandbox", reject_cleanup)
 
     try:
-        code, report = self_test_report(version="0.6.0")
+        code, report = self_test_report(
+            version=importlib.metadata.version("git-fence")
+        )
     finally:
         if sandbox.exists():
             real_remove(sandbox)
@@ -290,7 +293,7 @@ def test_failure_skips_dependent_checks_sanitizes_path_and_cleans_up(
     )
     monkeypatch.setattr(self_test_module, "_run_command", fail_commit_preview)
 
-    code, report = self_test_report(version="0.6.0")
+    code, report = self_test_report(version=importlib.metadata.version("git-fence"))
 
     assert code == 1
     checks = {item["id"]: item for item in report["checks"]}
