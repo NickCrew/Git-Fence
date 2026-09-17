@@ -1,1 +1,0 @@
-"""Generated shell completion resources."""
