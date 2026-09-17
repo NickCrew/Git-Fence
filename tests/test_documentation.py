@@ -95,15 +95,18 @@ def test_readme_cli_examples_parse() -> None:
     block = readme.split("<!-- cli-examples:start -->", 1)[1].split(
         "<!-- cli-examples:end -->", 1
     )[0]
-    commands = [
-        line.strip()
-        for line in block.splitlines()
-        if line.strip().startswith("git fence ")
-    ]
+    commands = []
+    for line in block.splitlines():
+        command = line.strip()
+        if command.startswith("git fence "):
+            commands.append(shlex.split(command)[2:])
+        elif command.startswith("git-fence "):
+            commands.append(shlex.split(command)[1:])
 
+    assert commands
     parser = build_parser()
     for command in commands:
-        parser.parse_args(shlex.split(command)[2:])
+        parser.parse_args(command)
 
 
 @pytest.mark.unit
@@ -149,15 +152,19 @@ def test_repository_contains_only_git_fence_identity() -> None:
         "git" + " atomic",
         "git" + "atomic",
     )
-    skipped_parts = {".git", ".mypy_cache", ".pytest_cache", ".venv", "dist"}
     checked_paths = []
 
-    for path in ROOT.rglob("*"):
-        relative = path.relative_to(ROOT)
-        if not path.is_file() or any(part in skipped_parts for part in relative.parts):
+    result = subprocess.run(
+        ["git", "ls-files", "-z"],
+        cwd=ROOT,
+        capture_output=True,
+        check=True,
+    )
+    for raw_path in result.stdout.split(b"\0"):
+        if not raw_path:
             continue
-        if relative == Path(".glciconfig.toml"):
-            continue
+        relative = Path(raw_path.decode("utf-8"))
+        path = ROOT / relative
         lowered_path = relative.as_posix().lower()
         assert not any(token in lowered_path for token in forbidden), relative
         if path.suffix.lower() not in TEXT_SUFFIXES and path.name != "CODEOWNERS":

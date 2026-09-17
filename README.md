@@ -2,32 +2,56 @@
 
 # Git Fence
 
-Guarded Git operations for developers, scripts, and coding agents. `git-fence`
-isolates staging, checks shared repository state before mutations, and leaves native
-Git recovery paths intact. It shells out to the installed `git` binary and uses
-nothing outside the Python standard library.
+Git Fence gives developers, scripts, and coding agents a narrow, inspectable way
+to change a Git repository. Instead of letting automation assemble mutations from
+unbounded `git add`, `git commit`, `git merge`, and `git push` calls, it asks for
+the intended operation up front, checks the repository state, and fails closed
+when that state changes.
 
-Because the binary is named `git-fence`, Git dispatches it as a subcommand:
-`git fence commit` and `git-fence commit` are the same thing.
+The binary is `git-fence`. Git also dispatches it as `git fence`, so these are the
+same command:
 
-## Why
+```bash
+git-fence status
+git fence status
+```
 
-Git's index and refs are shared state. When developers, scripts, and coding agents
-use the same checkout, an ordinary `git add` plus `git commit` sequence can capture
-someone else's staged work. An interrupted run can also leave a partially staged
-index, a half-written ref, or a stale `index.lock`. `git-fence` puts an explicit
-safety boundary around each operation:
+Use the direct `git-fence` spelling when an agent harness blocks raw `git`
+processes before Git can dispatch a subcommand.
 
-- Staging happens in an isolated index, so unrelated staged content survives.
-- Refs are published with a compare-and-swap, so a concurrent commit fails loudly
-  rather than silently winning.
-- An interrupted transaction leaves a durable journal that `recover` can finish or
-  roll back.
-- `patch` takes an explicit file allowlist and refuses to stage anything outside it.
+## The problem it solves
+
+Git assumes one operator understands the whole checkout. Agents break that
+assumption quickly. One agent stages a file, another agent commits from the same
+index, and the resulting commit is valid Git containing the wrong work. A branch
+can also move between preview and execution, or an interrupted process can leave
+locks and partially reconciled state behind.
+
+Git Fence turns those ambient assumptions into explicit checks:
+
+| Risk | Git Fence behavior | Why it matters for agents |
+| --- | --- | --- |
+| Shared staging area | `commit` and `patch` prepare an isolated index from an explicit file allowlist. | Staged files outside that allowlist cannot leak into the agent's commit. |
+| Branch movement | Commit publication uses an exact compare-and-swap against the starting ref. | A concurrent commit is rejected instead of silently overwritten. |
+| Preview drift | Commit, patch, and no-fast-forward merge previews return a tree ID that execution can require with `--expect-tree`. | The executed tree can be pinned to the state that was reviewed. |
+| Unsafe repository state | Mutations reject active locks, recovery journals, unresolved conflicts, and incompatible Git operations. | Automation stops instead of guessing how to repair shared state. |
+| Interruption | Commit and patch maintain a durable recovery journal around publication. | A later process can inspect and verify recovery rather than deleting artifacts blindly. |
+| Machine parsing | Automation-facing commands emit versioned JSON with outcomes, blockers, and cleanup state. | Agents can branch on structured evidence instead of scraping prose. |
+
+Git Fence uses two safety models:
+
+- `commit` and `patch` are isolated-index transactions with durable recovery.
+- Push, fetch, sync, merge, rebase, stash, branch, and worktree commands run
+  native Git behind a shared preflight and transaction lock. Native conflict
+  state remains the recovery path for merge and rebase.
 
 ## Install
 
-From the project package registry with `uv`:
+First read the platform prerequisites and credential-safe private registry setup
+in [Getting started](docs/getting-started.md#install-by-platform). Do not put a
+GitLab token in the command or index URL.
+
+Then install from the project package registry with `uv`:
 
 ```bash
 uv tool install git-fence \
@@ -42,85 +66,284 @@ python -m pip install git-fence \
   --index-url "https://example.invalid"
 ```
 
-For prerequisites, credential-safe private registry access for either installer,
-and PATH setup, follow the platform instructions for [macOS, WSL, or native
-Windows](docs/getting-started.md#install-by-platform). Do not put a GitLab token in
-the command or index URL.
-
 From source:
 
 ```bash
-uv tool install .          # or: python -m pip install .
+uv tool install .
+# or
+python -m pip install .
 ```
 
-Requires Python 3.9 or newer and a `git` binary on PATH. `uv` installs a compatible
-Python when one is not already available. Releases publish to the GitLab package
-registry rather than Artifactory, which has no PyPI repository; see CONTRIBUTING.md.
+Git Fence requires Python 3.9 or newer and a `git` binary on `PATH`. It has no
+third-party Python runtime dependencies.
 
-## Use
+Verify the installed tool without touching the current repository:
+
+```bash
+git-fence --version
+git-fence doctor --json
+git-fence self-test --json
+```
+
+`self-test` creates and removes a disposable repository. It does not run network
+commands or inspect the repository where it was started.
+
+## Use Git Fence in an agent workflow
+
+The safest setup combines repository instructions, harness enforcement, and a
+separate worktree for each agent. Each layer solves a different problem.
+
+| Agent intent | Command |
+| --- | --- |
+| Commit complete files | `git-fence commit` |
+| Commit selected hunks | `git-fence patch` |
+| Fetch and fast-forward one branch | `git-fence sync` |
+| Fetch without integrating | `git-fence fetch` |
+| Merge or rebase deliberately | `git-fence merge` or `git-fence rebase` |
+| Publish a branch | `git-fence push` |
+| Create isolated agent checkouts | `git-fence worktree` |
+| Inspect installation and transaction state | `git-fence doctor`, `git-fence self-test`, and `git-fence status` |
+
+### 1. Give each agent its own worktree
+
+Separate worktrees isolate the working tree and active index. Git Fence still
+guards each mutation, but agents are no longer editing the same files by default.
+
+```bash
+git-fence worktree dir .worktrees
+git-fence worktree add feature/auth-expiry --base main
+```
+
+When the configured worktree directory is inside the repository, `worktree add`
+adds it to `.gitignore` if needed. Review that repository-file change separately.
+Run the agent inside the returned worktree path. Worktrees still share repository
+objects and refs, so branch movement and publication checks remain necessary.
+
+### 2. Put the Git policy in the repository
+
+Add guidance like this to the repository's AGENTS.md or equivalent agent
+instruction file:
+
+```markdown
+## Git safety
+
+- Use raw Git only for read-only inspection: `git status`, `git diff`, `git log`,
+  `git show`, `git rev-parse`, `git ls-files`, and `git branch --show-current`.
+- Never run raw Git commands that mutate the index, worktree, refs, remotes,
+  stashes, tags, or worktrees. This includes `git add`, `git commit`, `git reset`,
+  `git checkout`, `git switch`, `git merge`, `git rebase`, `git stash`,
+  `git push`, `git fetch`, `git pull`, `git branch`, and `git worktree`.
+- Use `git-fence` for every supported mutation. Use the direct executable when
+  the command harness blocks raw `git` processes.
+- If Git Fence does not support the required mutation, stop and ask for approval.
+  Never fall back to a raw mutating Git command silently.
+- Before committing, run `git-fence commit --dry-run --json` with the exact
+  message and explicit file paths. Review `blockers`, `intended_paths`,
+  `prepared_tree`, and `diff_sha256`.
+- Execute with the same message and paths plus `--expect-tree <prepared_tree>`.
+  Never use `.`, a directory, or an unreviewed glob as the file set.
+- Use `git-fence patch` with an explicit diff file and path allowlist when a file
+  contains changes from more than one task.
+- Do not push unless the user explicitly authorizes it. Preview with
+  `git-fence push --dry-run --json` before execution.
+- If Git Fence reports `recovery_required` or `attention_required`, stop and
+  inspect `git-fence status --json` and `git-fence lock status --json`.
+```
+
+Instruction files guide cooperative agents. They are not a security boundary.
+
+### 3. Enforce the same rule in the harness
+
+A process with unrestricted shell access can still call `/usr/bin/git` directly.
+Git Fence cannot prevent that from inside the repository. To require its use,
+enforce the rule in the agent harness, the runner that decides which processes
+the agent may launch:
+
+1. Auto-allow the exact read-only Git forms listed above.
+2. Auto-allow `git-fence` inspection and `--dry-run` commands.
+3. Allow or require approval for `git-fence` mutations according to your policy.
+4. Deny raw Git subcommands that can mutate state, even when they follow global
+   options such as `git -C <path>` or `git -c <key=value>`.
+5. Withhold push credentials from agents that do not need publication authority.
+
+The decision is conceptually simple:
+
+```text
+if executable is git-fence:
+    apply the policy for that Git Fence operation
+else if executable is git and argv is an exact approved read-only form:
+    allow it
+else if executable is git:
+    deny it and direct the agent to git-fence
+```
+
+Prefer an exact argument-aware allowlist with default deny over a single shell
+regex. A raw Git denylist is defense in depth, not the primary control. It should
+cover at least `add`, `am`, `apply`, `branch` mutations,
+`checkout`, `cherry-pick`, `clean`, `commit`, `fetch`, `merge`, `mv`, `pull`,
+`push`, `rebase`, `reset`, `restore`, `revert`, `rm`, `stash`, `switch`, `tag`,
+`update-ref`, and `worktree`.
+
+Do not replace the real `git` executable on `PATH` with a blocking shim. Git Fence
+uses the installed Git binary internally. Git aliases and hooks are also
+insufficient enforcement: aliases cannot replace built-in commands, and hooks do
+not cover every mutation or prevent bypass.
+
+### 4. Preview, pin, and execute a commit
+
+The agent names the complete files that belong in one commit. The preview changes
+no refs, index entries, or working files. This example uses Bash on macOS or WSL;
+native Windows users can follow the PowerShell flow in
+[Getting started](docs/getting-started.md#native-windows).
+
+```bash
+mkdir -p "$HOME/tmp"
+
+git-fence commit \
+  "fix(auth): reject expired device codes" \
+  src/auth.py tests/test_auth.py \
+  --dry-run --json > "$HOME/tmp/git-fence-preview.json"
+
+python -m json.tool "$HOME/tmp/git-fence-preview.json"
+
+prepared_tree=$(
+  python -c \
+    'import json,sys; print(json.load(open(sys.argv[1]))["prepared_tree"])' \
+    "$HOME/tmp/git-fence-preview.json"
+)
+
+git-fence commit \
+  "fix(auth): reject expired device codes" \
+  src/auth.py tests/test_auth.py \
+  --expect-tree "$prepared_tree" --json
+```
+
+The JSON preview excludes file content. Run the separate content preview only
+when the output channel is safe for source code and secrets:
+
+```bash
+git-fence commit \
+  "fix(auth): reject expired device codes" \
+  src/auth.py tests/test_auth.py \
+  --dry-run --show-diff
+```
+
+After execution, verify the repository:
+
+```bash
+git status --short
+git log -1 --oneline
+git-fence status --json
+```
+
+### 5. Commit selected hunks without staging the whole file
+
+First prepare a patch containing only the intended hunks. An interactive diff
+editor, or `git diff` followed by a deliberate edit, can do this. Inspect the
+patch itself before giving Git Fence both the patch and the only path it may
+affect:
+
+```bash
+git diff -- src/auth.py > "$HOME/tmp/auth-expiry.diff"
+$EDITOR "$HOME/tmp/auth-expiry.diff"
+
+git-fence patch \
+  "refactor(auth): extract expiry check" \
+  src/auth.py \
+  --diff "$HOME/tmp/auth-expiry.diff" \
+  --dry-run --json > "$HOME/tmp/git-fence-patch-preview.json"
+
+python -m json.tool "$HOME/tmp/git-fence-patch-preview.json"
+
+prepared_tree=$(
+  python -c \
+    'import json,sys; print(json.load(open(sys.argv[1]))["prepared_tree"])' \
+    "$HOME/tmp/git-fence-patch-preview.json"
+)
+
+git-fence patch \
+  "refactor(auth): extract expiry check" \
+  src/auth.py \
+  --diff "$HOME/tmp/auth-expiry.diff" \
+  --expect-tree "$prepared_tree" --json
+```
+
+Deleting unrelated hunks from the patch is what makes this a partial-file
+commit. The path allowlist alone does not choose hunks for you.
+
+### 6. Preview publication separately
+
+Committing and publishing are separate authority boundaries. A commit does not
+imply permission to push.
+
+```bash
+git-fence push origin feature/auth-expiry --dry-run --json
+git-fence push origin feature/auth-expiry
+```
+
+Push dry runs may contact the remote. Git Fence rejects deletion and wildcard
+refspecs, rejects unconditional force, and applies local protected-branch checks.
+Server-side branch protection remains authoritative.
+
+## What Git Fence does not do
+
+Git Fence narrows Git mutations. It does not:
+
+- infer which changes belong to a task;
+- stop an unrestricted process from bypassing it with raw Git;
+- coordinate simultaneous edits to working files;
+- turn merge or rebase conflict resolution into an isolated transaction;
+- make hooks, signing, the network, or a remote server atomic; or
+- grant an agent permission to commit, rewrite history, delete work, or push.
+
+Use worktrees to isolate editing, harness policy to restrict commands, branch
+protection to constrain the remote, and Git Fence to make each permitted Git
+mutation explicit and inspectable.
+
+## Syntax quick reference
+
+These commands do not mutate the current repository: they are dry-run previews,
+diagnostics, or status checks. They show the available command shapes, but they
+do not replace the review and `--expect-tree` flow above. In a harness that
+blocks raw Git, use the direct `git-fence` executable as shown here.
 
 <!-- cli-examples:start -->
 ```bash
-git fence commit "fix(auth): reject expired device codes" src/auth.py tests/test_auth.py
-git fence commit "fix(auth): reject expired device codes" src/auth.py --dry-run --show-diff
-git fence patch  "refactor(auth): extract validator" --diff ~/tmp/hunks.diff src/auth.py
-git fence doctor --json
-git fence self-test --json
-git fence status --json
-git fence push origin feature/branch
-git fence sync origin main --dry-run --json
-git fence fetch origin --prune
-git fence merge origin/main --ff-only
-git fence merge feature/topic --no-ff --dry-run --json
-git fence rebase origin/main --dry-run --json
-git fence branch create feature/next
-git fence stash save "wip: parser"
+git-fence commit "fix(auth): reject expired device codes" src/auth.py tests/test_auth.py --dry-run --json
+git-fence commit "fix(auth): reject expired device codes" src/auth.py --dry-run --show-diff
+git-fence patch "refactor(auth): extract validator" --diff ~/tmp/hunks.diff src/auth.py --dry-run --json
+git-fence doctor --json
+git-fence self-test --json
+git-fence status --json
+git-fence push origin feature/branch --dry-run --json
+git-fence sync origin main --dry-run --json
+git-fence fetch origin --prune --dry-run --json
+git-fence merge origin/main --ff-only --dry-run --json
+git-fence merge feature/topic --no-ff --dry-run --json
+git-fence rebase origin/main --dry-run --json
+git-fence branch create feature/next --dry-run --json
+git-fence stash save "wip: parser" --dry-run --json
 ```
 <!-- cli-examples:end -->
 
-`commit` takes whole files. `patch` takes a diff and an allowlist, so a file holding
-two unrelated changes can be split across two commits. Mutating commands provide
-`--dry-run` and `--json`; inspection commands provide JSON where structured output
-is useful. Commit and patch dry runs return a prepared tree ID without file content.
-Add `--show-diff` to explicitly print the bounded native diff, then pass the returned
-tree to execution with `--expect-tree` if the commit must match the reviewed state.
-Diff output can contain secrets and cannot be combined with `--json`. Hooks and
-signing run only during execution, so they can still reject a reviewed preview.
-Rebase is a guarded native Git operation, not an isolated-index
-transaction. It refuses protected branches and requires confirmation before it
-rewrites commits found on local remote-tracking refs.
-Merge remains fast-forward-only unless `--no-ff` is explicit. A no-fast-forward
-preview pins both parents and returns the exact result tree when Git predicts no
-conflicts. If Git stops on conflicts, resolve and stage them before continuing,
-or use the confirmed abort path to restore the original state.
-
-`doctor` is read-only and checks Python, Git, command dispatch, and repository
-transaction state. `self-test` creates a disposable repository and exercises the
-installed commit, lock, fast-forward, and merge-commit paths. It does not run
-network commands or touch the repository where it was started. Static Bash, Zsh,
-and PowerShell scripts are available through `git fence completion SHELL`; setup
-and lifecycle instructions are in [Getting started](docs/getting-started.md).
-
-`sync` closes the gap between a separate fetch and fast-forward. It holds one
-shared lock, fetches one named branch without tags, rechecks local state, and
-advances the current branch only when the fetched commit is a fast-forward.
-
-## Documentation
-
-Start with the [documentation index](docs/README.md). It routes readers to the
-quick start, command reference, safety and recovery model, common workflows,
-configuration, architecture, automation contract, Python API, and contributor guide.
+The [command reference](docs/command-reference.md) covers every option. The
+[workflows guide](docs/workflows.md) covers merge, rebase, stash, branch, and
+worktree operations. The [automation contract](docs/automation.md) documents
+JSON fields and outcomes.
 
 ## Recovery
 
 ```bash
-git fence status          # transaction lock and journal state
-git fence lock recover --confirm
-git fence lock break --confirm   # only a confirmed stale lock
+git-fence status
+git-fence lock status --json
+git-fence lock recover --confirm
+git-fence lock break --confirm   # only a confirmed stale lock
 ```
 
-Recovery never removes Git's own `index.lock`. If a run reports `recovery_required`,
-stop making commits and inspect the journal before continuing.
+Recovery never removes Git's own `index.lock` unless ownership can be proven. If
+a run reports `recovery_required`, stop making commits and inspect the journal
+before continuing. See [Safety and recovery](docs/safety-and-recovery.md) for the
+full recovery contract.
 
 ## Upgrade boundary
 
@@ -130,17 +353,18 @@ artifact names. Before upgrading, finish or recover every active transaction,
 stop older processes, and uninstall the earlier package. Do not run both versions
 against the same repository because they do not share a transaction lock.
 
-## Tests
+## Development
 
 ```bash
-mise run test
+mise run check
 ```
 
-The mise test and build tasks install their pinned dependencies automatically.
+The full gate runs generated-document checks, Markdown link checks, the test
+suite, a clean package build, an installed-wheel smoke test, and
+`git diff --check`. Without mise, install the development extra and run pytest
+directly:
 
-Without mise, run `pip install --editable ".[dev]"` then `python -m pytest`.
-
-The suite shells out to a real `git` binary and needs `ps` (`procps` on slim
-container images). The SIGKILL recovery tests read a hook's process group, and
-without `ps` they fail on an unrelated parse error rather than on the behavior
-they cover.
+```bash
+python -m pip install --editable ".[dev]"
+python -m pytest
+```
