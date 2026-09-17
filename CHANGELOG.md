@@ -7,6 +7,41 @@ hand.
 
 <!-- version list -->
 
+## v0.7.0 (2026-09-17)
+
+### Bug Fixes
+
+- **self-test**: Remove read-only Windows objects
+  ([`2e76725`](https://github.com/NickCrew/git-fence/-/commit/2e76725d3e16721f775926d48a09d89c5d63461d))
+
+### Documentation
+
+- **brand**: Rename artwork to Git Fence
+  ([`773f13e`](https://github.com/NickCrew/git-fence/-/commit/773f13e341993a4ea3e63e8c3c27787cbd9c7947))
+
+- **readme**: Explain agent workflow
+  ([`4a2e3af`](https://github.com/NickCrew/git-fence/-/commit/4a2e3affaebfee39d2fb417e1d20a4f70a8e25ab))
+
+- **roadmap**: Record v0.6.0 release qualification
+  ([`92ec461`](https://github.com/NickCrew/git-fence/-/commit/92ec461af66f8a695a624404e097fa96911ec33c))
+
+### Features
+
+- Rename app to Git Fence
+  ([`1f35b6c`](https://github.com/NickCrew/git-fence/-/commit/1f35b6c47e0542824119d75d16c71a0a5abdc04d))
+
+- **cli**: Add installed behavioral self-test
+  ([`33ef821`](https://github.com/NickCrew/git-fence/-/commit/33ef8217eb3532afc22fd6325535031d7e6f1ef5))
+
+- **merge**: Add guarded merge commits
+  ([`2050ed1`](https://github.com/NickCrew/git-fence/-/commit/2050ed162fbd0c49c4c9d000c6e10945669afad0))
+
+### Refactoring
+
+- Remove retired package paths
+  ([`2e41c64`](https://github.com/NickCrew/git-fence/-/commit/2e41c64fa22ad82f3df8ba6a897d933151baa8cb))
+
+
 ## v0.6.0 (2026-09-16)
 
 ### Continuous Integration
