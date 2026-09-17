@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from git_atomic.worktree import (
+from git_fence.worktree import (
     worktree_add,
     worktree_clear_base_dir,
     worktree_discover,
@@ -96,11 +96,11 @@ class TestGitWorktree:
         assert worktree_set_base_dir(str(target), repo, dry_run=True)[0] == 0
         assert not target.exists()
         assert subprocess.run(
-            ["git", "config", "--get", "cortex.worktreeDir"], cwd=repo
+            ["git", "config", "--get", "fence.worktreeDir"], cwd=repo
         ).returncode != 0
 
         assert worktree_set_base_dir(str(target), cwd=repo)[0] == 0
         assert target.is_dir()
         assert worktree_clear_base_dir(repo, dry_run=True)[0] == 0
-        assert _git("config", "--get", "cortex.worktreeDir", cwd=repo)
+        assert _git("config", "--get", "fence.worktreeDir", cwd=repo)
         assert worktree_clear_base_dir(cwd=repo)[0] == 0

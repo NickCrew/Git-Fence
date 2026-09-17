@@ -7,7 +7,7 @@ versions instead of guessing.
 ## Environment diagnostics
 
 ```bash
-git atomic doctor --json
+git fence doctor --json
 ```
 
 Doctor returns all checks in a fixed order. Repository checks remain present with
@@ -17,20 +17,20 @@ status `skipped` when the command runs outside a repository. A warning produces
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "operation": "doctor",
   "outcome": "healthy",
   "exit_code": 0,
   "checks": [
     {
-      "id": "runtime.git_atomic_version",
+      "id": "runtime.git_fence_version",
       "status": "pass",
-      "summary": "git-atomic 0.6.0",
+      "summary": "git-fence 0.6.0",
       "detail": "",
       "recommendation": ""
     }
   ],
-  "recommended_action": "git atomic status --json"
+  "recommended_action": "git fence status --json"
 }
 ```
 
@@ -40,7 +40,7 @@ diagnosis and may become more specific without a schema change.
 ## Behavioral self-test
 
 ```bash
-git atomic self-test --json
+git fence self-test --json
 ```
 
 Self-test creates a disposable repository and invokes the installed CLI through
@@ -55,7 +55,7 @@ whether final cleanup succeeded.
 
 ```json
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "operation": "self-test",
   "outcome": "passed",
   "exit_code": 0,
@@ -84,7 +84,7 @@ conflict recovery, or repository-specific configuration.
 ## Repository status
 
 ```bash
-git atomic status --json
+git fence status --json
 ```
 
 Representative shape:
@@ -100,11 +100,11 @@ Representative shape:
   "head": "0123456789abcdef",
   "head_ref": "refs/heads/main",
   "lock": {
-    "path": "/repo/.git/index.cortex.lock",
+    "path": "/repo/.git/index.git-fence.lock",
     "present": false
   },
   "recovery": {
-    "path": "/repo/.git/index.cortex-transaction.json",
+    "path": "/repo/.git/index.git-fence-transaction.json",
     "present": false
   },
   "repository_root": "/repo",
@@ -127,7 +127,7 @@ diagnostic values.
 ## Commit preview
 
 ```bash
-git atomic commit "fix(parser): reject empty input" src/parser.py \
+git fence commit "fix(parser): reject empty input" src/parser.py \
   --dry-run --json
 ```
 
@@ -283,11 +283,11 @@ must not be parsed by automation.
 This example requires `jq` and refuses to proceed when cleanup is incomplete:
 
 ```bash
-status_json=$(git atomic status --json) || exit $?
+status_json=$(git fence status --json) || exit $?
 cleanup_complete=$(printf '%s\n' "$status_json" | jq -r '.cleanup_complete')
 
 if [ "$cleanup_complete" != "true" ]; then
-  printf '%s\n' "git-atomic recovery is required" >&2
+  printf '%s\n' "git-fence recovery is required" >&2
   exit 2
 fi
 ```

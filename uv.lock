@@ -28,7 +28,7 @@ wheels = [
 ]
 
 [[package]]
-name = "git-atomic"
+name = "git-fence"
 version = "0.6.0"
 source = { editable = "." }
 

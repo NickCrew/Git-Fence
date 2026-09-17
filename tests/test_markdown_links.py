@@ -17,7 +17,7 @@ CHECKER = ROOT / "scripts" / "check_markdown_links.py"
 
 
 def _load_checker() -> ModuleType:
-    module_name = "git_atomic_markdown_link_checker_tests"
+    module_name = "git_fence_markdown_link_checker_tests"
     existing = sys.modules.get(module_name)
     if existing is not None:
         return existing
@@ -51,7 +51,7 @@ def test_accepts_local_targets_and_github_style_fragments(tmp_path: Path) -> Non
             "README.md": (
                 "[guide](docs/guide.md#install--run)\n"
                 "[again](docs/guide.md#repeat-1)\n"
-                "[code](docs/guide.md#git-atomic-status)\n"
+                "[code](docs/guide.md#git-fence-status)\n"
                 "[same](#overview)\n"
                 "[reference][details]\n"
                 "[details]: docs/guide.md#named-anchor\n"
@@ -61,7 +61,7 @@ def test_accepts_local_targets_and_github_style_fragments(tmp_path: Path) -> Non
                 "# Install & Run!\n"
                 "## Repeat\n"
                 "## Repeat\n"
-                "## `git atomic status`\n"
+                "## `git fence status`\n"
                 '<a id="named-anchor"></a>\n'
             ),
         },

@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from git_atomic.branch import git_branch_create, git_branch_switch
-from git_atomic.transaction import resolve_active_index, transaction_journal_path
+from git_fence.branch import git_branch_create, git_branch_switch
+from git_fence.transaction import resolve_active_index, transaction_journal_path
 
 
 def _git(*args: str, cwd: Path) -> str:

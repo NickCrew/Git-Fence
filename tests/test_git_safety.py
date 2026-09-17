@@ -7,8 +7,8 @@ from pathlib import Path
 
 import pytest
 
-from git_atomic.safety import guarded_git_mutation, mutation_preflight
-from git_atomic.transaction import cortex_lock_path, resolve_active_index
+from git_fence.safety import guarded_git_mutation, mutation_preflight
+from git_fence.transaction import transaction_lock_path, resolve_active_index
 
 
 def _git(
@@ -84,4 +84,4 @@ class TestMutationSafety:
             ["branch", "feature"], repo
         )
         assert code == 0
-        assert not cortex_lock_path(active_index).exists()
+        assert not transaction_lock_path(active_index).exists()

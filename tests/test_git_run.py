@@ -1,4 +1,4 @@
-"""Unit tests for git_atomic.run."""
+"""Unit tests for git_fence.run."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 import pytest
 
-from git_atomic.run import (
+from git_fence.run import (
     check_dirty_tree,
     get_current_branch,
     get_tracking_remote,
@@ -16,7 +16,7 @@ from git_atomic.run import (
     run_git,
 )
 
-_MOD = "git_atomic.run"
+_MOD = "git_fence.run"
 
 
 @pytest.mark.unit
@@ -55,12 +55,12 @@ class TestRunGit:
         code, _out, _err = run_git(
             ["status"],
             Path("/repo"),
-            env={"GIT_INDEX_FILE": "/tmp/isolated-index", "CORTEX_TEST": "1"},
+            env={"GIT_INDEX_FILE": "/tmp/isolated-index", "TRANSACTION_TEST": "1"},
         )
         assert code == 0
         passed_env = mock_sub.call_args.kwargs["env"]
         assert passed_env["GIT_INDEX_FILE"] == "/tmp/isolated-index"
-        assert passed_env["CORTEX_TEST"] == "1"
+        assert passed_env["TRANSACTION_TEST"] == "1"
         assert "PATH" in passed_env
 
 

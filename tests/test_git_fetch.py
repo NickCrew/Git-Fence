@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from git_atomic.fetch import git_fetch
+from git_fence.fetch import git_fetch
 
 
 def _git(*args: str, cwd: Path) -> str:

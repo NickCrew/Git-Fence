@@ -9,13 +9,13 @@ that can discard work carry an explicit warning.
 
    ```bash
    git status --short
-   git atomic status
+   git fence status
    ```
 
 2. Preview bounded metadata for the intended file set:
 
    ```bash
-   git atomic commit "fix(parser): reject empty input" \
+   git fence commit "fix(parser): reject empty input" \
      src/parser.py tests/test_parser.py --dry-run --json
    ```
 
@@ -23,7 +23,7 @@ that can discard work carry an explicit warning.
    digest, but never includes file content. To inspect the native diff explicitly:
 
    ```bash
-   git atomic commit "fix(parser): reject empty input" \
+   git fence commit "fix(parser): reject empty input" \
      src/parser.py tests/test_parser.py --dry-run --show-diff
    ```
 
@@ -33,7 +33,7 @@ that can discard work carry an explicit warning.
    pass the `prepared_tree` value returned by JSON:
 
    ```bash
-   git atomic commit "fix(parser): reject empty input" \
+   git fence commit "fix(parser): reject empty input" \
      src/parser.py tests/test_parser.py --expect-tree <prepared-tree-id>
    ```
 
@@ -59,7 +59,7 @@ that can discard work carry an explicit warning.
 3. Preview against the file allowlist:
 
    ```bash
-   git atomic patch "refactor(parser): extract tokenizer" \
+   git fence patch "refactor(parser): extract tokenizer" \
      src/parser.py --diff "$HOME/tmp/change.diff" --dry-run --json
    ```
 
@@ -90,14 +90,14 @@ unstage those entries deliberately before continuing.
 3. Preview, then push through the wrapper:
 
    ```bash
-   git atomic push --dry-run --json
-   git atomic push
+   git fence push --dry-run --json
+   git fence push
    ```
 
 For a new branch, configure its upstream through the wrapper:
 
 ```bash
-git atomic push --set-upstream origin feature/example
+git fence push --set-upstream origin feature/example
 ```
 
 `--force` is rejected. `--force-with-lease` is available for non-protected
@@ -109,14 +109,14 @@ Use `sync` to fetch one remote branch and fast-forward the current branch while
 holding one shared lock:
 
 ```bash
-git atomic sync origin main --dry-run --json
-git atomic sync origin main
+git fence sync origin main --dry-run --json
+git fence sync origin main
 ```
 
 Omit both names when the current branch has one configured upstream:
 
 ```bash
-git atomic sync
+git fence sync
 ```
 
 Dry-run contacts the remote and checks whether the fetch would succeed, but it
@@ -134,10 +134,10 @@ have updated the named remote-tracking ref, but it leaves HEAD unchanged.
 Fetch remote state under the shared lock, preview the merge, then fast-forward:
 
 ```bash
-git atomic fetch origin --prune --dry-run --json
-git atomic fetch origin --prune
-git atomic merge origin/main --ff-only --dry-run --json
-git atomic merge origin/main --ff-only
+git fence fetch origin --prune --dry-run --json
+git fence fetch origin --prune
+git fence merge origin/main --ff-only --dry-run --json
+git fence merge origin/main --ff-only
 ```
 
 The default fast-forward merge requires a clean working tree and rejects
@@ -150,8 +150,8 @@ not possible.
 Use `--no-ff` only when the merge commit itself is part of the intended history:
 
 ```bash
-git atomic merge feature/topic --no-ff --dry-run --json
-git atomic merge feature/topic --no-ff --expect-tree <merge-tree-id>
+git fence merge feature/topic --no-ff --dry-run --json
+git fence merge feature/topic --no-ff --expect-tree <merge-tree-id>
 ```
 
 The JSON preview resolves the current HEAD, target commit, and merge base. When
@@ -169,14 +169,14 @@ continuing:
 
 ```bash
 git add path/to/resolved-file
-git atomic merge --continue
+git fence merge --continue
 ```
 
 To restore the pre-merge state instead:
 
 ```bash
-git atomic merge --abort --dry-run
-git atomic merge --abort --confirm
+git fence merge --abort --dry-run
+git fence merge --abort --confirm
 ```
 
 The wrapper does not choose a resolution. Git's native merge state remains the
@@ -187,8 +187,8 @@ recovery record until continue or abort completes.
 Preview the exact refs and candidate commits before rewriting history:
 
 ```bash
-git atomic rebase origin/main --dry-run --json
-git atomic rebase origin/main
+git fence rebase origin/main --dry-run --json
+git fence rebase origin/main
 ```
 
 The command requires a clean working tree and an attached, non-protected branch.
@@ -199,8 +199,8 @@ remote-tracking ref, inspect the preview before confirming the rewrite. Fetch fi
 when the decision needs current remote state:
 
 ```bash
-git atomic rebase origin/main --dry-run --json
-git atomic rebase origin/main --confirm-rewrite-published
+git fence rebase origin/main --dry-run --json
+git fence rebase origin/main --confirm-rewrite-published
 ```
 
 A preview describes the planned graph change but cannot prove that replay will be
@@ -209,14 +209,14 @@ continue:
 
 ```bash
 git add path/to/resolved-file
-git atomic rebase --continue
+git fence rebase --continue
 ```
 
 To restore the original branch and HEAD instead:
 
 ```bash
-git atomic rebase --abort --dry-run
-git atomic rebase --abort --confirm
+git fence rebase --abort --dry-run
+git fence rebase --abort --confirm
 ```
 
 Skip, quit, interactive editing, autosquash, exec hooks, `--onto`, and
@@ -225,22 +225,22 @@ Skip, quit, interactive editing, autosquash, exec hooks, `--onto`, and
 ## Save and restore work
 
 ```bash
-git atomic stash save "wip: parser"
-git atomic stash list
-git atomic stash apply 0
+git fence stash save "wip: parser"
+git fence stash list
+git fence stash apply 0
 ```
 
 `apply` keeps the stash. Verify the restored files before deleting it:
 
 ```bash
 git status --short
-git atomic stash drop 0 --confirm
+git fence stash drop 0 --confirm
 ```
 
 ## Create a branch without leaving the current branch
 
 ```bash
-git atomic branch create feature/parser --from main
+git fence branch create feature/parser --from main
 git branch --list feature/parser
 ```
 
@@ -248,8 +248,8 @@ The command creates the ref but does not switch to it. Use a worktree when both
 branches need to remain available:
 
 ```bash
-git atomic worktree add feature/parser --base main
-git atomic worktree list
+git fence worktree add feature/parser --base main
+git fence worktree list
 ```
 
 ## Choose a worktree directory
@@ -257,11 +257,11 @@ git atomic worktree list
 Store linked worktrees below `.worktrees`:
 
 ```bash
-git atomic worktree dir .worktrees
-git atomic worktree add feature/parser
+git fence worktree dir .worktrees
+git fence worktree add feature/parser
 ```
 
-The command creates `.worktrees` and records `cortex.worktreeDir` in local Git
+The command creates `.worktrees` and records `fence.worktreeDir` in local Git
 configuration. When the base is inside the repository, `worktree add` also adds
 the base directory to `.gitignore` if needed.
 
@@ -270,10 +270,10 @@ the base directory to `.gitignore` if needed.
 Inspect before removal:
 
 ```bash
-git atomic worktree list
+git fence worktree list
 git -C .worktrees/feature/parser status --short
-git atomic worktree remove feature/parser --dry-run --json
-git atomic worktree remove feature/parser
+git fence worktree remove feature/parser --dry-run --json
+git fence worktree remove feature/parser
 ```
 
 > **Warning**: `worktree remove --force --confirm` can discard changes in the
@@ -282,6 +282,6 @@ git atomic worktree remove feature/parser
 Preview stale administrative records before pruning:
 
 ```bash
-git atomic worktree prune --dry-run --verbose
-git atomic worktree prune --verbose
+git fence worktree prune --dry-run --verbose
+git fence worktree prune --verbose
 ```

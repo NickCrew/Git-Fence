@@ -1,9 +1,9 @@
-"""Unit tests for git_atomic.validate."""
+"""Unit tests for git_fence.validate."""
 from __future__ import annotations
 
 import pytest
 
-from git_atomic.validate import check_atomicity, validate_commit_message
+from git_fence.validate import check_atomicity, validate_commit_message
 
 
 @pytest.mark.unit

@@ -53,15 +53,14 @@ binary.
 
 ## Boundaries
 
-**Do not rename the on-disk lock and journal files.** `.cortex.lock`,
-`.cortex-transaction.json`, and the `{index}.cortex-` temp prefix are how a
-concurrent transaction is detected. This tool was extracted from Cortex, which
-still ships the same implementation, so a machine running both against one
-repository depends on those names matching. Renaming them disables mutual
-exclusion silently, with no error and no failing test.
+**Do not rename the on-disk lock and journal files after launch.**
+`.git-fence.lock`, `.git-fence-transaction.json`, and the
+`{index}.git-fence-` temp prefix form Git Fence's mutual-exclusion and recovery
+protocol. A later rename would let different releases mutate the same active
+index without seeing each other.
 
-Internal symbols still carrying the old name (`CortexLockPayload`,
-`acquire_cortex_lock`) are cosmetic and safe to rename. The on-disk names are not.
+Internal implementation symbols are not part of that protocol. Keep them neutral
+and descriptive so the product name does not leak into transaction mechanics.
 
 **Keep the standard library as the only runtime dependency.** The tool runs during
 Git operations, including recovery from a broken state. Every added dependency is

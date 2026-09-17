@@ -18,7 +18,12 @@ run = "uv run python -m pytest"
 [tasks.build]
 description = "Build the wheel and sdist"
 depends = ["install"]
-run = "uv build"
+run = "rm -rf dist && uv build"
+
+[tasks.package-smoke]
+description = "Verify the built distributions in a disposable environment"
+depends = ["build"]
+run = "uv run python scripts/smoke_built_package.py"
 
 [tasks.docs-check]
 description = "Verify generated documentation and Markdown links"
@@ -31,7 +36,7 @@ uv run python scripts/check_markdown_links.py
 
 [tasks.check]
 description = "Full local pre-merge gate"
-depends = ["test", "build", "docs-check"]
+depends = ["test", "package-smoke", "docs-check"]
 run = "git diff --check"
 
 [tasks.ci]

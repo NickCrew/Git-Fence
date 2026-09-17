@@ -1,4 +1,4 @@
-"""Tests for the separately packaged git-atomic command surface."""
+"""Tests for the separately packaged git-fence command surface."""
 
 from __future__ import annotations
 
@@ -11,10 +11,10 @@ from pathlib import Path
 
 import pytest
 
-from git_atomic.standalone_cli import build_parser, main
-from git_atomic.transaction import (
-    acquire_cortex_lock,
-    release_cortex_lock,
+from git_fence.standalone_cli import build_parser, main
+from git_fence.transaction import (
+    acquire_transaction_lock,
+    release_transaction_lock,
     resolve_active_index,
 )
 
@@ -22,7 +22,7 @@ from git_atomic.transaction import (
 @pytest.mark.integration
 def test_git_dispatch_reaches_installed_cli_help() -> None:
     scripts_directory = Path(sysconfig.get_path("scripts"))
-    installed_cli = shutil.which("git-atomic", path=str(scripts_directory))
+    installed_cli = shutil.which("git-fence", path=str(scripts_directory))
     assert installed_cli is not None
     environment = os.environ.copy()
     environment["PATH"] = os.pathsep.join(
@@ -30,7 +30,7 @@ def test_git_dispatch_reaches_installed_cli_help() -> None:
     )
 
     result = subprocess.run(
-        ["git", "atomic", "-h"],
+        ["git", "fence", "-h"],
         capture_output=True,
         check=False,
         env=environment,
@@ -38,7 +38,7 @@ def test_git_dispatch_reaches_installed_cli_help() -> None:
     )
 
     assert result.returncode == 0, result.stderr
-    assert "usage: git-atomic" in result.stdout
+    assert "usage: git-fence" in result.stdout
     assert "Commit complete intended files" in result.stdout
     assert "Fetch under the shared transaction lock" in result.stdout
     assert "Run as if started in PATH" in result.stdout
@@ -49,7 +49,7 @@ def test_git_dispatch_applies_crlf_diff_file_through_installed_cli(
     tmp_path: Path,
 ) -> None:
     scripts_directory = Path(sysconfig.get_path("scripts"))
-    installed_cli = shutil.which("git-atomic", path=str(scripts_directory))
+    installed_cli = shutil.which("git-fence", path=str(scripts_directory))
     assert installed_cli is not None
     environment = os.environ.copy()
     environment["PATH"] = os.pathsep.join(
@@ -96,7 +96,7 @@ def test_git_dispatch_applies_crlf_diff_file_through_installed_cli(
     result = subprocess.run(
         [
             "git",
-            "atomic",
+            "fence",
             "patch",
             "fix: canonical cli patch",
             "file.txt",
@@ -156,7 +156,7 @@ class TestStandaloneParser:
 
         assert "Remote name; defaults to the tracking remote" in help_text
         assert "Unconditional force is rejected" in help_text
-        assert "git atomic push --set-upstream origin feature/example" in help_text
+        assert "git fence push --set-upstream origin feature/example" in help_text
 
     def test_stash_list_json_returns_structured_entries(
         self,
@@ -572,7 +572,7 @@ class TestStandaloneParser:
         subprocess.run(["git", "init", "-q"], cwd=tmp_path, check=True)
         active_index, error = resolve_active_index(tmp_path)
         assert error is None and active_index is not None
-        lock, lock_error = acquire_cortex_lock(
+        lock, lock_error = acquire_transaction_lock(
             repo_root=tmp_path, active_index=active_index
         )
         assert lock_error is None and lock is not None
@@ -580,7 +580,7 @@ class TestStandaloneParser:
         try:
             code = main(["lock", "break", "--dry-run", "--json"])
         finally:
-            release_cortex_lock(lock)
+            release_transaction_lock(lock)
 
         assert code == 1
         result = json.loads(capsys.readouterr().out)

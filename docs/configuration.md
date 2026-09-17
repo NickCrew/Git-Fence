@@ -1,11 +1,11 @@
 # Configuration
 
-`git-atomic` reads Git configuration rather than maintaining a separate global
+`git-fence` reads Git configuration rather than maintaining a separate global
 configuration file.
 
 ## Tracking remotes
 
-`git atomic push` resolves an omitted remote from:
+`git fence push` resolves an omitted remote from:
 
 ```text
 branch.<current-branch>.remote
@@ -26,8 +26,8 @@ The local force-push and rebase guards default to `main` and `master`. Configure
 one or more case-sensitive shell patterns in local Git configuration:
 
 ```bash
-git config --add git-atomic.protectedBranches main
-git config --add git-atomic.protectedBranches 'release/*'
+git config --add fence.protectedBranches main
+git config --add fence.protectedBranches 'release/*'
 ```
 
 Configured values replace the defaults, so include every pattern the local guard
@@ -39,15 +39,15 @@ Server-side protected branch rules remain authoritative.
 The local repository key is:
 
 ```text
-cortex.worktreeDir
+fence.worktreeDir
 ```
 
 Set, inspect, or clear it through the CLI:
 
 ```bash
-git atomic worktree dir .worktrees
-git atomic worktree dir
-git atomic worktree dir --clear
+git fence worktree dir .worktrees
+git fence worktree dir
+git fence worktree dir --clear
 ```
 
 Relative values resolve from the repository root. Without a setting, the CLI uses
@@ -58,7 +58,7 @@ Relative values resolve from the repository root. Without a setting, the CLI use
 
 Git determines the active index. A caller that sets `GIT_INDEX_FILE` gets a lock
 and journal adjacent to that index rather than the repository's ordinary index.
-Use `git atomic status --json` before automation assumes an index path.
+Use `git fence status --json` before automation assumes an index path.
 
 ## Hooks and identity
 

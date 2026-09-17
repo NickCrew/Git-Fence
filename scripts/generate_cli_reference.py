@@ -13,7 +13,7 @@ SRC = ROOT / "src"
 if str(SRC) not in sys.path:
     sys.path.insert(0, str(SRC))
 
-from git_atomic.standalone_cli import build_parser  # noqa: E402
+from git_fence.standalone_cli import build_parser  # noqa: E402
 
 REFERENCE = ROOT / "docs" / "command-reference.md"
 
@@ -52,10 +52,10 @@ def _ordinary_actions(parser: argparse.ArgumentParser) -> List[argparse.Action]:
 def _render_parser(
     parser: argparse.ArgumentParser, command: str, *, level: int
 ) -> List[str]:
-    title = "Global options" if not command else f"`git atomic {command}`"
+    title = "Global options" if not command else f"`git fence {command}`"
     marker = "global" if not command else command
     usage = " ".join(
-        parser.format_usage().replace("usage: git-atomic", "git atomic", 1).split()
+        parser.format_usage().replace("usage: git-fence", "git fence", 1).split()
     )
     lines = [f"{'#' * level} {title}", "", f"<!-- cli:{marker} -->", ""]
     if parser.description:
@@ -90,7 +90,7 @@ def render_reference() -> str:
         "",
         "Arguments shown in angle brackets are required. Arguments in square "
         "brackets are optional.",
-        "The executable name may be written as either `git atomic` or `git-atomic`.",
+        "The executable name may be written as either `git fence` or `git-fence`.",
         "",
     ]
     lines.extend(_render_parser(root, "", level=2))

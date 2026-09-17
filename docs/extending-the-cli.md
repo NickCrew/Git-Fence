@@ -1,6 +1,6 @@
 # Extending the CLI
 
-New commands need a specific safety invariant. `git-atomic` should not become a
+New commands need a specific safety invariant. `git-fence` should not become a
 second spelling for every Git command.
 
 ## Choose the command boundary
@@ -19,12 +19,12 @@ argument construction, but they cannot prove Git behavior.
 
 ## Add a command
 
-1. Put Git behavior in a focused module under `src/git_atomic/`.
+1. Put Git behavior in a focused module under `src/git_fence/`.
 2. Reuse `run_git` and `resolve_repo_root`; do not create a second subprocess
    contract.
 3. Add the parser surface, output adapter, and `_COMMAND_HELP` metadata in
    `standalone_cli.py`.
-4. Export the public function from `git_atomic.__init__` when it belongs to the
+4. Export the public function from `git_fence.__init__` when it belongs to the
    package API.
 5. Add unit tests for validation branches and integration tests using real Git.
 6. Run `uv run python scripts/generate_cli_reference.py` to regenerate the
@@ -34,8 +34,8 @@ argument construction, but they cannot prove Git behavior.
 
 ## Preserve transaction contracts
 
-Do not rename `.cortex.lock`, `.cortex-transaction.json`, or the
-`{index}.cortex-*` temporary-index prefix. Do not delete an unknown Git
+Do not rename `.git-fence.lock`, `.git-fence-transaction.json`, or the
+`{index}.git-fence-*` temporary-index prefix. Do not delete an unknown Git
 `index.lock`. Do not weaken compare-and-swap publication or the unrelated-staging
 checks to accommodate a new command.
 

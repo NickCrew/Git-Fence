@@ -8,10 +8,10 @@ from pathlib import Path
 
 import pytest
 
-import git_atomic.doctor as doctor_module
-from git_atomic.doctor import doctor_report
-from git_atomic.standalone_cli import main
-from git_atomic.transaction import cortex_lock_path, resolve_active_index
+import git_fence.doctor as doctor_module
+from git_fence.doctor import doctor_report
+from git_fence.standalone_cli import main
+from git_fence.transaction import transaction_lock_path, resolve_active_index
 
 
 def _repo(path: Path) -> Path:
@@ -43,7 +43,7 @@ class TestDoctorReport:
             assert env == {"GIT_OPTIONAL_LOCKS": "0"}
             if args == ["--version"]:
                 return 0, "git version 2.50.0\n", ""
-            return 0, "git-atomic 0.6.0\n", ""
+            return 0, "git-fence 0.6.0\n", ""
 
         monkeypatch.setattr(doctor_module, "run_git", fake_git)
         monkeypatch.setattr(
@@ -55,13 +55,13 @@ class TestDoctorReport:
         code, report = doctor_report(cwd=tmp_path, version="0.6.0")
 
         assert code == 0
-        assert report["schema_version"] == 1
+        assert report["schema_version"] == 2
         assert report["operation"] == "doctor"
         assert report["outcome"] == "healthy"
         assert report["exit_code"] == code
         checks = _check_map(report)
         assert checks["runtime.git"]["status"] == "pass"
-        assert checks["dispatch.git_atomic"]["status"] == "pass"
+        assert checks["dispatch.git_fence"]["status"] == "pass"
         assert checks["repository.discovery"]["status"] == "skipped"
         assert checks["repository.recovery"]["status"] == "skipped"
 
@@ -77,7 +77,7 @@ class TestDoctorReport:
         assert report["recommended_action"] == "git --version"
         checks = _check_map(report)
         assert checks["runtime.git"]["status"] == "failure"
-        assert checks["dispatch.git_atomic"]["status"] == "skipped"
+        assert checks["dispatch.git_fence"]["status"] == "skipped"
 
     def test_dispatch_version_mismatch_is_failure(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -89,7 +89,7 @@ class TestDoctorReport:
             lambda args, _cwd, *, env: (
                 (0, "git version 2.50.0\n", "")
                 if args == ["--version"]
-                else (0, "git-atomic 0.5.0\n", "")
+                else (0, "git-fence 0.5.0\n", "")
             ),
         )
         monkeypatch.setattr(
@@ -102,7 +102,7 @@ class TestDoctorReport:
 
         assert code == 1
         assert report["outcome"] == "attention_required"
-        assert _check_map(report)["dispatch.git_atomic"]["status"] == "failure"
+        assert _check_map(report)["dispatch.git_fence"]["status"] == "failure"
 
     def test_unsupported_python_is_a_failure(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -120,7 +120,7 @@ class TestDoctorReport:
     ) -> None:
         repo = _repo(tmp_path)
         subprocess.run(
-            ["git", "config", "--add", "git-atomic.protectedBranches", "release/*"],
+            ["git", "config", "--add", "fence.protectedBranches", "release/*"],
             cwd=repo,
             check=True,
         )
@@ -131,8 +131,8 @@ class TestDoctorReport:
         original_run_git = doctor_module.run_git
 
         def dispatch_git(args: list[str], cwd: Path, *, env: dict[str, str]):
-            if args == ["atomic", "--version"]:
-                return 0, "git-atomic 0.6.0\n", ""
+            if args == ["fence", "--version"]:
+                return 0, "git-fence 0.6.0\n", ""
             return original_run_git(args, cwd, env=env)
 
         monkeypatch.setattr(doctor_module, "run_git", dispatch_git)
@@ -157,7 +157,7 @@ class TestDoctorReport:
         active_index, error = resolve_active_index(repo)
         assert error is None
         assert active_index is not None
-        lock = cortex_lock_path(active_index)
+        lock = transaction_lock_path(active_index)
         lock.write_bytes(b"not-json\n")
         before_index = active_index.read_bytes()
         before_lock = lock.read_bytes()
@@ -166,8 +166,8 @@ class TestDoctorReport:
         original_run_git = doctor_module.run_git
 
         def dispatch_git(args: list[str], cwd: Path, *, env: dict[str, str]):
-            if args == ["atomic", "--version"]:
-                return 0, "git-atomic 0.6.0\n", ""
+            if args == ["fence", "--version"]:
+                return 0, "git-fence 0.6.0\n", ""
             return original_run_git(args, cwd, env=env)
 
         monkeypatch.setattr(doctor_module, "run_git", dispatch_git)
@@ -175,7 +175,7 @@ class TestDoctorReport:
         code, report = doctor_report(cwd=repo, version="0.6.0")
 
         assert code == 1
-        assert report["recommended_action"] == "git atomic lock status --json"
+        assert report["recommended_action"] == "git fence lock status --json"
         assert _check_map(report)["repository.locks"]["status"] == "failure"
         assert active_index.read_bytes() == before_index
         assert lock.read_bytes() == before_lock
@@ -198,8 +198,8 @@ class TestDoctorReport:
         original_run_git = doctor_module.run_git
 
         def dispatch_git(args: list[str], cwd: Path, *, env: dict[str, str]):
-            if args == ["atomic", "--version"]:
-                return 0, "git-atomic 0.6.0\n", ""
+            if args == ["fence", "--version"]:
+                return 0, "git-fence 0.6.0\n", ""
             return original_run_git(args, cwd, env=env)
 
         monkeypatch.setattr(doctor_module, "run_git", dispatch_git)
@@ -244,10 +244,10 @@ def test_doctor_cli_json_has_stable_check_ids(
         for item in result["checks"]
     )
     assert [item["id"] for item in result["checks"]] == [
-        "runtime.git_atomic_version",
+        "runtime.git_fence_version",
         "runtime.python",
         "runtime.git",
-        "dispatch.git_atomic",
+        "dispatch.git_fence",
         "repository.discovery",
         "repository.active_index",
         "repository.protected_branches",
@@ -269,6 +269,6 @@ def test_doctor_human_output_recommends_next_action(
     assert main(["doctor"]) == 0
     output = capsys.readouterr().out
 
-    assert "runtime.git_atomic_version" in output
+    assert "runtime.git_fence_version" in output
     assert "repository.discovery" in output
     assert "Next command:" in output

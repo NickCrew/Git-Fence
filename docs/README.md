@@ -1,6 +1,6 @@
-# git-atomic documentation
+# git-fence documentation
 
-`git-atomic` gives developers, scripts, and coding agents narrow Git operations
+`git-fence` gives developers, scripts, and coding agents narrow Git operations
 with explicit safety checks. Start with the task you need to complete.
 
 | Need | Read |
@@ -12,7 +12,7 @@ with explicit safety checks. Start with the task you need to complete.
 | Configure remotes and worktree placement | [Configuration](configuration.md) |
 | Understand the isolated index and journal | [Architecture](architecture.md) |
 | Consume JSON output from a script | [Automation](automation.md) |
-| Call git-atomic from Python | [Python API](python-api.md) |
+| Call git-fence from Python | [Python API](python-api.md) |
 | Add or change a command | [Extending the CLI](extending-the-cli.md) |
 | See planned enhancements and their order | [Roadmap](roadmap.md) |
 

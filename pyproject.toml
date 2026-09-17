@@ -3,7 +3,7 @@ requires = ["hatchling>=1.27"]
 build-backend = "hatchling.build"
 
 [project]
-name = "git-atomic"
+name = "git-fence"
 version = "0.6.0"
 description = "Guarded Git operations for developers, scripts, and coding agents"
 requires-python = ">=3.9"
@@ -18,19 +18,19 @@ classifiers = [
 ]
 
 [project.scripts]
-git-atomic = "git_atomic.standalone_cli:main"
+git-fence = "git_fence.standalone_cli:main"
 
 [project.urls]
-Repository = "https://github.com/NickCrew/git-atomic"
+Repository = "https://github.com/NickCrew/git-fence"
 
 [project.optional-dependencies]
 dev = ["pytest>=7.0"]
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/git_atomic"]
+packages = ["src/git_fence"]
 
 [tool.hatch.build.targets.sdist]
-include = ["README.md", "docs", "pyproject.toml", "scripts", "src/git_atomic", "tests"]
+include = ["README.md", "docs", "pyproject.toml", "scripts", "src/git_fence", "tests"]
 
 [tool.pytest.ini_options]
 minversion = "7.0"

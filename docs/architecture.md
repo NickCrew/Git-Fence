@@ -1,7 +1,7 @@
 # Architecture
 
 The core commit path separates preparation from publication. Git builds the new
-commit against an isolated index, then `git-atomic` publishes the branch ref only
+commit against an isolated index, then `git-fence` publishes the branch ref only
 if HEAD still has the value observed at the start.
 
 ## Components
@@ -28,7 +28,7 @@ The success path is:
 2. Canonicalize the explicit file allowlist.
 3. Reject unfinished Git operations, incompatible staged overlap, active locks,
    and pending recovery.
-4. Acquire `.cortex.lock` next to the active index.
+4. Acquire `.git-fence.lock` next to the active index.
 5. Create and initialize a temporary index from HEAD.
 6. Stage only the intended complete files or supplied patch.
 7. Run Git's commit preparation and hooks against that index.
@@ -51,15 +51,15 @@ The recovery routine rechecks the repository root, active index, target ref,
 commit object, prepared index, unrelated staging, and fingerprints. It returns
 exit code `2` when those checks cannot prove a single safe action.
 
-## Concurrency and interoperability
+## Concurrency
 
 The lock is scoped to the active index rather than the repository directory. This
 allows independent linked worktrees to use their own indexes while preventing two
 compatible tools from mutating the same one.
 
-Cortex uses the same `.cortex.lock`, `.cortex-transaction.json`, and temporary
-index naming scheme. Those names form a shared mutual-exclusion protocol. Renaming
-them in one project would make concurrent access invisible to the other.
+The `.git-fence.lock`, `.git-fence-transaction.json`, and temporary-index names
+form one mutual-exclusion and recovery protocol. Keep them stable after launch so
+all Git Fence processes observe the same transaction boundary.
 
 Guarded native commands use the same lock without writing a journal. They run
 preflight before and after lock acquisition to close the inspection-to-execution

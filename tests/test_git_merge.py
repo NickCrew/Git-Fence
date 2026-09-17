@@ -8,16 +8,16 @@ from typing import Dict
 
 import pytest
 
-import git_atomic.merge as merge_module
-from git_atomic.merge import (
+import git_fence.merge as merge_module
+from git_fence.merge import (
     git_merge_abort,
     git_merge_continue,
     git_merge_ff_only,
     git_merge_no_ff,
     git_merge_preview,
 )
-from git_atomic.transaction import (
-    cortex_lock_path,
+from git_fence.transaction import (
+    transaction_lock_path,
     resolve_active_index,
     transaction_journal_path,
 )
@@ -59,7 +59,7 @@ def _merge_in_progress(repo: Path) -> bool:
 def _assert_wrapper_artifacts_clean(repo: Path) -> None:
     active_index, error = resolve_active_index(repo)
     assert error is None and active_index is not None
-    assert not cortex_lock_path(active_index).exists()
+    assert not transaction_lock_path(active_index).exists()
     assert not transaction_journal_path(active_index).exists()
     assert not active_index.with_name(active_index.name + ".lock").exists()
 

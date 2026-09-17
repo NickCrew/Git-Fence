@@ -1,21 +1,21 @@
 ![Git Fence: Guarded Git operations for developers, scripts, and coding agents.](docs/assets/readme-banner.webp)
 
-# git-atomic
+# Git Fence
 
-Guarded Git operations for developers, scripts, and coding agents. `git-atomic`
+Guarded Git operations for developers, scripts, and coding agents. `git-fence`
 isolates staging, checks shared repository state before mutations, and leaves native
 Git recovery paths intact. It shells out to the installed `git` binary and uses
 nothing outside the Python standard library.
 
-Because the binary is named `git-atomic`, Git dispatches it as a subcommand:
-`git atomic commit` and `git-atomic commit` are the same thing.
+Because the binary is named `git-fence`, Git dispatches it as a subcommand:
+`git fence commit` and `git-fence commit` are the same thing.
 
 ## Why
 
 Git's index and refs are shared state. When developers, scripts, and coding agents
 use the same checkout, an ordinary `git add` plus `git commit` sequence can capture
 someone else's staged work. An interrupted run can also leave a partially staged
-index, a half-written ref, or a stale `index.lock`. `git-atomic` puts an explicit
+index, a half-written ref, or a stale `index.lock`. `git-fence` puts an explicit
 safety boundary around each operation:
 
 - Staging happens in an isolated index, so unrelated staged content survives.
@@ -30,7 +30,7 @@ safety boundary around each operation:
 From the project package registry with `uv`:
 
 ```bash
-uv tool install git-atomic \
+uv tool install git-fence \
   --index "https://example.invalid"
 ```
 
@@ -38,7 +38,7 @@ After configuring registry credentials, install into an active Python environmen
 with `pip`:
 
 ```bash
-python -m pip install git-atomic \
+python -m pip install git-fence \
   --index-url "https://example.invalid"
 ```
 
@@ -61,20 +61,20 @@ registry rather than Artifactory, which has no PyPI repository; see CONTRIBUTING
 
 <!-- cli-examples:start -->
 ```bash
-git atomic commit "fix(auth): reject expired device codes" src/auth.py tests/test_auth.py
-git atomic commit "fix(auth): reject expired device codes" src/auth.py --dry-run --show-diff
-git atomic patch  "refactor(auth): extract validator" --diff ~/tmp/hunks.diff src/auth.py
-git atomic doctor --json
-git atomic self-test --json
-git atomic status --json
-git atomic push origin feature/branch
-git atomic sync origin main --dry-run --json
-git atomic fetch origin --prune
-git atomic merge origin/main --ff-only
-git atomic merge feature/topic --no-ff --dry-run --json
-git atomic rebase origin/main --dry-run --json
-git atomic branch create feature/next
-git atomic stash save "wip: parser"
+git fence commit "fix(auth): reject expired device codes" src/auth.py tests/test_auth.py
+git fence commit "fix(auth): reject expired device codes" src/auth.py --dry-run --show-diff
+git fence patch  "refactor(auth): extract validator" --diff ~/tmp/hunks.diff src/auth.py
+git fence doctor --json
+git fence self-test --json
+git fence status --json
+git fence push origin feature/branch
+git fence sync origin main --dry-run --json
+git fence fetch origin --prune
+git fence merge origin/main --ff-only
+git fence merge feature/topic --no-ff --dry-run --json
+git fence rebase origin/main --dry-run --json
+git fence branch create feature/next
+git fence stash save "wip: parser"
 ```
 <!-- cli-examples:end -->
 
@@ -98,7 +98,7 @@ or use the confirmed abort path to restore the original state.
 transaction state. `self-test` creates a disposable repository and exercises the
 installed commit, lock, fast-forward, and merge-commit paths. It does not run
 network commands or touch the repository where it was started. Static Bash, Zsh,
-and PowerShell scripts are available through `git atomic completion SHELL`; setup
+and PowerShell scripts are available through `git fence completion SHELL`; setup
 and lifecycle instructions are in [Getting started](docs/getting-started.md).
 
 `sync` closes the gap between a separate fetch and fast-forward. It holds one
@@ -114,20 +114,21 @@ configuration, architecture, automation contract, Python API, and contributor gu
 ## Recovery
 
 ```bash
-git atomic status          # transaction lock and journal state
-git atomic lock recover --confirm
-git atomic lock break --confirm   # only a confirmed stale lock
+git fence status          # transaction lock and journal state
+git fence lock recover --confirm
+git fence lock break --confirm   # only a confirmed stale lock
 ```
 
 Recovery never removes Git's own `index.lock`. If a run reports `recovery_required`,
 stop making commits and inspect the journal before continuing.
 
-## Interoperability
+## Upgrade boundary
 
-The on-disk lock and journal names (`.cortex.lock`, `.cortex-transaction.json`) are
-deliberately unchanged from the implementation this was extracted from, so a machine
-running both tools against the same repository still sees a single lock. Renaming
-them would disable that mutual exclusion silently.
+Git Fence is a complete pre-launch rename. It does not install compatibility
+aliases for earlier package, executable, import, configuration, or transaction
+artifact names. Before upgrading, finish or recover every active transaction,
+stop older processes, and uninstall the earlier package. Do not run both versions
+against the same repository because they do not share a transaction lock.
 
 ## Tests
 

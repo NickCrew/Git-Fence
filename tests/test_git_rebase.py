@@ -8,15 +8,15 @@ from typing import Dict, Tuple
 
 import pytest
 
-import git_atomic.rebase as rebase_module
-from git_atomic.rebase import (
+import git_fence.rebase as rebase_module
+from git_fence.rebase import (
     git_rebase_abort,
     git_rebase_continue,
     git_rebase_preview,
     git_rebase_start,
 )
-from git_atomic.transaction import (
-    cortex_lock_path,
+from git_fence.transaction import (
+    transaction_lock_path,
     resolve_active_index,
     transaction_journal_path,
 )
@@ -60,7 +60,7 @@ def _rebase_in_progress(repo: Path) -> bool:
 def _assert_wrapper_artifacts_clean(repo: Path) -> None:
     active_index, error = resolve_active_index(repo)
     assert error is None and active_index is not None
-    assert not cortex_lock_path(active_index).exists()
+    assert not transaction_lock_path(active_index).exists()
     assert not transaction_journal_path(active_index).exists()
     assert not active_index.with_name(active_index.name + ".lock").exists()
 
@@ -287,7 +287,7 @@ class TestGitRebaseStart:
     ) -> None:
         repo, _remote = repository
         _make_divergent_history(repo)
-        _git("config", "git-atomic.protectedBranches", "feature*", cwd=repo)
+        _git("config", "fence.protectedBranches", "feature*", cwd=repo)
         before = _repository_state(repo)
 
         code, message = git_rebase_start("main", cwd=repo)
@@ -329,7 +329,7 @@ class TestGitRebaseStart:
             active_index, error = resolve_active_index(repo)
             assert error is None and active_index is not None
             path = (
-                cortex_lock_path(active_index)
+                transaction_lock_path(active_index)
                 if artifact == "lock"
                 else active_index.with_name(active_index.name + ".lock")
             )

@@ -1,8 +1,23 @@
 # Getting started
 
-Use `git-atomic` when a commit must contain an explicit set of files or patch
+Use `git-fence` when a commit must contain an explicit set of files or patch
 hunks without disturbing unrelated staged work. The CLI requires Python 3.9 or
 newer and the `git` executable on `PATH`.
+
+## Rename upgrade boundary
+
+Git Fence is a complete pre-launch rename. It does not provide aliases for the
+earlier package, executable, Python import, Git configuration, or transaction
+artifact names. Before installing Git Fence on a machine that ran an earlier
+build:
+
+1. Finish or recover every active transaction with the earlier executable.
+2. Stop scripts and agents that may still invoke that executable.
+3. Uninstall the earlier package.
+4. Install Git Fence and update scripts to use `git fence` or `git-fence`.
+
+Do not run both versions against the same repository. Their transaction artifact
+names differ, so they cannot exclude each other from the active index.
 
 ## Install by platform
 
@@ -110,8 +125,8 @@ immediately after `uv`. The Windows PowerShell example below enables this by
 default. In Git Bash, change its install line to:
 
 ```bash
-uv --system-certs tool install git-atomic \
-  --index "git-atomic=https://example.invalid"
+uv --system-certs tool install git-fence \
+  --index "git-fence=https://example.invalid"
 ```
 
 ## Install from the private registry with uv
@@ -124,28 +139,28 @@ On macOS with the default Zsh shell, prompt for both values, install the tool, a
 remove the temporary environment variables:
 
 ```zsh
-read "UV_INDEX_GIT_ATOMIC_USERNAME?GitLab token name: "
-read -s "UV_INDEX_GIT_ATOMIC_PASSWORD?GitLab token: "
+read "UV_INDEX_GIT_FENCE_USERNAME?GitLab token name: "
+read -s "UV_INDEX_GIT_FENCE_PASSWORD?GitLab token: "
 echo
-export UV_INDEX_GIT_ATOMIC_USERNAME UV_INDEX_GIT_ATOMIC_PASSWORD
-uv tool install git-atomic \
-  --index "git-atomic=https://example.invalid"
-unset UV_INDEX_GIT_ATOMIC_USERNAME UV_INDEX_GIT_ATOMIC_PASSWORD
+export UV_INDEX_GIT_FENCE_USERNAME UV_INDEX_GIT_FENCE_PASSWORD
+uv tool install git-fence \
+  --index "git-fence=https://example.invalid"
+unset UV_INDEX_GIT_FENCE_USERNAME UV_INDEX_GIT_FENCE_PASSWORD
 ```
 
 In WSL or Git Bash, use the equivalent Bash prompts:
 
 ```bash
-read -r -p "GitLab token name: " UV_INDEX_GIT_ATOMIC_USERNAME
-read -r -s -p "GitLab token: " UV_INDEX_GIT_ATOMIC_PASSWORD
+read -r -p "GitLab token name: " UV_INDEX_GIT_FENCE_USERNAME
+read -r -s -p "GitLab token: " UV_INDEX_GIT_FENCE_PASSWORD
 printf '\n'
-export UV_INDEX_GIT_ATOMIC_USERNAME UV_INDEX_GIT_ATOMIC_PASSWORD
-uv tool install git-atomic \
-  --index "git-atomic=https://example.invalid"
-unset UV_INDEX_GIT_ATOMIC_USERNAME UV_INDEX_GIT_ATOMIC_PASSWORD
+export UV_INDEX_GIT_FENCE_USERNAME UV_INDEX_GIT_FENCE_PASSWORD
+uv tool install git-fence \
+  --index "git-fence=https://example.invalid"
+unset UV_INDEX_GIT_FENCE_USERNAME UV_INDEX_GIT_FENCE_PASSWORD
 ```
 
-The named index lets `uv` match the temporary `UV_INDEX_GIT_ATOMIC_*` credentials.
+The named index lets `uv` match the temporary `UV_INDEX_GIT_FENCE_*` credentials.
 The token does not appear in the command, shell history, repository, or uv
 configuration.
 
@@ -155,15 +170,15 @@ PowerShell can keep the token out of the command and clear it after installation
 
 ```powershell
 $credential = Get-Credential -Message "Enter the GitLab token name and token"
-$env:UV_INDEX_GIT_ATOMIC_USERNAME = $credential.UserName
-$env:UV_INDEX_GIT_ATOMIC_PASSWORD = $credential.GetNetworkCredential().Password
+$env:UV_INDEX_GIT_FENCE_USERNAME = $credential.UserName
+$env:UV_INDEX_GIT_FENCE_PASSWORD = $credential.GetNetworkCredential().Password
 try {
-    uv --system-certs tool install git-atomic `
-        --index "git-atomic=https://example.invalid"
+    uv --system-certs tool install git-fence `
+        --index "git-fence=https://example.invalid"
 }
 finally {
-    Remove-Item Env:\UV_INDEX_GIT_ATOMIC_USERNAME -ErrorAction SilentlyContinue
-    Remove-Item Env:\UV_INDEX_GIT_ATOMIC_PASSWORD -ErrorAction SilentlyContinue
+    Remove-Item Env:\UV_INDEX_GIT_FENCE_USERNAME -ErrorAction SilentlyContinue
+    Remove-Item Env:\UV_INDEX_GIT_FENCE_PASSWORD -ErrorAction SilentlyContinue
     Remove-Variable credential -ErrorAction SilentlyContinue
 }
 ```
@@ -173,7 +188,7 @@ the install attempt.
 
 ## Install from the private registry with pip
 
-Use `pip` when `git-atomic` belongs in an existing Python environment. Create and
+Use `pip` when `git-fence` belongs in an existing Python environment. Create and
 activate a virtual environment first if you do not already have one. This avoids
 changing the Python installation managed by your operating system.
 
@@ -198,7 +213,7 @@ environment["PIP_INDEX_URL"] = (
     "example.invalid/api/v4/projects/4172/packages/pypi/simple"
 )
 subprocess.run(
-    [sys.executable, "-m", "pip", "install", "git-atomic"],
+    [sys.executable, "-m", "pip", "install", "git-fence"],
     env=environment,
     check=True,
 )
@@ -213,7 +228,7 @@ $username = [uri]::EscapeDataString($credential.UserName)
 $token = [uri]::EscapeDataString($credential.GetNetworkCredential().Password)
 $env:PIP_INDEX_URL = "https://${username}:${token}@example.invalid/api/v4/projects/4172/packages/pypi/simple"
 try {
-    python -m pip install git-atomic
+    python -m pip install git-fence
 }
 finally {
     Remove-Item Env:\PIP_INDEX_URL -ErrorAction SilentlyContinue
@@ -231,8 +246,8 @@ immediately after the install attempt.
 Run these commands in Terminal, the WSL shell, PowerShell, or Git Bash:
 
 ```text
-git-atomic --version
-git atomic -h
+git-fence --version
+git fence -h
 ```
 
 Both commands must succeed. If `uv` reports that its executable directory is not on
@@ -241,8 +256,8 @@ PATH, run `uv tool update-shell`, restart the shell, and verify again.
 Run the read-only environment checks before the first repository mutation:
 
 ```text
-git atomic doctor
-git atomic doctor --json
+git fence doctor
+git fence doctor --json
 ```
 
 The command checks the installed version, Python, Git, command dispatch, and, when
@@ -253,8 +268,8 @@ command but never repairs or rewrites anything.
 After installation or upgrade, run the behavioral self-test:
 
 ```text
-git atomic self-test
-git atomic self-test --json
+git fence self-test
+git fence self-test --json
 ```
 
 The command creates and removes a disposable repository in the operating system's
@@ -274,15 +289,15 @@ For a uv tool installation, set the same temporary registry credential variables
 used during installation, then run:
 
 ```bash
-uv tool upgrade git-atomic \
-  --index "git-atomic=https://example.invalid"
+uv tool upgrade git-fence \
+  --index "git-fence=https://example.invalid"
 ```
 
 On managed Windows, add `--system-certs` immediately after `uv`. Clear the temporary
 credential variables after the command. Remove a uv tool installation with:
 
 ```bash
-uv tool uninstall git-atomic
+uv tool uninstall git-fence
 ```
 
 For an activated pip environment, supply `PIP_INDEX_URL` only to the child process
@@ -290,13 +305,13 @@ as shown in [Install with pip](#install-from-the-private-registry-with-pip), and
 change the install arguments to:
 
 ```text
-python -m pip install --upgrade git-atomic
+python -m pip install --upgrade git-fence
 ```
 
 Remove it from that same environment with:
 
 ```text
-python -m pip uninstall git-atomic
+python -m pip uninstall git-fence
 ```
 
 Uninstalling the package does not remove completion files that you copied into a
@@ -311,24 +326,24 @@ run Git, contact the network, or add a runtime dependency.
 For Bash on WSL or Git Bash, save the script:
 
 ```bash
-mkdir -p "$HOME/.config/git-atomic"
-git atomic completion bash > "$HOME/.config/git-atomic/git-atomic.bash"
+mkdir -p "$HOME/.config/git-fence"
+git fence completion bash > "$HOME/.config/git-fence/git-fence.bash"
 ```
 
 Then add this line to `~/.bashrc` and start a new shell:
 
 ```bash
-source "$HOME/.config/git-atomic/git-atomic.bash"
+source "$HOME/.config/git-fence/git-fence.bash"
 ```
 
-The function completes direct `git-atomic` commands. When Git's standard Bash
-completion is loaded, it also supplies the function used by `git atomic`.
+The function completes direct `git-fence` commands. When Git's standard Bash
+completion is loaded, it also supplies the function used by `git fence`.
 
 For Zsh on macOS, save the script:
 
 ```zsh
-mkdir -p "$HOME/.config/git-atomic"
-git atomic completion zsh > "$HOME/.config/git-atomic/git-atomic.zsh"
+mkdir -p "$HOME/.config/git-fence"
+git fence completion zsh > "$HOME/.config/git-fence/git-fence.zsh"
 ```
 
 Add these lines to `~/.zshrc` after any existing `compinit` setup:
@@ -336,31 +351,31 @@ Add these lines to `~/.zshrc` after any existing `compinit` setup:
 ```zsh
 autoload -Uz compinit
 compinit
-source "$HOME/.config/git-atomic/git-atomic.zsh"
+source "$HOME/.config/git-fence/git-fence.zsh"
 ```
 
 For PowerShell, save the script under your profile directory and dot-source it from
 the profile:
 
 ```powershell
-$completionDirectory = Join-Path (Split-Path -Parent $PROFILE) "git-atomic"
+$completionDirectory = Join-Path (Split-Path -Parent $PROFILE) "git-fence"
 New-Item -ItemType Directory -Path $completionDirectory -Force | Out-Null
-$completionPath = Join-Path $completionDirectory "git-atomic.ps1"
-git-atomic completion powershell | Out-File -FilePath $completionPath -Encoding utf8
+$completionPath = Join-Path $completionDirectory "git-fence.ps1"
+git-fence completion powershell | Out-File -FilePath $completionPath -Encoding utf8
 # Add the following profile line once.
 Add-Content -Path $PROFILE -Value ". `"$completionPath`""
 . $completionPath
 ```
 
-The PowerShell script registers `git-atomic` and `git-atomic.exe`. It does not
-replace an existing completer for `git`, so use the direct `git-atomic` spelling
+The PowerShell script registers `git-fence` and `git-fence.exe`. It does not
+replace an existing completer for `git`, so use the direct `git-fence` spelling
 when you want completion in PowerShell.
 
 ## Troubleshooting installation
 
-Start with `git atomic doctor --json` when command dispatch works. Its stable check
+Start with `git fence doctor --json` when command dispatch works. Its stable check
 identifiers separate runtime, dispatch, and repository problems. If doctor passes
-but a workflow still fails, run `git atomic self-test --json` to separate an
+but a workflow still fails, run `git fence self-test --json` to separate an
 installation problem from repository-specific state.
 
 ### Authentication
@@ -375,22 +390,22 @@ installation problem from repository-specific state.
 
 Run `uv tool dir --bin` to locate uv-installed executables, then run
 `uv tool update-shell` and reopen every terminal that was already running. In Bash
-or Zsh, use `command -v git-atomic`. In PowerShell, use
-`Get-Command git-atomic -All`. If `git-atomic --version` works but
-`git atomic --version` does not, confirm that the same executable directory is on
+or Zsh, use `command -v git-fence`. In PowerShell, use
+`Get-Command git-fence -All`. If `git-fence --version` works but
+`git fence --version` does not, confirm that the same executable directory is on
 the PATH inherited by Git.
 
 ### Git Bash
 
 Install and upgrade from Git Bash when that is the shell that will run the tool.
 After a WinGet or uv installation, close every Git Bash window so the next process
-receives the updated Windows PATH. Use `type -a git-atomic` to find duplicate or
+receives the updated Windows PATH. Use `type -a git-fence` to find duplicate or
 older installations. Paths printed by diagnostics use native Windows separators;
 Git Bash may display an equivalent `/c/...` path.
 
 ### WSL
 
-WSL is a separate Linux environment. Install Git, uv, credentials, and `git-atomic`
+WSL is a separate Linux environment. Install Git, uv, credentials, and `git-fence`
 inside the distribution instead of relying on Windows executables. Keep active
 repositories under the Linux home directory when possible. If TLS trust fails,
 follow the certificate procedure above rather than disabling verification. WSL1
@@ -400,7 +415,7 @@ claim.
 ### Package index and certificates
 
 The simple-index endpoint must end in `/packages/pypi/simple`, and the package name
-is `git-atomic`. A `404` can mean the endpoint is wrong or the authenticated account
+is `git-fence`. A `404` can mean the endpoint is wrong or the authenticated account
 cannot see the project. An empty version list can mean the requested version has
 not been published. On managed Windows, retry uv with `--system-certs` when the
 error is `UnknownIssuer`. Never use a flag that disables TLS verification.
@@ -420,14 +435,14 @@ mise trust
 mise run install
 ```
 
-`git atomic` and `git-atomic` invoke the same program.
+`git fence` and `git-fence` invoke the same program.
 
 ## Commit complete files
 
 Create or edit a file, then name every file that belongs in the commit:
 
 ```bash
-git atomic commit "docs(cli): explain recovery" docs/safety-and-recovery.md
+git fence commit "docs(cli): explain recovery" docs/safety-and-recovery.md
 ```
 
 Expected output begins with `Committed`. Existing staged changes outside the
@@ -436,7 +451,7 @@ named paths remain staged.
 Preview the transaction before committing:
 
 ```bash
-git atomic commit "docs(cli): explain recovery" \
+git fence commit "docs(cli): explain recovery" \
   docs/safety-and-recovery.md --dry-run --json
 ```
 
@@ -448,9 +463,9 @@ does not create a commit or acquire the transaction lock.
 Write the intended patch to a file and pass both the patch and its file allowlist:
 
 ```bash
-git diff -- src/git_atomic/push.py > "$HOME/tmp/push.diff"
-git atomic patch "fix(push): validate destination refs" \
-  src/git_atomic/push.py --diff "$HOME/tmp/push.diff"
+git diff -- src/git_fence/push.py > "$HOME/tmp/push.diff"
+git fence patch "fix(push): validate destination refs" \
+  src/git_fence/push.py --diff "$HOME/tmp/push.diff"
 ```
 
 The command rejects a patch that touches a path outside the allowlist. See
@@ -459,8 +474,8 @@ The command rejects a patch that touches a path outside the allowlist. See
 ## Check repository state
 
 ```bash
-git atomic status
-git atomic lock status --json
+git fence status
+git fence lock status --json
 ```
 
 If either command reports a recovery journal, stop mutating the repository and

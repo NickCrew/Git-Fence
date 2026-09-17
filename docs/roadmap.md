@@ -1,6 +1,6 @@
 # Roadmap
 
-`git-atomic` already covers its initial set of guarded Git operations:
+`git-fence` already covers its initial set of guarded Git operations:
 isolated-index commits and patches, push, fetch, guarded merge,
 rebase, stash, branch, worktree, status, and transaction recovery. The next work
 should close common workflow gaps without turning the CLI into a second Git.
@@ -33,7 +33,7 @@ path on the environments most users will have:
 - Windows Subsystem for Linux with Ubuntu 24.04 or newer
 - Native Windows with Git Bash
 
-For each environment, verify installation, PATH discovery, `git atomic` dispatch,
+For each environment, verify installation, PATH discovery, `git fence` dispatch,
 `--version`, repository status, and one non-mutating command preview. Keep tokens
 out of commands, logs, shell history, and saved package-index configuration.
 
@@ -48,7 +48,7 @@ Status: released in v0.5.0 and verified on the qualified launch environments.
 Add a narrow command for the most common missing daily workflow:
 
 ```bash
-git atomic sync origin main
+git fence sync origin main
 ```
 
 The first version should fetch and fast-forward the current branch while holding
@@ -72,7 +72,7 @@ Status: released in v0.6.0; published wheel verified on all three launch environ
 
 Release evidence from 2026-09-15:
 
-- [Pipeline 410619](https://github.com/NickCrew/git-atomic/-/pipelines/410619)
+- [Pipeline 410619](https://github.com/NickCrew/git-fence/-/pipelines/410619)
   passed at `3fdd37a`, including standard Python, Python 3.9, Ubuntu 24.04,
   native Windows, and release jobs.
 - Registry package `5013` contains v0.6.0. Release tag `v0.6.0` points to
@@ -126,11 +126,11 @@ Status: released in v0.6.0; pipeline and published-wheel checks passed.
 Add a read-only command:
 
 ```bash
-git atomic doctor
+git fence doctor
 ```
 
-Outside a repository, it should report the git-atomic version, Python runtime,
-Git executable and version, and whether `git atomic` dispatch resolves correctly.
+Outside a repository, it should report the git-fence version, Python runtime,
+Git executable and version, and whether `git fence` dispatch resolves correctly.
 Inside a repository, it should also summarize repository discovery, active index,
 configured protected-branch patterns, worktree placement, unfinished operations,
 locks, and recovery state.
@@ -154,7 +154,7 @@ Finish the smaller pieces that matter once more people install the tool:
 - Add troubleshooting for authentication, PATH, Git Bash, WSL, and package-index
   failures.
 - Add a GitLab bug-report template that asks for platform versions, the failed
-  command, sanitized output, and `git atomic status --json` when available.
+  command, sanitized output, and `git fence status --json` when available.
 - Provide checked Bash, Zsh, and PowerShell completion scripts without adding a
   runtime dependency.
 
@@ -190,7 +190,7 @@ pending.
 Add a bounded post-installation harness:
 
 ```bash
-git atomic self-test --json
+git fence self-test --json
 ```
 
 The command creates a disposable repository and exercises real installed command

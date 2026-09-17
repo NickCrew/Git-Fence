@@ -7,13 +7,13 @@ from pathlib import Path
 
 import pytest
 
-from git_atomic.stash import (
+from git_fence.stash import (
     git_stash_apply,
     git_stash_drop,
     git_stash_list,
     git_stash_save,
 )
-from git_atomic.safety import mutation_preflight
+from git_fence.safety import mutation_preflight
 
 
 def _git(*args: str, cwd: Path) -> str:

@@ -9,12 +9,12 @@ from typing import Callable
 
 import pytest
 
-import git_atomic.safety as safety_module
-import git_atomic.sync as sync_module
-from git_atomic.sync import git_sync
-from git_atomic.standalone_cli import main
-from git_atomic.transaction import (
-    cortex_lock_path,
+import git_fence.safety as safety_module
+import git_fence.sync as sync_module
+from git_fence.sync import git_sync
+from git_fence.standalone_cli import main
+from git_fence.transaction import (
+    transaction_lock_path,
     resolve_active_index,
     transaction_journal_path,
 )
@@ -80,10 +80,10 @@ class TestGitSync:
         remote_head = _advance_seed(seed)
         active_index, error = resolve_active_index(clone)
         assert error is None and active_index is not None
-        lock_path = cortex_lock_path(active_index)
+        lock_path = transaction_lock_path(active_index)
         real_run_git = sync_module.run_git
-        real_acquire = safety_module.acquire_cortex_lock
-        real_release = safety_module.release_cortex_lock
+        real_acquire = safety_module.acquire_transaction_lock
+        real_release = safety_module.release_transaction_lock
         observed: list[tuple[str, bool]] = []
         acquired = 0
         released = 0
@@ -107,8 +107,8 @@ class TestGitSync:
             return runner(args, cwd, **kwargs)
 
         monkeypatch.setattr(sync_module, "run_git", observe_run_git)
-        monkeypatch.setattr(safety_module, "acquire_cortex_lock", observe_acquire)
-        monkeypatch.setattr(safety_module, "release_cortex_lock", observe_release)
+        monkeypatch.setattr(safety_module, "acquire_transaction_lock", observe_acquire)
+        monkeypatch.setattr(safety_module, "release_transaction_lock", observe_release)
 
         code, message = git_sync(cwd=clone)
 
@@ -314,7 +314,7 @@ class TestGitSync:
         assert code == 1
         assert "fetch failed" in message.lower()
         assert _git("rev-parse", "HEAD", cwd=clone) == starting_head
-        assert not cortex_lock_path(active_index).exists()
+        assert not transaction_lock_path(active_index).exists()
 
     def test_same_oid_branch_switch_before_merge_is_rejected(
         self,

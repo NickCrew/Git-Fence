@@ -8,9 +8,9 @@ from pathlib import Path
 
 import pytest
 
-import git_atomic.diagnostics as diagnostics_module
-from git_atomic.diagnostics import transaction_diff_preview
-from git_atomic.standalone_cli import main
+import git_fence.diagnostics as diagnostics_module
+from git_fence.diagnostics import transaction_diff_preview
+from git_fence.standalone_cli import main
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -301,7 +301,7 @@ class TestExactPreview:
 
         assert created
         assert all(not path.exists() for path in created)
-        assert not list((repo / ".git").glob("index.cortex-*"))
+        assert not list((repo / ".git").glob("index.git-fence-*"))
 
     def test_preview_bytes_equal_published_commit_diff(
         self,

@@ -11,17 +11,17 @@ from pathlib import Path
 from typing import Mapping, Optional
 
 import pytest
-import git_atomic.transaction as transaction_module
+import git_fence.transaction as transaction_module
 
-from git_atomic.diagnostics import (
-    break_cortex_lock,
+from git_fence.diagnostics import (
+    break_transaction_lock,
     lock_status,
     repository_status,
     transaction_dry_run,
 )
-from git_atomic.transaction import (
+from git_fence.transaction import (
     TRANSACTION_JOURNAL_SCHEMA_VERSION,
-    acquire_cortex_lock,
+    acquire_transaction_lock,
     fingerprint_index,
     recover_transaction,
     resolve_active_index,
@@ -135,7 +135,7 @@ def _published_transaction(
     starting_fingerprint = fingerprint_index(active_index)
 
     (repo / "intended.txt").write_text("v2\n", encoding="utf-8")
-    prepared = active_index.with_name(active_index.name + ".cortex-prepared")
+    prepared = active_index.with_name(active_index.name + ".git-fence-prepared")
     prepared_env = {"GIT_INDEX_FILE": str(prepared)}
     _git("read-tree", starting_head, cwd=repo, env=prepared_env)
     _git("add", "intended.txt", cwd=repo, env=prepared_env)
@@ -143,7 +143,7 @@ def _published_transaction(
     commit_oid = _git(
         "commit-tree", tree, "-p", starting_head, "-m", "recovery", cwd=repo
     )
-    reconcile = active_index.with_name(active_index.name + ".cortex-reconcile")
+    reconcile = active_index.with_name(active_index.name + ".git-fence-reconcile")
     reconcile.write_bytes(active_index.read_bytes())
     reconcile_env = {"GIT_INDEX_FILE": str(reconcile)}
     _git("reset", "-q", commit_oid, "--", "intended.txt", cwd=repo, env=reconcile_env)
@@ -279,7 +279,7 @@ class TestDiagnostics:
         active_index, err = resolve_active_index(repo)
         assert err is None
         assert active_index is not None
-        lock, lock_err = acquire_cortex_lock(repo_root=repo, active_index=active_index)
+        lock, lock_err = acquire_transaction_lock(repo_root=repo, active_index=active_index)
         assert lock_err is None
         assert lock is not None
 
@@ -288,7 +288,7 @@ class TestDiagnostics:
         assert status["lock"]["present"] is True
         assert status["lock"]["owner_liveness"] == "alive"
 
-        code, message = break_cortex_lock(repo, confirm=True)
+        code, message = break_transaction_lock(repo, confirm=True)
         assert code == 1
         assert "live process" in message
         lock.unlink()
@@ -317,7 +317,7 @@ class TestRecovery:
         active_index, err = resolve_active_index(repo)
         assert err is None
         assert active_index is not None
-        prepared = active_index.with_name(active_index.name + ".cortex-prepared")
+        prepared = active_index.with_name(active_index.name + ".git-fence-prepared")
         prepared.write_bytes(active_index.read_bytes())
         journal = _journal(
             repo,
@@ -342,7 +342,7 @@ class TestRecovery:
         active_index, err = resolve_active_index(repo)
         assert err is None
         assert active_index is not None
-        reconcile = active_index.with_name(active_index.name + ".cortex-reconcile")
+        reconcile = active_index.with_name(active_index.name + ".git-fence-reconcile")
         reconcile.write_bytes(b"partial untrusted index")
         journal = _journal(
             repo,
@@ -371,7 +371,7 @@ class TestRecovery:
 
         intended = repo / "intended.txt"
         intended.write_text("v2\n", encoding="utf-8")
-        prepared = active_index.with_name(active_index.name + ".cortex-prepared")
+        prepared = active_index.with_name(active_index.name + ".git-fence-prepared")
         prepared.write_bytes(active_index.read_bytes())
         env = {"GIT_INDEX_FILE": str(prepared)}
         _git("add", "intended.txt", cwd=repo, env=env)
@@ -379,7 +379,7 @@ class TestRecovery:
         commit_oid = _git(
             "commit-tree", tree, "-p", starting_head, "-m", "recovery", cwd=repo
         )
-        reconcile = active_index.with_name(active_index.name + ".cortex-reconcile")
+        reconcile = active_index.with_name(active_index.name + ".git-fence-reconcile")
         reconcile.write_bytes(active_index.read_bytes())
         reconcile_env = {"GIT_INDEX_FILE": str(reconcile)}
         _git(

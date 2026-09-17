@@ -12,13 +12,25 @@ from typing import Iterator, Tuple
 
 import pytest
 
-import git_atomic
-from git_atomic.standalone_cli import build_parser
+import git_fence
+from git_fence.standalone_cli import build_parser
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMAND_REFERENCE = ROOT / "docs" / "command-reference.md"
 README = ROOT / "README.md"
 PYTHON_API_REFERENCE = ROOT / "docs" / "python-api.md"
+TEXT_SUFFIXES = {
+    ".bash",
+    ".json",
+    ".md",
+    ".py",
+    ".ps1",
+    ".toml",
+    ".txt",
+    ".yaml",
+    ".yml",
+    ".zsh",
+}
 
 
 def _command_parsers() -> Iterator[Tuple[str, object]]:
@@ -86,7 +98,7 @@ def test_readme_cli_examples_parse() -> None:
     commands = [
         line.strip()
         for line in block.splitlines()
-        if line.strip().startswith("git atomic ")
+        if line.strip().startswith("git fence ")
     ]
 
     parser = build_parser()
@@ -100,7 +112,7 @@ def test_python_api_reference_covers_exactly_the_public_exports() -> None:
     documented = re.findall(r"<!-- api:([A-Za-z_][A-Za-z0-9_]*) -->", reference)
 
     assert len(documented) == len(set(documented)), "duplicate Python API markers"
-    assert set(documented) == set(git_atomic.__all__)
+    assert set(documented) == set(git_fence.__all__)
 
 
 @pytest.mark.unit
@@ -126,3 +138,32 @@ def test_generated_command_usage_is_normalized_to_single_lines() -> None:
 
     assert usage_blocks
     assert all("\n" not in usage for usage in usage_blocks)
+
+
+@pytest.mark.unit
+def test_repository_contains_only_git_fence_identity() -> None:
+    forbidden = (
+        "cor" + "tex",
+        "git" + "-atomic",
+        "git" + "_atomic",
+        "git" + " atomic",
+        "git" + "atomic",
+    )
+    skipped_parts = {".git", ".mypy_cache", ".pytest_cache", ".venv", "dist"}
+    checked_paths = []
+
+    for path in ROOT.rglob("*"):
+        relative = path.relative_to(ROOT)
+        if not path.is_file() or any(part in skipped_parts for part in relative.parts):
+            continue
+        if relative == Path(".glciconfig.toml"):
+            continue
+        lowered_path = relative.as_posix().lower()
+        assert not any(token in lowered_path for token in forbidden), relative
+        if path.suffix.lower() not in TEXT_SUFFIXES and path.name != "CODEOWNERS":
+            continue
+        checked_paths.append(relative)
+        text = path.read_text(encoding="utf-8").lower()
+        assert not any(token in text for token in forbidden), relative
+
+    assert checked_paths

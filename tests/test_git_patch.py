@@ -9,10 +9,10 @@ from unittest.mock import patch
 
 import pytest
 
-from git_atomic.patch import git_patch
-from git_atomic.transaction import TransactionOutcome, TransactionResult
+from git_fence.patch import git_patch
+from git_fence.transaction import TransactionOutcome, TransactionResult
 
-_PATCH_MOD = "git_atomic.patch"
+_PATCH_MOD = "git_fence.patch"
 
 
 def _git(*args: str, cwd: Path, check: bool = True) -> subprocess.CompletedProcess[str]:
@@ -62,7 +62,7 @@ def _head(repo: Path) -> str:
 
 
 def _artifacts(repo: Path) -> list[Path]:
-    artifacts = sorted((repo / ".git").glob("*cortex*"))
+    artifacts = sorted((repo / ".git").glob("*transaction*"))
     index_lock = repo / ".git" / "index.lock"
     if index_lock.exists():
         artifacts.append(index_lock)
@@ -171,7 +171,7 @@ class TestGitPatch:
         mock_commit.return_value = TransactionResult(
             outcome=TransactionOutcome.RECOVERY_REQUIRED,
             exit_code=2,
-            message="Recovery index: /repo/.git/index.cortex-recovery",
+            message="Recovery index: /repo/.git/index.git-fence-recovery",
         )
         code, msg = git_patch("fix: bug", ["file.py"], "diff", cwd=tmp_path)
         assert code == 2

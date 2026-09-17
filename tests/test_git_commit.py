@@ -1,4 +1,4 @@
-"""Unit and real-Git tests for git_atomic.commit."""
+"""Unit and real-Git tests for git_fence.commit."""
 
 from __future__ import annotations
 
@@ -16,20 +16,20 @@ from unittest.mock import patch
 
 import pytest
 
-from git_atomic.commit import git_commit
-from git_atomic.transaction import (
-    CORTEX_LOCK_SCHEMA_VERSION,
+from git_fence.commit import git_commit
+from git_fence.transaction import (
+    TRANSACTION_LOCK_SCHEMA_VERSION,
     TransactionOutcome,
     TransactionResult,
-    acquire_cortex_lock,
-    cortex_lock_path,
+    acquire_transaction_lock,
+    transaction_lock_path,
     current_hostname,
     recover_transaction,
     resolve_active_index,
 )
 
-_MOD = "git_atomic.commit"
-_TX = "git_atomic.transaction"
+_MOD = "git_fence.commit"
+_TX = "git_fence.transaction"
 
 
 def _git(
@@ -96,19 +96,19 @@ def _head_sha(repo: Path) -> str:
     return result.stdout.strip()
 
 
-def _cortex_artifacts(repo: Path) -> List[Path]:
+def _transaction_artifacts(repo: Path) -> List[Path]:
     git_dir = repo / ".git"
     if not git_dir.is_dir():
         return []
     found: List[Path] = []
     for path in git_dir.iterdir():
-        if ".cortex" in path.name or path.name == "index.lock":
+        if ".transaction" in path.name or path.name == "index.lock":
             found.append(path)
     return found
 
 
 def _recovery_journal(repo: Path) -> dict:
-    journals = list((repo / ".git").glob("index.cortex-transaction.json"))
+    journals = list((repo / ".git").glob("index.git-fence-transaction.json"))
     assert len(journals) == 1
     return json.loads(journals[0].read_text(encoding="utf-8"))
 
@@ -251,7 +251,7 @@ class TestGitCommitRealGit:
         assert committed == "intended-v2\n"
         # Intended path must not remain reverse-staged.
         assert _cached_binary_diff(repo, "intended.txt") == b""
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_failed_pre_commit_preserves_index_and_head(self, tmp_path: Path) -> None:
         repo = _init_repo(tmp_path, enable_hooks=True)
@@ -277,7 +277,7 @@ class TestGitCommitRealGit:
         assert _head_sha(repo) == head_before
         assert _index_bytes(repo) == index_before
         assert _cached_binary_diff(repo, "unrelated.txt") == cached_before
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_commit_hooks_run_in_order(self, tmp_path: Path) -> None:
         repo = _init_repo(tmp_path, enable_hooks=True)
@@ -316,7 +316,7 @@ class TestGitCommitRealGit:
         assert (repo / "hook-msg.txt").read_text() == "msg\n"
         assert (repo / "hook-order.txt").read_text() == "prepare\ncommit-msg\n"
         assert "prepared trailer" in _git("log", "-1", "--format=%B", cwd=repo).stdout
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_post_commit_hook_uses_reconciled_active_index(
         self, tmp_path: Path
@@ -343,7 +343,7 @@ class TestGitCommitRealGit:
         assert code == 0, msg
         assert _git("show", "HEAD:intended.txt", cwd=repo).stdout == "v2\n"
         assert b"post-v2" in _cached_binary_diff(repo, "post.txt")
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     @pytest.mark.parametrize(
         ("git_path", "is_directory"),
@@ -376,7 +376,7 @@ class TestGitCommitRealGit:
         assert code == 1
         assert "unfinished Git" in msg
         assert _git("show", "HEAD:intended.txt", cwd=repo).stdout == "v1\n"
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_hook_cannot_widen_commit_beyond_intended_paths(
         self, tmp_path: Path
@@ -403,7 +403,7 @@ class TestGitCommitRealGit:
         assert _index_bytes(repo) == index_before
         assert intended.read_text() == "v2\n"
         assert extra.read_text() == "v2\n"
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_full_working_tree_file_with_mixed_hunks(self, tmp_path: Path) -> None:
         repo = _init_repo(tmp_path)
@@ -467,7 +467,7 @@ class TestGitCommitRealGit:
 
         missing = _git("cat-file", "-e", "HEAD:weird[1].txt", cwd=repo, check=False)
         assert missing.returncode != 0
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_absolute_path_staged_deletion_is_committable(self, tmp_path: Path) -> None:
         repo = _init_repo(tmp_path)
@@ -494,7 +494,7 @@ class TestGitCommitRealGit:
             check=False,
         )
         assert missing.returncode != 0
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     @pytest.mark.parametrize("absolute", [False, True])
     def test_deleted_directory_path_is_rejected(
@@ -520,7 +520,7 @@ class TestGitCommitRealGit:
         assert "File not found" in msg
         assert _head_sha(repo) == head_before
         assert _index_bytes(repo) == index_before
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_commit_from_subdirectory(self, tmp_path: Path) -> None:
         repo = _init_repo(tmp_path)
@@ -544,7 +544,7 @@ class TestGitCommitRealGit:
         assert code == 0, msg
         assert _git("show", "HEAD:first.txt", cwd=repo).stdout == "hello\n"
         assert _head_sha(repo)
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_sha256_unborn_repository_when_supported(self, tmp_path: Path) -> None:
         result = _git("init", "-q", "--object-format=sha256", cwd=tmp_path, check=False)
@@ -673,7 +673,7 @@ class TestGitCommitRealGit:
         assert (
             _git("show", "HEAD:directory-link", cwd=repo).stdout == "target-directory"
         )
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_new_file_staging_failure_rolls_back(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -705,7 +705,7 @@ class TestGitCommitRealGit:
         assert _head_sha(repo) == head_before
         assert _index_bytes(repo) == index_before
         assert new_file.read_text() == "new-content\n"
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_failed_hook_restores_untracked_file_to_untracked_state(
         self, tmp_path: Path
@@ -737,7 +737,7 @@ class TestGitCommitRealGit:
         assert _cached_binary_diff(repo, "unrelated.txt") == unrelated_before
         assert _git("ls-files", "--", "new.txt", cwd=repo).stdout == ""
         assert new_file.read_text() == "new\n"
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_outside_repo_path_releases_lock_and_preserves_state(
         self, tmp_path: Path
@@ -762,13 +762,13 @@ class TestGitCommitRealGit:
         assert str(outside) in msg
         assert _head_sha(repo) == head_before
         assert _index_bytes(repo) == index_before
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
         intended.write_text("v2\n")
         code, msg = git_commit("fix: intended", ["intended.txt"], cwd=repo)
         assert code == 0, msg
         assert _git("show", "HEAD:intended.txt", cwd=repo).stdout == "v2\n"
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_never_deletes_git_index_lock_even_with_force(self, tmp_path: Path) -> None:
         repo = _init_repo(tmp_path)
@@ -790,7 +790,7 @@ class TestGitCommitRealGit:
         assert lock.read_text() == "owned-by-git"
         assert code != 0
         assert "Git index is busy" in msg
-        assert _cortex_artifacts(repo) == [lock]
+        assert _transaction_artifacts(repo) == [lock]
 
     def test_intervening_commit_on_unrequested_path_is_kept(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -818,7 +818,7 @@ class TestGitCommitRealGit:
         assert "changed during the transaction" in msg
         assert _git("show", "HEAD:intended.txt", cwd=repo).stdout == "intended-v1\n"
         assert _git("show", "HEAD:other.txt", cwd=repo).stdout == "other-v2\n"
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_intervening_commit_on_intended_path_is_not_overwritten(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -828,7 +828,7 @@ class TestGitCommitRealGit:
         intended.write_text("v1\n")
         _git("add", "--", "intended.txt", cwd=repo)
         _git("commit", "-qm", "init", cwd=repo)
-        intended.write_text("cortex-v2\n")
+        intended.write_text("transaction-v2\n")
 
         def _advance_intended(*, repo_root: Path, active_index: Path) -> None:
             del active_index
@@ -844,7 +844,7 @@ class TestGitCommitRealGit:
         assert "changed during the transaction" in msg
         assert _git("show", "HEAD:intended.txt", cwd=repo).stdout == "external-v2\n"
         assert _git("log", "-1", "--format=%s", cwd=repo).stdout.strip() == "external"
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_intervening_index_change_is_preserved_and_rolled_back(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -856,7 +856,7 @@ class TestGitCommitRealGit:
         external.write_text("v1\n")
         _git("add", "--", "intended.txt", "external.txt", cwd=repo)
         _git("commit", "-qm", "init", cwd=repo)
-        intended.write_text("cortex-v2\n")
+        intended.write_text("transaction-v2\n")
 
         def _stage_external(*, repo_root: Path, active_index: Path) -> None:
             del active_index
@@ -873,7 +873,7 @@ class TestGitCommitRealGit:
         assert _head_sha(repo) == head_before
         assert b"external-v2" in _cached_binary_diff(repo, "external.txt")
         assert _git("show", "HEAD:intended.txt", cwd=repo).stdout == "v1\n"
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_intervening_unrelated_worktree_change_rolls_back(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -900,7 +900,7 @@ class TestGitCommitRealGit:
         assert "working-tree content changed" in msg
         assert _head_sha(repo) == starting_head
         assert unrelated.read_text() == "external\n"
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_symbolic_head_switch_does_not_publish_to_sibling_branch(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -912,7 +912,7 @@ class TestGitCommitRealGit:
         _git("commit", "-qm", "init", cwd=repo)
         original_ref = _git("symbolic-ref", "HEAD", cwd=repo).stdout.strip()
         _git("branch", "sibling", cwd=repo)
-        intended.write_text("cortex-v2\n")
+        intended.write_text("transaction-v2\n")
 
         def _switch_branch(*, repo_root: Path, active_index: Path) -> None:
             del active_index
@@ -930,7 +930,7 @@ class TestGitCommitRealGit:
             _git("rev-parse", "refs/heads/sibling", cwd=repo).stdout.strip()
             == starting_oid
         )
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_post_publication_head_change_requires_recovery(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -941,7 +941,7 @@ class TestGitCommitRealGit:
         _git("add", "--", "intended.txt", cwd=repo)
         _git("commit", "-qm", "init", cwd=repo)
         starting_tree = _git("rev-parse", "HEAD^{tree}", cwd=repo).stdout.strip()
-        intended.write_text("cortex-v2\n")
+        intended.write_text("transaction-v2\n")
 
         def _advance_after_publish(*, repo_root: Path, commit_oid: str) -> None:
             external = _git(
@@ -963,7 +963,7 @@ class TestGitCommitRealGit:
         assert code == 2
         assert "HEAD changed after" in msg
         assert _git("show", "HEAD:intended.txt", cwd=repo).stdout == "v1\n"
-        assert b"cortex-v2" in _cached_binary_diff(repo, "intended.txt")
+        assert b"transaction-v2" in _cached_binary_diff(repo, "intended.txt")
         journal = _recovery_journal(repo)
         assert journal["phase"] == "verifying"
         assert journal["commit_oid"]
@@ -978,7 +978,7 @@ class TestGitCommitRealGit:
         external.write_text("v1\n")
         _git("add", "--", "intended.txt", "external.txt", cwd=repo)
         _git("commit", "-qm", "init", cwd=repo)
-        intended.write_text("cortex-v2\n")
+        intended.write_text("transaction-v2\n")
 
         def _replace_guard(*, repo_root: Path, commit_oid: str) -> None:
             del commit_oid
@@ -1041,7 +1041,7 @@ class TestGitCommitRealGit:
         assert "interrupted by signal" in msg
         assert _head_sha(repo) == starting_head
         assert _index_bytes(repo) == starting_index
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_tampered_reconciliation_index_never_replaces_active_index(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -1129,7 +1129,7 @@ class TestGitCommitRealGit:
         assert "HEAD changed before publication" in msg
         assert _head_sha(repo) == external_commit
         assert _index_bytes(repo) == active_before
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_failed_hook_active_index_escape_requires_recovery(
         self, tmp_path: Path
@@ -1164,7 +1164,7 @@ class TestGitCommitRealGit:
 
         assert recovery_code == 0, recovery_message
         assert _cached_binary_diff(repo, "unrelated.txt") == staged_before_recovery
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     @pytest.mark.skipif(os.name == "nt", reason="POSIX termination signal test")
     def test_sigterm_after_publication_preserves_recoverable_state(
@@ -1193,7 +1193,7 @@ class TestGitCommitRealGit:
         recovery_code, recovery_message = recover_transaction(repo, confirm=True)
         assert recovery_code == 0, recovery_message
         assert _git("show", "HEAD:intended.txt", cwd=repo).stdout == "v2\n"
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     @pytest.mark.skipif(os.name == "nt", reason="POSIX termination signal test")
     def test_sigterm_immediately_after_ref_cas_preserves_recovery(
@@ -1225,7 +1225,7 @@ class TestGitCommitRealGit:
 
         assert recovery_code == 0, recovery_message
         assert _git("show", "HEAD:intended.txt", cwd=repo).stdout == "v2\n"
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     @pytest.mark.skipif(os.name == "nt", reason="POSIX termination signal test")
     def test_sigterm_after_git_lock_link_cleans_proven_lock(
@@ -1252,7 +1252,7 @@ class TestGitCommitRealGit:
         assert "interrupted by signal" in msg
         assert _head_sha(repo) == starting_head
         assert _index_bytes(repo) == starting_index
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_linked_worktrees_use_independent_indexes_and_locks(
         self, tmp_path: Path
@@ -1285,8 +1285,8 @@ class TestGitCommitRealGit:
         assert linked_code == 0, linked_msg
         assert _git("show", "HEAD:intended.txt", cwd=repo).stdout == "main-v2\n"
         assert _git("show", "HEAD:intended.txt", cwd=linked).stdout == "linked-v2\n"
-        assert not cortex_lock_path(main_index).exists()
-        assert not cortex_lock_path(linked_index).exists()
+        assert not transaction_lock_path(main_index).exists()
+        assert not transaction_lock_path(linked_index).exists()
 
     @pytest.mark.skipif(os.name == "nt", reason="POSIX process-group crash test")
     @pytest.mark.parametrize(
@@ -1323,7 +1323,7 @@ class TestGitCommitRealGit:
             [
                 sys.executable,
                 "-m",
-                "git_atomic.standalone_cli",
+                "git_fence.standalone_cli",
                 "commit",
                 "fix: intended",
                 "intended.txt",
@@ -1372,7 +1372,7 @@ class TestGitCommitRealGit:
             assert _git("show", "HEAD:intended.txt", cwd=repo).stdout == "v2\n"
         else:
             assert _head_sha(repo) == starting_head
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     @pytest.mark.skipif(os.name == "nt", reason="POSIX fork and SIGKILL test")
     def test_sigkill_while_holding_git_lock_is_recoverable(
@@ -1389,7 +1389,7 @@ class TestGitCommitRealGit:
         unrelated.write_text("staged\n", encoding="utf-8")
         _git("add", "--", "unrelated.txt", cwd=repo)
         unrelated_before = _cached_binary_diff(repo, "unrelated.txt")
-        paused = repo / ".git" / "cortex-lock-paused"
+        paused = repo / ".git" / "transaction-lock-paused"
 
         def pause_with_lock(*, repo_root: Path, commit_oid: str) -> None:
             del repo_root, commit_oid
@@ -1425,7 +1425,7 @@ class TestGitCommitRealGit:
         assert recovery_code == 0, recovery_message
         assert _git("show", "HEAD:intended.txt", cwd=repo).stdout == "v2\n"
         assert _cached_binary_diff(repo, "unrelated.txt") == unrelated_before
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     @pytest.mark.skipif(os.name == "nt", reason="POSIX process-group signal test")
     def test_sigterm_stops_hook_process_group_before_rollback(
@@ -1453,7 +1453,7 @@ class TestGitCommitRealGit:
             [
                 sys.executable,
                 "-m",
-                "git_atomic.standalone_cli",
+                "git_fence.standalone_cli",
                 "commit",
                 "fix: intended",
                 "intended.txt",
@@ -1484,7 +1484,7 @@ class TestGitCommitRealGit:
         assert not late_effect.exists()
         assert _head_sha(repo) == starting_head
         assert _index_bytes(repo) == starting_index
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_transaction_exception_rolls_back_and_releases_lock(
         self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
@@ -1512,13 +1512,13 @@ class TestGitCommitRealGit:
         assert _head_sha(repo) == head_before
         assert _index_bytes(repo) == index_before
         assert intended.read_text() == "v2\n"
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
         monkeypatch.undo()
         code, msg = git_commit("fix: intended", ["intended.txt"], cwd=repo)
         assert code == 0, msg
         assert _git("show", "HEAD:intended.txt", cwd=repo).stdout == "v2\n"
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_unrelated_index_only_staging_unchanged(self, tmp_path: Path) -> None:
         repo = _init_repo(tmp_path)
@@ -1543,7 +1543,7 @@ class TestGitCommitRealGit:
         assert _git("show", "HEAD:intended.txt", cwd=repo).stdout == "intended-v2\n"
         assert _git("show", "HEAD:unrelated.txt", cwd=repo).stdout == "unrelated-v1\n"
 
-    def test_stale_cortex_lock_fails_closed_without_force(self, tmp_path: Path) -> None:
+    def test_stale_transaction_lock_fails_closed_without_force(self, tmp_path: Path) -> None:
         repo = _init_repo(tmp_path)
         intended = repo / "intended.txt"
         intended.write_text("v1\n")
@@ -1554,7 +1554,7 @@ class TestGitCommitRealGit:
         active, err = resolve_active_index(repo)
         assert err is None
         assert active is not None
-        stale, stale_err = acquire_cortex_lock(repo_root=repo, active_index=active)
+        stale, stale_err = acquire_transaction_lock(repo_root=repo, active_index=active)
         assert stale_err is None
         assert stale is not None
 
@@ -1565,7 +1565,7 @@ class TestGitCommitRealGit:
         assert _head_sha(repo) == _git("rev-parse", "HEAD", cwd=repo).stdout.strip()
         stale.unlink()
 
-    def test_force_lock_recovers_valid_stale_cortex_lock(self, tmp_path: Path) -> None:
+    def test_force_lock_recovers_valid_stale_transaction_lock(self, tmp_path: Path) -> None:
         repo = _init_repo(tmp_path)
         intended = repo / "intended.txt"
         intended.write_text("v1\n")
@@ -1576,13 +1576,13 @@ class TestGitCommitRealGit:
         active, err = resolve_active_index(repo)
         assert err is None
         assert active is not None
-        stale = cortex_lock_path(active)
+        stale = transaction_lock_path(active)
         dead = subprocess.Popen([sys.executable, "-c", "pass"])
         dead.wait()
         stale.write_text(
             json.dumps(
                 {
-                    "schema_version": CORTEX_LOCK_SCHEMA_VERSION,
+                    "schema_version": TRANSACTION_LOCK_SCHEMA_VERSION,
                     "pid": dead.pid,
                     "hostname": current_hostname(),
                     "created_at": "2026-01-01T00:00:00+00:00",
@@ -1603,10 +1603,10 @@ class TestGitCommitRealGit:
         )
         assert code == 0, msg
         assert _git("show", "HEAD:intended.txt", cwd=repo).stdout == "v2\n"
-        assert not cortex_lock_path(active).exists()
-        assert _cortex_artifacts(repo) == []
+        assert not transaction_lock_path(active).exists()
+        assert _transaction_artifacts(repo) == []
 
-    def test_successful_and_failed_paths_leave_no_cortex_files(
+    def test_successful_and_failed_paths_leave_no_transaction_files(
         self, tmp_path: Path
     ) -> None:
         repo = _init_repo(tmp_path, enable_hooks=True)
@@ -1618,13 +1618,13 @@ class TestGitCommitRealGit:
         intended.write_text("v2\n")
         code, msg = git_commit("fix: intended", ["intended.txt"], cwd=repo)
         assert code == 0, msg
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
         intended.write_text("v3\n")
         _write_hook(repo, "pre-commit", "#!/bin/sh\nexit 1\n")
         code, msg = git_commit("fix: again", ["intended.txt"], cwd=repo)
         assert code == 1, msg
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []
 
     def test_no_staged_changes_real_git(self, tmp_path: Path) -> None:
         repo = _init_repo(tmp_path)
@@ -1640,4 +1640,4 @@ class TestGitCommitRealGit:
         assert "no staged" in msg.lower()
         assert _index_bytes(repo) == index_before
         assert _head_sha(repo) == head_before
-        assert _cortex_artifacts(repo) == []
+        assert _transaction_artifacts(repo) == []

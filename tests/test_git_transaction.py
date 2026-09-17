@@ -1,4 +1,4 @@
-"""Unit tests for git_atomic.transaction helpers."""
+"""Unit tests for git_fence.transaction helpers."""
 
 from __future__ import annotations
 
@@ -13,31 +13,31 @@ from unittest.mock import Mock
 
 import pytest
 
-from git_atomic.transaction import (
-    CORTEX_LOCK_SCHEMA_VERSION,
+from git_fence.transaction import (
+    TRANSACTION_LOCK_SCHEMA_VERSION,
     MISSING_INDEX_FINGERPRINT,
     OwnerLiveness,
     _check_posix_pid_liveness,
     _check_windows_pid_liveness,
     _working_tree_fingerprint_excluding,
-    acquire_cortex_lock,
+    acquire_transaction_lock,
     canonicalize_repo_path,
     check_pid_liveness,
     cleanup_temp_index,
-    cortex_lock_path,
+    transaction_lock_path,
     create_temp_index,
     current_hostname,
     fingerprint_index,
     initialize_temp_index,
     isolated_git_env,
     literal_pathspec,
-    release_cortex_lock,
+    release_transaction_lock,
     resolve_active_index,
-    validate_replaceable_cortex_lock,
+    validate_replaceable_transaction_lock,
 )
-from git_atomic.run import run_git
+from git_fence.run import run_git
 
-_TX = "git_atomic.transaction"
+_TX = "git_fence.transaction"
 
 
 def _git(*args: str, cwd: Path) -> None:
@@ -270,56 +270,56 @@ class TestWorkingTreeFingerprint:
 
 
 @pytest.mark.unit
-class TestCortexLock:
+class TestTransactionLock:
     def test_lock_path_sits_beside_index(self, tmp_path: Path) -> None:
         index = tmp_path / "index"
-        assert cortex_lock_path(index) == tmp_path / "index.cortex.lock"
+        assert transaction_lock_path(index) == tmp_path / "index.git-fence.lock"
 
     def test_acquire_writes_owner_metadata(self, tmp_path: Path) -> None:
         index = tmp_path / "index"
         index.write_bytes(b"idx")
-        lock, err = acquire_cortex_lock(repo_root=tmp_path, active_index=index)
+        lock, err = acquire_transaction_lock(repo_root=tmp_path, active_index=index)
         assert err is None
         assert lock is not None
         assert lock.exists()
         payload = json.loads(lock.read_text(encoding="utf-8"))
-        assert payload["schema_version"] == CORTEX_LOCK_SCHEMA_VERSION
+        assert payload["schema_version"] == TRANSACTION_LOCK_SCHEMA_VERSION
         assert payload["pid"] == os.getpid()
         assert payload["hostname"] == current_hostname()
         assert payload["created_at"]
         assert payload["repository_root"] == str(tmp_path)
         assert payload["active_index"] == str(index)
-        release_cortex_lock(lock)
+        release_transaction_lock(lock)
         assert not lock.exists()
 
     def test_acquire_is_exclusive(self, tmp_path: Path) -> None:
         index = tmp_path / "index"
-        first, err = acquire_cortex_lock(repo_root=tmp_path, active_index=index)
+        first, err = acquire_transaction_lock(repo_root=tmp_path, active_index=index)
         assert err is None
         assert first is not None
-        second, err2 = acquire_cortex_lock(repo_root=tmp_path, active_index=index)
+        second, err2 = acquire_transaction_lock(repo_root=tmp_path, active_index=index)
         assert second is None
         assert err2 is not None
         assert "already held" in err2
-        release_cortex_lock(first)
+        release_transaction_lock(first)
 
     def test_release_never_deletes_git_index_lock(self, tmp_path: Path) -> None:
         git_lock = tmp_path / "index.lock"
         git_lock.write_text("owned-by-git")
-        release_cortex_lock(git_lock)
+        release_transaction_lock(git_lock)
         assert git_lock.exists()
         assert git_lock.read_text() == "owned-by-git"
 
-    def test_release_refuses_replaced_cortex_lock(self, tmp_path: Path) -> None:
+    def test_release_refuses_replaced_transaction_lock(self, tmp_path: Path) -> None:
         index = tmp_path / "index"
         index.write_bytes(b"idx")
-        lock, err = acquire_cortex_lock(repo_root=tmp_path, active_index=index)
+        lock, err = acquire_transaction_lock(repo_root=tmp_path, active_index=index)
         assert err is None
         assert lock is not None
 
         lock.unlink()
         lock.write_text("replacement", encoding="utf-8")
-        release_cortex_lock(lock)
+        release_transaction_lock(lock)
 
         assert lock.read_text(encoding="utf-8") == "replacement"
 
@@ -335,7 +335,7 @@ def _write_lock_payload(
     *,
     repo_root: Path,
     active_index: Path,
-    schema_version: int = CORTEX_LOCK_SCHEMA_VERSION,
+    schema_version: int = TRANSACTION_LOCK_SCHEMA_VERSION,
     pid: Optional[int] = None,
     hostname: Optional[str] = None,
     created_at: str = "2026-01-01T00:00:00+00:00",
@@ -441,16 +441,16 @@ class TestPidLiveness:
 
 
 @pytest.mark.unit
-class TestCortexLockRecovery:
+class TestTransactionLockRecovery:
     def test_force_replaces_dead_owner_lock(self, tmp_path: Path) -> None:
         index = tmp_path / "index"
         index.write_bytes(b"idx")
-        lock_path = cortex_lock_path(index)
+        lock_path = transaction_lock_path(index)
         dead = _dead_pid()
         _write_lock_payload(lock_path, repo_root=tmp_path, active_index=index, pid=dead)
         original = lock_path.read_text(encoding="utf-8")
 
-        acquired, err = acquire_cortex_lock(
+        acquired, err = acquire_transaction_lock(
             repo_root=tmp_path, active_index=index, force=True
         )
         assert err is None
@@ -460,18 +460,18 @@ class TestCortexLockRecovery:
         payload = json.loads(lock_path.read_text(encoding="utf-8"))
         assert payload["pid"] == os.getpid()
         assert payload["hostname"] == current_hostname()
-        assert payload["schema_version"] == CORTEX_LOCK_SCHEMA_VERSION
-        release_cortex_lock(lock_path)
+        assert payload["schema_version"] == TRANSACTION_LOCK_SCHEMA_VERSION
+        release_transaction_lock(lock_path)
 
     def test_force_refuses_live_owner(self, tmp_path: Path) -> None:
         index = tmp_path / "index"
         index.write_bytes(b"idx")
-        lock_path = cortex_lock_path(index)
+        lock_path = transaction_lock_path(index)
         live_pid = os.getpid()
         _write_lock_payload(
             lock_path, repo_root=tmp_path, active_index=index, pid=live_pid
         )
-        acquired, err = acquire_cortex_lock(
+        acquired, err = acquire_transaction_lock(
             repo_root=tmp_path, active_index=index, force=True
         )
         assert acquired is None
@@ -484,7 +484,7 @@ class TestCortexLockRecovery:
     def test_force_refuses_foreign_host(self, tmp_path: Path) -> None:
         index = tmp_path / "index"
         index.write_bytes(b"idx")
-        lock_path = cortex_lock_path(index)
+        lock_path = transaction_lock_path(index)
         dead = _dead_pid()
         _write_lock_payload(
             lock_path,
@@ -493,7 +493,7 @@ class TestCortexLockRecovery:
             pid=dead,
             hostname="other-host.example",
         )
-        acquired, err = acquire_cortex_lock(
+        acquired, err = acquire_transaction_lock(
             repo_root=tmp_path, active_index=index, force=True
         )
         assert acquired is None
@@ -512,9 +512,9 @@ class TestCortexLockRecovery:
         )
         index = tmp_path / "index"
         index.write_bytes(b"idx")
-        lock_path = cortex_lock_path(index)
+        lock_path = transaction_lock_path(index)
         _write_lock_payload(lock_path, repo_root=tmp_path, active_index=index, pid=4242)
-        acquired, err = acquire_cortex_lock(
+        acquired, err = acquire_transaction_lock(
             repo_root=tmp_path, active_index=index, force=True
         )
         assert acquired is None
@@ -531,11 +531,11 @@ class TestCortexLockRecovery:
         )
         index = tmp_path / "index"
         index.write_bytes(b"idx")
-        lock_path = cortex_lock_path(index)
+        lock_path = transaction_lock_path(index)
         _write_lock_payload(lock_path, repo_root=tmp_path, active_index=index, pid=4242)
         original = lock_path.read_bytes()
 
-        acquired, err = acquire_cortex_lock(
+        acquired, err = acquire_transaction_lock(
             repo_root=tmp_path, active_index=index, force=True
         )
         assert acquired is None
@@ -549,7 +549,7 @@ class TestCortexLockRecovery:
     def test_force_refuses_symlink_lock(self, tmp_path: Path) -> None:
         index = tmp_path / "index"
         index.write_bytes(b"idx")
-        lock_path = cortex_lock_path(index)
+        lock_path = transaction_lock_path(index)
         target = tmp_path / "lock-target"
         target.write_bytes(b"target-payload")
         try:
@@ -559,7 +559,7 @@ class TestCortexLockRecovery:
         link_dest = lock_path.readlink()
         target_bytes = target.read_bytes()
 
-        acquired, err = acquire_cortex_lock(
+        acquired, err = acquire_transaction_lock(
             repo_root=tmp_path, active_index=index, force=True
         )
         assert acquired is None
@@ -573,10 +573,10 @@ class TestCortexLockRecovery:
     def test_force_refuses_directory_lock(self, tmp_path: Path) -> None:
         index = tmp_path / "index"
         index.write_bytes(b"idx")
-        lock_path = cortex_lock_path(index)
+        lock_path = transaction_lock_path(index)
         lock_path.mkdir()
 
-        acquired, err = acquire_cortex_lock(
+        acquired, err = acquire_transaction_lock(
             repo_root=tmp_path, active_index=index, force=True
         )
         assert acquired is None
@@ -590,14 +590,14 @@ class TestCortexLockRecovery:
     def test_force_rejects_malformed_metadata(self, tmp_path: Path) -> None:
         index = tmp_path / "index"
         index.write_bytes(b"idx")
-        lock_path = cortex_lock_path(index)
+        lock_path = transaction_lock_path(index)
         _write_lock_payload(
             lock_path,
             repo_root=tmp_path,
             active_index=index,
             extra="{not-json",
         )
-        acquired, err = acquire_cortex_lock(
+        acquired, err = acquire_transaction_lock(
             repo_root=tmp_path, active_index=index, force=True
         )
         assert acquired is None
@@ -609,9 +609,9 @@ class TestCortexLockRecovery:
     def test_force_rejects_missing_schema_fields(self, tmp_path: Path) -> None:
         index = tmp_path / "index"
         index.write_bytes(b"idx")
-        lock_path = cortex_lock_path(index)
+        lock_path = transaction_lock_path(index)
         lock_path.write_text('{"schema_version": 2, "pid": 1}\n', encoding="utf-8")
-        acquired, err = acquire_cortex_lock(
+        acquired, err = acquire_transaction_lock(
             repo_root=tmp_path, active_index=index, force=True
         )
         assert acquired is None
@@ -622,7 +622,7 @@ class TestCortexLockRecovery:
     def test_force_rejects_legacy_schema(self, tmp_path: Path) -> None:
         index = tmp_path / "index"
         index.write_bytes(b"idx")
-        lock_path = cortex_lock_path(index)
+        lock_path = transaction_lock_path(index)
         legacy = {
             "schema_version": 1,
             "pid": _dead_pid(),
@@ -631,7 +631,7 @@ class TestCortexLockRecovery:
             "active_index": str(index),
         }
         lock_path.write_text(json.dumps(legacy) + "\n", encoding="utf-8")
-        acquired, err = acquire_cortex_lock(
+        acquired, err = acquire_transaction_lock(
             repo_root=tmp_path, active_index=index, force=True
         )
         assert acquired is None
@@ -642,11 +642,11 @@ class TestCortexLockRecovery:
     def test_force_rejects_mismatched_repository(self, tmp_path: Path) -> None:
         index = tmp_path / "index"
         index.write_bytes(b"idx")
-        lock_path = cortex_lock_path(index)
+        lock_path = transaction_lock_path(index)
         other_root = tmp_path / "other-repo"
         other_root.mkdir()
         _write_lock_payload(lock_path, repo_root=other_root, active_index=index)
-        acquired, err = acquire_cortex_lock(
+        acquired, err = acquire_transaction_lock(
             repo_root=tmp_path, active_index=index, force=True
         )
         assert acquired is None
@@ -659,9 +659,9 @@ class TestCortexLockRecovery:
         other_index = tmp_path / "other-index"
         index.write_bytes(b"idx")
         other_index.write_bytes(b"other")
-        lock_path = cortex_lock_path(index)
+        lock_path = transaction_lock_path(index)
         _write_lock_payload(lock_path, repo_root=tmp_path, active_index=other_index)
-        acquired, err = acquire_cortex_lock(
+        acquired, err = acquire_transaction_lock(
             repo_root=tmp_path, active_index=index, force=True
         )
         assert acquired is None
@@ -674,14 +674,14 @@ class TestCortexLockRecovery:
     ) -> None:
         index = tmp_path / "index"
         index.write_bytes(b"idx")
-        lock_path = cortex_lock_path(index)
+        lock_path = transaction_lock_path(index)
         _write_lock_payload(lock_path, repo_root=tmp_path, active_index=index)
 
         def _swap(path: Path) -> None:
             path.write_text("swapped-during-recovery\n", encoding="utf-8")
 
-        monkeypatch.setattr(f"{_TX}.before_replace_cortex_lock", _swap)
-        acquired, err = acquire_cortex_lock(
+        monkeypatch.setattr(f"{_TX}.before_replace_transaction_lock", _swap)
+        acquired, err = acquire_transaction_lock(
             repo_root=tmp_path, active_index=index, force=True
         )
         assert acquired is None
@@ -695,19 +695,19 @@ class TestCortexLockRecovery:
         index.write_bytes(b"idx")
         git_lock = tmp_path / "index.lock"
         git_lock.write_text("owned-by-git")
-        lock_path = cortex_lock_path(index)
+        lock_path = transaction_lock_path(index)
         _write_lock_payload(lock_path, repo_root=tmp_path, active_index=index)
 
-        acquired, err = acquire_cortex_lock(
+        acquired, err = acquire_transaction_lock(
             repo_root=tmp_path, active_index=index, force=True
         )
         assert err is None
         assert acquired is not None
         assert git_lock.exists()
         assert git_lock.read_text() == "owned-by-git"
-        release_cortex_lock(acquired)
+        release_transaction_lock(acquired)
 
-        refusal = validate_replaceable_cortex_lock(
+        refusal = validate_replaceable_transaction_lock(
             git_lock, repo_root=tmp_path, active_index=index
         )
         assert refusal is not None
@@ -718,8 +718,8 @@ class TestCortexLockRecovery:
 @pytest.mark.unit
 class TestTempIndexCleanup:
     def test_removes_temp_index_and_its_lock(self, tmp_path: Path) -> None:
-        temp_index = tmp_path / "index.cortex-abc"
-        temp_lock = tmp_path / "index.cortex-abc.lock"
+        temp_index = tmp_path / "index.git-fence-abc"
+        temp_lock = tmp_path / "index.git-fence-abc.lock"
         temp_index.write_bytes(b"tmp")
         temp_lock.write_text("lock")
         cleanup_temp_index(temp_index)
@@ -727,7 +727,7 @@ class TestTempIndexCleanup:
         assert not temp_lock.exists()
 
     def test_missing_files_are_not_an_error(self, tmp_path: Path) -> None:
-        cleanup_temp_index(tmp_path / "index.cortex-missing")
+        cleanup_temp_index(tmp_path / "index.git-fence-missing")
 
     def test_does_not_touch_git_owned_index_lock(self, tmp_path: Path) -> None:
         git_lock = tmp_path / "index.lock"
@@ -744,7 +744,7 @@ class TestTempIndexCleanup:
         assert created is not None
         assert not created.exists()
         assert created.parent == tmp_path
-        assert created.name.startswith("index.cortex-")
+        assert created.name.startswith("index.git-fence-")
         leftover_lock = Path(str(created) + ".lock")
         leftover_lock.write_text("git-temp-lock")
         cleanup_temp_index(created)
@@ -911,7 +911,7 @@ class TestCleanupOnExceptionPath:
         lock: Optional[Path] = None
         temp: Optional[Path] = None
         try:
-            lock, lock_err = acquire_cortex_lock(repo_root=repo, active_index=active)
+            lock, lock_err = acquire_transaction_lock(repo_root=repo, active_index=active)
             assert lock_err is None
             temp, temp_err = create_temp_index(active)
             assert temp_err is None
@@ -921,8 +921,8 @@ class TestCleanupOnExceptionPath:
             if temp is not None:
                 cleanup_temp_index(temp)
             if lock is not None:
-                release_cortex_lock(lock)
+                release_transaction_lock(lock)
         git_dir = repo / ".git"
-        leftovers = [path for path in git_dir.iterdir() if ".cortex" in path.name]
+        leftovers = [path for path in git_dir.iterdir() if ".transaction" in path.name]
         assert leftovers == []
         assert not (git_dir / "index.lock").exists()

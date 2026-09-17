@@ -12,9 +12,9 @@ from pathlib import Path
 
 import pytest
 
-import git_atomic.self_test as self_test_module
-from git_atomic.self_test import SELF_TEST_CHECK_IDS, self_test_report
-from git_atomic.standalone_cli import main
+import git_fence.self_test as self_test_module
+from git_fence.self_test import SELF_TEST_CHECK_IDS, self_test_report
+from git_fence.standalone_cli import main
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -139,7 +139,7 @@ def test_permission_retry_propagates_a_second_failure(
 def test_cleanup_retry_failure_is_reported(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    sandbox = tmp_path / "git-atomic-self-test-cleanup-failure"
+    sandbox = tmp_path / "git-fence-self-test-cleanup-failure"
     real_remove = self_test_module._remove_sandbox
     cleanup_error = PermissionError("still denied")
 
@@ -188,7 +188,7 @@ def test_installed_self_test_passes_without_touching_caller_repository(
     caller_repo: Path, tmp_path: Path
 ) -> None:
     scripts_directory = Path(sysconfig.get_path("scripts"))
-    assert shutil.which("git-atomic", path=str(scripts_directory)) is not None
+    assert shutil.which("git-fence", path=str(scripts_directory)) is not None
     hostile_home = tmp_path / "hostile-home"
     hostile_home.mkdir()
     hostile_hooks = tmp_path / "hostile-hooks"
@@ -222,7 +222,7 @@ def test_installed_self_test_passes_without_touching_caller_repository(
     hostile_before = hostile_config.read_bytes()
 
     result = subprocess.run(
-        ["git", "atomic", "self-test", "--json"],
+        ["git", "fence", "self-test", "--json"],
         cwd=caller_repo,
         capture_output=True,
         check=False,
@@ -233,7 +233,7 @@ def test_installed_self_test_passes_without_touching_caller_repository(
 
     assert result.returncode == 0, result.stdout + result.stderr
     report = json.loads(result.stdout)
-    assert report["schema_version"] == 1
+    assert report["schema_version"] == 2
     assert report["operation"] == "self-test"
     assert report["outcome"] == "passed"
     assert report["exit_code"] == 0
@@ -242,7 +242,7 @@ def test_installed_self_test_passes_without_touching_caller_repository(
         SELF_TEST_CHECK_IDS
     )
     assert all(check["status"] == "pass" for check in report["checks"])
-    assert all("git-atomic-self-test" not in check["detail"] for check in report["checks"])
+    assert all("git-fence-self-test" not in check["detail"] for check in report["checks"])
     assert _caller_state(caller_repo) == before
     assert hostile_config.read_bytes() == hostile_before
     assert not hook_marker.exists()
@@ -274,7 +274,7 @@ def test_self_test_human_output_reports_each_check(
 def test_failure_skips_dependent_checks_sanitizes_path_and_cleans_up(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    sandbox = tmp_path / "git-atomic-self-test-secret"
+    sandbox = tmp_path / "git-fence-self-test-secret"
     real_run = self_test_module._run_command
 
     def fail_commit_preview(*args: object, **kwargs: object):

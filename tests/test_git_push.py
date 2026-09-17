@@ -11,9 +11,9 @@ from pathlib import Path
 
 import pytest
 
-from git_atomic.push import git_push
-from git_atomic.transaction import resolve_active_index, transaction_journal_path
-from git_atomic.transaction import cortex_lock_path
+from git_fence.push import git_push
+from git_fence.transaction import resolve_active_index, transaction_journal_path
+from git_fence.transaction import transaction_lock_path
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -97,7 +97,7 @@ class TestGitPush:
         self, repository: tuple[Path, Path]
     ) -> None:
         repo, _remote = repository
-        _git("config", "git-atomic.protectedBranches", "release/*", cwd=repo)
+        _git("config", "fence.protectedBranches", "release/*", cwd=repo)
         code, message = git_push(
             "origin", "main:release/next", force_with_lease=True, cwd=repo
         )
@@ -227,7 +227,7 @@ class TestGitPush:
             [
                 sys.executable,
                 "-m",
-                "git_atomic.standalone_cli",
+                "git_fence.standalone_cli",
                 "push",
                 "origin",
                 "main",
@@ -257,7 +257,7 @@ class TestGitPush:
         assert error is None and active_index is not None
         assert process.returncode == 1
         assert not late_effect.exists()
-        assert not cortex_lock_path(active_index).exists()
+        assert not transaction_lock_path(active_index).exists()
         assert subprocess.run(
             ["git", "show-ref", "--verify", "--quiet", "refs/heads/main"],
             cwd=remote,

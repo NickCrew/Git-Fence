@@ -1,13 +1,13 @@
 # Python API
 
-The names exported directly from `git_atomic` form the supported Python API.
+The names exported directly from `git_fence` form the supported Python API.
 Import from the package root rather than from implementation modules:
 
 ```python
-from git_atomic import git_commit, repository_status
+from git_fence import git_commit, repository_status
 ```
 
-Names that are only available from modules such as `git_atomic.transaction` are
+Names that are only available from modules such as `git_fence.transaction` are
 implementation details and may change without notice. The package is pre-1.0, so
 incompatible changes to the supported API may occur in a minor release and will be
 recorded in the changelog.
@@ -17,7 +17,7 @@ recorded in the changelog.
 Install the same package used by the command-line interface:
 
 ```bash
-python -m pip install git-atomic \
+python -m pip install git-fence \
   --index-url "https://example.invalid"
 ```
 
@@ -154,7 +154,7 @@ object ID returned by preview.
 
 ```python
 from pathlib import Path
-from git_atomic import git_commit
+from git_fence import git_commit
 
 code, message = git_commit(
     "fix(parser): reject empty input",
@@ -646,7 +646,7 @@ worktree_set_base_dir(
 ) -> tuple[int, str]
 ```
 
-Creates the base directory when necessary and records `cortex.worktreeDir` in local
+Creates the base directory when necessary and records `fence.worktreeDir` in local
 Git configuration. Relative paths are resolved from the repository root.
 
 ### `worktree_clear_base_dir`
@@ -661,7 +661,7 @@ worktree_clear_base_dir(
 ) -> tuple[int, str]
 ```
 
-Removes `cortex.worktreeDir` from local Git configuration. It does not remove the
+Removes `fence.worktreeDir` from local Git configuration. It does not remove the
 directory or any worktree.
 
 ## Diagnostics and recovery
@@ -731,12 +731,12 @@ lock_status(repo_root: Path) -> tuple[int, dict[str, Any]]
 Returns the active index path, Git index lock, shared transaction lock, and recovery
 journal. When available, lock details include owner liveness.
 
-### `break_cortex_lock`
+### `break_transaction_lock`
 
-<!-- api:break_cortex_lock -->
+<!-- api:break_transaction_lock -->
 
 ```python
-break_cortex_lock(
+break_transaction_lock(
     repo_root: Path,
     *,
     confirm: bool = False,
@@ -747,12 +747,12 @@ Removes only a confirmed, provably stale transaction lock when no recovery journ
 exists. It refuses live or indeterminate owners and never removes Git's
 `index.lock`.
 
-### `recover_cortex_transaction`
+### `recover_transaction`
 
-<!-- api:recover_cortex_transaction -->
+<!-- api:recover_transaction -->
 
 ```python
-recover_cortex_transaction(
+recover_transaction(
     repo_root: Path,
     *,
     confirm: bool = False,
@@ -838,7 +838,7 @@ is_protected_branch(
 ```
 
 Performs exact membership against `protected`, defaulting to `main` and `master`.
-This low-level helper does not read `git-atomic.protectedBranches` and does not apply
+This low-level helper does not read `fence.protectedBranches` and does not apply
 the wildcard matching used by `git_push`.
 
 ### `check_dirty_tree`
@@ -918,7 +918,7 @@ lock, or yields an error string without acquiring it. Callers must check the yie
 value before mutating Git:
 
 ```python
-from git_atomic import mutation_guard, run_git
+from git_fence import mutation_guard, run_git
 
 with mutation_guard(repo_root, require_clean=True) as error:
     if error is not None:

@@ -1,6 +1,6 @@
 # Safety and recovery
 
-`git-atomic` has two kinds of commands. The distinction determines what can be
+`git-fence` has two kinds of commands. The distinction determines what can be
 recovered after interruption.
 
 ## Transactional commands
@@ -14,8 +14,8 @@ The transaction protects these invariants:
 - Only explicitly named files or allowed patch paths enter the commit.
 - Existing staged changes outside those paths survive unchanged.
 - HEAD must still match the starting value when the new commit is published.
-- A competing `git-atomic` or compatible Cortex transaction cannot use the same
-  active index at the same time.
+- A competing Git Fence transaction cannot use the same active index at the same
+  time.
 - Cleanup either completes or leaves enough journal state for verified recovery.
 
 The transaction does not make the filesystem, Git hooks, or remote services
@@ -48,18 +48,18 @@ transaction journal because they do not publish an isolated-index commit.
 
 ## Files on disk
 
-The names are part of the interoperability contract with Cortex and must not be
-changed:
+These names are Git Fence's on-disk transaction contract and must remain stable
+after launch:
 
 | Artifact | Purpose |
 | --- | --- |
-| `.cortex.lock` adjacent to the active index | Exclusive transaction ownership and owner identity. |
-| `.cortex-transaction.json` adjacent to the active index | Durable phase, starting ref, commit object, and recovery paths. |
-| `{index}.lock` | Git's own index lock. `git-atomic` removes it only when ownership can be proven. |
-| `{index}.cortex-*` | Prepared or reconciliation indexes retained when recovery needs them. |
+| `.git-fence.lock` adjacent to the active index | Exclusive transaction ownership and owner identity. |
+| `.git-fence-transaction.json` adjacent to the active index | Durable phase, starting ref, commit object, and recovery paths. |
+| `{index}.lock` | Git's own index lock. `git-fence` removes it only when ownership can be proven. |
+| `{index}.git-fence-*` | Prepared or reconciliation indexes retained when recovery needs them. |
 
 Linked worktrees and `GIT_INDEX_FILE` can select an index outside the repository
-root. Use `git atomic lock status --json` to obtain the exact artifact paths.
+root. Use `git fence lock status --json` to obtain the exact artifact paths.
 
 ## Recover an interrupted transaction
 
@@ -67,14 +67,14 @@ root. Use `git atomic lock status --json` to obtain the exact artifact paths.
 2. Inspect the state:
 
    ```bash
-   git atomic status --json
-   git atomic lock status --json
+   git fence status --json
+   git fence lock status --json
    ```
 
 3. If `recovery.present` is `true`, run verified recovery:
 
    ```bash
-   git atomic lock recover --confirm
+   git fence lock recover --confirm
    ```
 
 4. Inspect status again. Continue only when `cleanup_complete` is `true` and the
@@ -86,19 +86,19 @@ manual inspection if recovery returns `2`.
 
 ## Handle a stale transaction lock
 
-Run `git atomic lock status --json` first. `owner_liveness` may be `alive`, `dead`,
+Run `git fence lock status --json` first. `owner_liveness` may be `alive`, `dead`,
 or `unknown`.
 
 - Do not break a lock owned by a live process.
 - Do not assume `unknown` means stale. Host or permission boundaries can prevent
   liveness checks.
 - If the owner is confirmed dead and no journal exists, run
-  `git atomic lock break --confirm`.
+  `git fence lock break --confirm`.
 - If a journal exists, use `lock recover`; `lock break` refuses that state.
 
 ## Handle Git's `index.lock`
 
-`git-atomic` does not treat an arbitrary `index.lock` as its own. Check for a live
+`git-fence` does not treat an arbitrary `index.lock` as its own. Check for a live
 Git process and inspect the repository before removing one manually. The recovery
 path only removes an index lock when it can prove that the lock links to a
 transaction-owned index.
@@ -110,20 +110,20 @@ started through the wrapper can be continued after every conflict is resolved an
 staged, or restored with a confirmed abort:
 
 ```bash
-git atomic merge --continue
-git atomic merge --abort --confirm
+git fence merge --continue
+git fence merge --abort --confirm
 ```
 
 Resolve or abort cherry-pick and revert operations with the corresponding Git
-command, then verify the working tree and index before retrying `git atomic`.
+command, then verify the working tree and index before retrying `git fence`.
 
 For a rebase started through the wrapper, resolve and stage conflicts before
 continuing, or restore the original branch and HEAD with a confirmed abort:
 
 ```bash
-git atomic rebase --continue
-git atomic rebase --abort --confirm
+git fence rebase --continue
+git fence rebase --abort --confirm
 ```
 
-Merge and rebase are not journaled by git-atomic. Git's native operation state is
+Merge and rebase are not journaled by git-fence. Git's native operation state is
 the recovery record until the operation finishes or is aborted.

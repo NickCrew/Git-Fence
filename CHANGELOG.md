@@ -12,34 +12,34 @@ hand.
 ### Continuous Integration
 
 - Expose installed entry points in platform jobs
-  ([`3fdd37a`](https://github.com/NickCrew/git-atomic/-/commit/3fdd37ad64353fe3bfccaec920f9e18452b4d4fe))
+  ([`3fdd37a`](https://github.com/NickCrew/git-fence/-/commit/3fdd37ad64353fe3bfccaec920f9e18452b4d4fe))
 
 ### Documentation
 
 - **roadmap**: Record candidate platform evidence
-  ([`d7455e5`](https://github.com/NickCrew/git-atomic/-/commit/d7455e52c0b4119ea2c628bb0f93f3f735b0e6fa))
+  ([`d7455e5`](https://github.com/NickCrew/git-fence/-/commit/d7455e52c0b4119ea2c628bb0f93f3f735b0e6fa))
 
 - **roadmap**: Record exact macOS candidate evidence
-  ([`4b7b009`](https://github.com/NickCrew/git-atomic/-/commit/4b7b009b366f3cf881f7d19a5225724e4067d105))
+  ([`4b7b009`](https://github.com/NickCrew/git-fence/-/commit/4b7b009b366f3cf881f7d19a5225724e4067d105))
 
 - **roadmap**: Record WSL candidate validation
-  ([`e0f768e`](https://github.com/NickCrew/git-atomic/-/commit/e0f768ed9b4584d5192559cf20ad4f3b60534780))
+  ([`e0f768e`](https://github.com/NickCrew/git-fence/-/commit/e0f768ed9b4584d5192559cf20ad4f3b60534780))
 
 ### Features
 
 - **cli**: Add diagnostics and shell completions
-  ([`b6abbfa`](https://github.com/NickCrew/git-atomic/-/commit/b6abbfacbf8aa160de00c74d5893e4e59fbec7b3))
+  ([`b6abbfa`](https://github.com/NickCrew/git-fence/-/commit/b6abbfacbf8aa160de00c74d5893e4e59fbec7b3))
 
 - **preview**: Show exact isolated commit diff
-  ([`6c42e06`](https://github.com/NickCrew/git-atomic/-/commit/6c42e063639bd519a1fe96e0538a1373963852d3))
+  ([`6c42e06`](https://github.com/NickCrew/git-fence/-/commit/6c42e063639bd519a1fe96e0538a1373963852d3))
 
 ### Testing
 
 - **cli**: Make generated checks portable on Windows
-  ([`ac7f265`](https://github.com/NickCrew/git-atomic/-/commit/ac7f2657b6213eb8ead5efd49dedfdf2662b9251))
+  ([`ac7f265`](https://github.com/NickCrew/git-fence/-/commit/ac7f2657b6213eb8ead5efd49dedfdf2662b9251))
 
 - **preview**: Stabilize line endings on Windows
-  ([`05d1a73`](https://github.com/NickCrew/git-atomic/-/commit/05d1a73881ae9abb19980218e135f88e234b3d7f))
+  ([`05d1a73`](https://github.com/NickCrew/git-fence/-/commit/05d1a73881ae9abb19980218e135f88e234b3d7f))
 
 
 ## v0.5.0 (2026-09-13)
@@ -47,26 +47,26 @@ hand.
 ### Bug Fixes
 
 - **transaction**: Bound working-tree fingerprint
-  ([`78f4e61`](https://github.com/NickCrew/git-atomic/-/commit/78f4e612527e8125c8dc62188f3afdc197ac0527))
+  ([`78f4e61`](https://github.com/NickCrew/git-fence/-/commit/78f4e612527e8125c8dc62188f3afdc197ac0527))
 
 ### Documentation
 
 - **macos**: Record launch qualification
-  ([`e9e0df4`](https://github.com/NickCrew/git-atomic/-/commit/e9e0df4c574f9244945504be481b5a2d331f6628))
+  ([`e9e0df4`](https://github.com/NickCrew/git-fence/-/commit/e9e0df4c574f9244945504be481b5a2d331f6628))
 
 - **roadmap**: Prioritize guarded sync
-  ([`5beb133`](https://github.com/NickCrew/git-atomic/-/commit/5beb133de975fccb9c55e9ed1147fb1ed7e95cff))
+  ([`5beb133`](https://github.com/NickCrew/git-fence/-/commit/5beb133de975fccb9c55e9ed1147fb1ed7e95cff))
 
 - **windows**: Record native qualification
-  ([`70a0e8d`](https://github.com/NickCrew/git-atomic/-/commit/70a0e8dd2fa0460a32c686ef3b010e00d475f0a1))
+  ([`70a0e8d`](https://github.com/NickCrew/git-fence/-/commit/70a0e8dd2fa0460a32c686ef3b010e00d475f0a1))
 
 - **wsl**: Record WSL1 qualification
-  ([`869b987`](https://github.com/NickCrew/git-atomic/-/commit/869b987e0e7329d2cda4a38038812b62ac31757d))
+  ([`869b987`](https://github.com/NickCrew/git-fence/-/commit/869b987e0e7329d2cda4a38038812b62ac31757d))
 
 ### Features
 
 - **sync**: Add guarded fast-forward
-  ([`c33793b`](https://github.com/NickCrew/git-atomic/-/commit/c33793b3cdd2c19b80159232fb730569382db8ea))
+  ([`c33793b`](https://github.com/NickCrew/git-fence/-/commit/c33793b3cdd2c19b80159232fb730569382db8ea))
 
 
 ## v0.4.1 (2026-09-13)
@@ -74,17 +74,17 @@ hand.
 ### Bug Fixes
 
 - **release**: Skip non-release commits
-  ([`e193090`](https://github.com/NickCrew/git-atomic/-/commit/e1930900a619e06c44c91796c904cccfab5d7fbf))
+  ([`e193090`](https://github.com/NickCrew/git-fence/-/commit/e1930900a619e06c44c91796c904cccfab5d7fbf))
 
 ### Documentation
 
 - **brand**: Position guarded git
-  ([`492b388`](https://github.com/NickCrew/git-atomic/-/commit/492b3885a7a194e2f72cdee3e27e0b924d7c0b7e))
+  ([`492b388`](https://github.com/NickCrew/git-fence/-/commit/492b3885a7a194e2f72cdee3e27e0b924d7c0b7e))
 
 ### Testing
 
 - **release**: Pin positioning sentence
-  ([`1334c63`](https://github.com/NickCrew/git-atomic/-/commit/1334c63369e5ab6607183620550a1891e9d6ca56))
+  ([`1334c63`](https://github.com/NickCrew/git-fence/-/commit/1334c63369e5ab6607183620550a1891e9d6ca56))
 
 
 ## v0.4.0 (2026-09-13)
@@ -92,28 +92,28 @@ hand.
 ### Bug Fixes
 
 - **rebase**: Avoid update-refs cli flag
-  ([`733c2af`](https://github.com/NickCrew/git-atomic/-/commit/733c2afa1156c87b404f8e8157808b6863aca543))
+  ([`733c2af`](https://github.com/NickCrew/git-fence/-/commit/733c2afa1156c87b404f8e8157808b6863aca543))
 
 - **release**: Publish usable install steps
-  ([`fde1bfc`](https://github.com/NickCrew/git-atomic/-/commit/fde1bfc862fe47873b12d82dc6b33188e09a2fef))
+  ([`fde1bfc`](https://github.com/NickCrew/git-fence/-/commit/fde1bfc862fe47873b12d82dc6b33188e09a2fef))
 
 ### Continuous Integration
 
 - **release**: Gate target platforms
-  ([`626ee1e`](https://github.com/NickCrew/git-atomic/-/commit/626ee1e85ef1a47ee2f452244ad4f6e73cc650f3))
+  ([`626ee1e`](https://github.com/NickCrew/git-fence/-/commit/626ee1e85ef1a47ee2f452244ad4f6e73cc650f3))
 
 ### Features
 
 - **rebase**: Add guarded lifecycle
-  ([`9253b41`](https://github.com/NickCrew/git-atomic/-/commit/9253b419c705018fab09547e3e9ada2b2b6c4cb9))
+  ([`9253b41`](https://github.com/NickCrew/git-fence/-/commit/9253b419c705018fab09547e3e9ada2b2b6c4cb9))
 
 ### Testing
 
 - **rebase**: Cover guarded lifecycle
-  ([`f8baa5d`](https://github.com/NickCrew/git-atomic/-/commit/f8baa5d1e6b31487119a56d6311003f77f5e1ef1))
+  ([`f8baa5d`](https://github.com/NickCrew/git-fence/-/commit/f8baa5d1e6b31487119a56d6311003f77f5e1ef1))
 
 - **release**: Guard launch contracts
-  ([`5d779a0`](https://github.com/NickCrew/git-atomic/-/commit/5d779a02844bfebeaa52f7b788a529fad515550a))
+  ([`5d779a0`](https://github.com/NickCrew/git-fence/-/commit/5d779a02844bfebeaa52f7b788a529fad515550a))
 
 
 ## v0.3.0 (2026-09-11)
@@ -121,15 +121,15 @@ hand.
 ### Documentation
 
 - **changelog**: Add version-list insertion marker for semantic-release
-  ([`19f5b0e`](https://github.com/NickCrew/git-atomic/-/commit/19f5b0e99cba4d52dbb112f24530a6c25dfe27e5))
+  ([`19f5b0e`](https://github.com/NickCrew/git-fence/-/commit/19f5b0e99cba4d52dbb112f24530a6c25dfe27e5))
 
 - **install**: Add standard pip method
-  ([`2920305`](https://github.com/NickCrew/git-atomic/-/commit/29203053f4c827cf618b8537ef4d76a443a5d82d))
+  ([`2920305`](https://github.com/NickCrew/git-fence/-/commit/29203053f4c827cf618b8537ef4d76a443a5d82d))
 
 ### Features
 
 - **release**: Attach built wheel and sdist as downloadable release assets
-  ([`a76c46a`](https://github.com/NickCrew/git-atomic/-/commit/a76c46ac51be9853f935dfc06703e9e3f23ffc50))
+  ([`a76c46a`](https://github.com/NickCrew/git-fence/-/commit/a76c46ac51be9853f935dfc06703e9e3f23ffc50))
 
 
 ## Unreleased
