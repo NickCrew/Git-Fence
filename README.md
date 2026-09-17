@@ -1,4 +1,4 @@
-![git-atomic: Guarded Git operations for developers, scripts, and coding agents.](docs/assets/readme-banner.webp)
+![Git Fence: Guarded Git operations for developers, scripts, and coding agents.](docs/assets/readme-banner.webp)
 
 # git-atomic
 
