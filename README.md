@@ -355,9 +355,50 @@ against the same repository because they do not share a transaction lock.
 
 ## Development
 
+This repository uses [mise](https://mise.jdx.dev/getting-started/) to install the
+exact Python and `uv` versions from [mise.toml](mise.toml). The tasks use the
+committed [uv.lock](uv.lock), so local development and CI resolve the same test
+dependencies.
+
+Install mise for your platform:
+
 ```bash
-mise run check
+# macOS
+brew install mise
+
+# Ubuntu or WSL
+curl -fsSL https://mise.run | sh
+eval "$(~/.local/bin/mise activate bash)"
 ```
+
+On native Windows, run `winget install jdx.mise`, then activate it in PowerShell:
+
+```powershell
+(&mise activate pwsh) | Out-String | Invoke-Expression
+```
+
+From the repository root, review and trust the checked-in configuration, then
+install the pinned tools and locked dependencies:
+
+```bash
+mise trust
+mise run install
+```
+
+The base task surface is:
+
+| Task | Result |
+| --- | --- |
+| `mise run default` | List available project tasks. |
+| `mise run install` | Install pinned tools and locked development dependencies. |
+| `mise run test` | Run the maintained test suite. |
+| `mise run build` | Build the wheel and source distribution. |
+| `mise run check` | Run the complete local pre-merge gate. |
+| `mise run ci` | Run the aggregate contract expected in CI. |
+| `mise run clean` | Remove generated output without touching source files. |
+
+`mise run package-smoke` and `mise run docs-check` expose the package and
+documentation portions of the gate. `mise tasks` lists the complete task surface.
 
 The full gate runs generated-document checks, Markdown link checks, the test
 suite, a clean package build, an installed-wheel smoke test, and

@@ -1,0 +1,28 @@
+# Git Fence documentation navigator
+
+Start with the task you need to complete. The repository README is the shortest
+product overview and agent-workflow guide. These pages carry the detailed
+operational and development contracts.
+
+## Install and operate Git Fence
+
+| Need | Read |
+| --- | --- |
+| Install, upgrade, troubleshoot, enable completion, and make a first commit | [Getting started](getting-started.md) |
+| Follow a complete commit, patch, push, rebase, stash, branch, or worktree procedure | [Workflows](workflows.md) |
+| Configure remotes and worktree placement | [Configuration](configuration.md) |
+| Recover from a lock, journal, merge conflict, or rebase conflict | [Safety and recovery](safety-and-recovery.md) |
+
+## Integrate or extend Git Fence
+
+| Need | Read |
+| --- | --- |
+| Look up command arguments, output, or exit behavior | [Command reference](command-reference.md) |
+| Consume JSON output from a script | [Automation](automation.md) |
+| Call Git Fence from Python | [Python API](python-api.md) |
+| Understand the isolated index, publication, and journal | [Architecture](architecture.md) |
+| Add or change a command | [Extending the CLI](extending-the-cli.md) |
+| See planned enhancements and their order | [Roadmap](roadmap.md) |
+
+Return to the [repository README](../README.md) for the product overview,
+installation summary, and recommended agent policy.

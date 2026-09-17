@@ -8,30 +8,30 @@ run = "mise tasks"
 
 [tasks.install]
 description = "Install pinned tools and project dependencies"
-run = "uv sync --extra dev"
+run = "uv sync --locked --extra dev"
 
 [tasks.test]
 description = "Run the maintained test suite"
 depends = ["install"]
-run = "uv run python -m pytest"
+run = "uv run --locked python -m pytest"
 
 [tasks.build]
 description = "Build the wheel and sdist"
 depends = ["install"]
-run = "rm -rf dist && uv build"
+run = "python scripts/clean.py --build-only && uv build"
 
 [tasks.package-smoke]
 description = "Verify the built distributions in a disposable environment"
 depends = ["build"]
-run = "uv run python scripts/smoke_built_package.py"
+run = "uv run --locked python scripts/smoke_built_package.py"
 
 [tasks.docs-check]
 description = "Verify generated documentation and Markdown links"
 depends = ["install"]
 run = """
-uv run python scripts/generate_cli_reference.py --check
-uv run python scripts/generate_shell_completions.py --check
-uv run python scripts/check_markdown_links.py
+uv run --locked python scripts/generate_cli_reference.py --check
+uv run --locked python scripts/generate_shell_completions.py --check
+uv run --locked python scripts/check_markdown_links.py
 """
 
 [tasks.check]
@@ -45,8 +45,4 @@ depends = ["check"]
 
 [tasks.clean]
 description = "Remove generated outputs"
-run = """
-rm -rf dist build .pytest_cache
-find . -name '__pycache__' -type d -prune -exec rm -rf {} +
-find . -name '*.egg-info' -type d -prune -exec rm -rf {} +
-"""
+run = "python scripts/clean.py"

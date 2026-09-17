@@ -31,6 +31,11 @@ bars the registry only for repositories that do not publish, and this one does.
 
 ## Local workflow
 
+Create a short-lived branch for each change and open a merge request. Keep the
+merge request in Draft while evidence is incomplete, require a green pipeline
+and resolved discussions, then squash merge with a Conventional Commit title.
+The squash commit is the canonical change on `main`.
+
 ```bash
 mise trust && mise run test        # installs dependencies, then runs the suite
 mise run check                     # the full local pre-merge gate
@@ -42,6 +47,19 @@ Without mise:
 pip install --editable ".[dev]"
 python -m pytest
 ```
+
+### Default-branch push identity
+
+The protected `main` branch permits direct pushes only from the project owner.
+That owner is the approved release identity because GitLab job tokens inherit
+the permissions of the user who triggered the pipeline. Human-authored changes
+still go through merge requests; the direct-push allowance exists for the
+automatic semantic-release commit and tag.
+
+If the project gains another Maintainer, replace this owner-specific allowance
+with a dedicated release-bot identity before that Maintainer can trigger a
+release. The release job must continue using a short-lived protected credential,
+and ordinary Maintainers must remain unable to push directly to `main`.
 
 ## Validation
 

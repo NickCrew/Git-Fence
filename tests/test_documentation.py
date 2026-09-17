@@ -19,6 +19,21 @@ ROOT = Path(__file__).resolve().parents[1]
 COMMAND_REFERENCE = ROOT / "docs" / "command-reference.md"
 README = ROOT / "README.md"
 PYTHON_API_REFERENCE = ROOT / "docs" / "python-api.md"
+REQUIRED_REPOSITORY_ENTRYPOINTS = (
+    ".editorconfig",
+    ".gitattributes",
+    ".gitignore",
+    ".gitlab-ci.yml",
+    ".gitlab/issue_templates/Bug.md",
+    ".gitlab/issue_templates/Feature.md",
+    ".gitlab/merge_request_templates/Default.md",
+    "CODEOWNERS",
+    "CONTRIBUTING.md",
+    "README.md",
+    "docs/NAVIGATOR.md",
+    "logo.png",
+    "mise.toml",
+)
 TEXT_SUFFIXES = {
     ".bash",
     ".json",
@@ -53,6 +68,15 @@ def _section(text: str, command: str) -> str:
     if match is None:
         return text[start:]
     return text[start : start + len(marker) + match.start()]
+
+
+@pytest.mark.unit
+def test_required_repository_entrypoints_exist() -> None:
+    missing = [
+        path for path in REQUIRED_REPOSITORY_ENTRYPOINTS if not (ROOT / path).is_file()
+    ]
+
+    assert missing == []
 
 
 @pytest.mark.unit
