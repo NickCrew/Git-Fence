@@ -4,21 +4,6 @@ Use `git-fence` when a commit must contain an explicit set of files or patch
 hunks without disturbing unrelated staged work. The CLI requires Python 3.9 or
 newer and the `git` executable on `PATH`.
 
-## Rename upgrade boundary
-
-Git Fence is a complete pre-launch rename. It does not provide aliases for the
-earlier package, executable, Python import, Git configuration, or transaction
-artifact names. Before installing Git Fence on a machine that ran an earlier
-build:
-
-1. Finish or recover every active transaction with the earlier executable.
-2. Stop scripts and agents that may still invoke that executable.
-3. Uninstall the earlier package.
-4. Install Git Fence and update scripts to use `git fence` or `git-fence`.
-
-Do not run both versions against the same repository. Their transaction artifact
-names differ, so they cannot exclude each other from the active index.
-
 ## Choose an installation method
 
 | Situation | Method |

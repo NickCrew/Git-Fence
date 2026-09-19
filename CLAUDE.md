@@ -10,13 +10,11 @@ mutate a Git repository. It replaces unbounded `git add` / `commit` / `merge` /
 `push` calls with operations that declare intent up front, check repository
 state, and fail closed when that state moves.
 
-This checkout's directory may still carry the project's pre-launch name. The
-package, executable, and GitLab project are all `git-fence`
-(`example.invalid/example/git-fence`). That rename was deliberate and
-complete: there are no compatibility aliases for the earlier package,
-executable, import, configuration, or transaction-artifact names.
-`test_repository_contains_only_git_fence_identity` fails if an earlier spelling
-appears in any tracked file, including this one, so do not reintroduce one.
+This checkout's directory name may not match the project. The package,
+executable, and GitLab project are all `git-fence`
+(`example.invalid/example/git-fence`), and
+`test_repository_contains_only_git_fence_identity` fails if a pre-rename
+spelling appears in any tracked file, including this one.
 
 ## Commands
 

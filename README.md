@@ -356,14 +356,6 @@ a run reports `recovery_required`, stop making commits and inspect the journal
 before continuing. See [Safety and recovery](docs/safety-and-recovery.md) for the
 full recovery contract.
 
-## Upgrade boundary
-
-Git Fence is a complete pre-launch rename. It does not install compatibility
-aliases for earlier package, executable, import, configuration, or transaction
-artifact names. Before upgrading, finish or recover every active transaction,
-stop older processes, and uninstall the earlier package. Do not run both versions
-against the same repository because they do not share a transaction lock.
-
 ## Development
 
 This repository uses [mise](https://mise.jdx.dev/getting-started/) to install the
