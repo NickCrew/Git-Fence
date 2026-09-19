@@ -124,7 +124,7 @@ the detailed transaction contract.
 
 ## Change workflow
 
-Trunk-based on `main`. Short-lived branch, merge request, green pipeline,
+Trunk-based on `master`. Short-lived branch, merge request, green pipeline,
 squash merge with a Conventional Commit title. That squash title is canonical:
 `python-semantic-release` derives the version from it, bumps
 `pyproject.toml`, regenerates `CHANGELOG.md`, tags, and publishes to the GitLab

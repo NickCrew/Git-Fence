@@ -72,8 +72,8 @@ assets = ["uv.lock"]
 major_on_zero = false
 allow_zero_version = true
 
-[tool.semantic_release.branches.main]
-match = "main"
+[tool.semantic_release.branches.master]
+match = "master"
 prerelease = false
 
 [tool.semantic_release.changelog]

@@ -34,7 +34,7 @@ bars the registry only for repositories that do not publish, and this one does.
 Create a short-lived branch for each change and open a merge request. Keep the
 merge request in Draft while evidence is incomplete, require a green pipeline
 and resolved discussions, then squash merge with a Conventional Commit title.
-The squash commit is the canonical change on `main`.
+The squash commit is the canonical change on `master`.
 
 ```bash
 mise trust && mise run test        # installs dependencies, then runs the suite
@@ -50,7 +50,7 @@ python -m pytest
 
 ### Default-branch push identity
 
-The protected `main` branch permits direct pushes only from the project owner.
+The protected `master` branch permits direct pushes only from the project owner.
 That owner is the approved release identity because GitLab job tokens inherit
 the permissions of the user who triggered the pipeline. Human-authored changes
 still go through merge requests; the direct-push allowance exists for the
