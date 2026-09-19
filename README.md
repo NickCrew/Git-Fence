@@ -47,32 +47,43 @@ Git Fence uses two safety models:
 
 ## Install
 
-First read the platform prerequisites and credential-safe private registry setup
-in [Getting started](docs/getting-started.md#install-by-platform). Do not put a
-GitLab token in the command or index URL.
+The project package registry requires a GitLab credential. Create your own
+personal access token with the `read_api` scope, as described in
+[Create a GitLab token](docs/getting-started.md#create-a-gitlab-token). Do not
+reuse a colleague's. An anonymous request to the index returns
+`401 Unauthorized`.
 
-Then install from the project package registry with `uv`:
+[Getting started](docs/getting-started.md#install-by-platform) carries the
+platform prerequisites and the per-shell procedures that keep the token out of
+your command line, shell history, and configuration files. Read it before
+running either install below.
+
+With `uv`, export the credential as `UV_INDEX_GIT_FENCE_USERNAME` and
+`UV_INDEX_GIT_FENCE_PASSWORD` first, as shown in
+[Install with uv](docs/getting-started.md#install-from-the-private-registry-with-uv):
 
 ```bash
 uv tool install git-fence \
-  --index "https://example.invalid"
+  --index "git-fence=https://example.invalid"
 ```
 
-After configuring registry credentials, install into an active Python environment
-with `pip`:
+The `git-fence=` prefix names the index, which is what lets `uv` match those two
+variables to it. An unnamed `--index` sends no credential at all and fails with
+`401` even when the variables are set.
 
-```bash
-python -m pip install git-fence \
-  --index-url "https://example.invalid"
-```
+`pip` has no equivalent named-index lookup, so the credential has to reach the
+index URL itself. Follow
+[Install with pip](docs/getting-started.md#install-from-the-private-registry-with-pip),
+which prompts for the token, URL-encodes it, and gives `PIP_INDEX_URL` to the
+install subprocess only.
 
-From source:
+Three other paths avoid the registry credential at install time:
 
-```bash
-uv tool install .
-# or
-python -m pip install .
-```
+| Instead of the registry | Use |
+| --- | --- |
+| A pinned artifact from a release | [A downloaded wheel](docs/getting-started.md#install-from-a-downloaded-wheel) |
+| A checkout, including for development | [A clone](docs/getting-started.md#install-from-a-clone) |
+| A GitLab pipeline | [`CI_JOB_TOKEN`](docs/getting-started.md#install-in-a-gitlab-ci-job) |
 
 Git Fence requires Python 3.9 or newer and a `git` binary on `PATH`. It has no
 third-party Python runtime dependencies.
