@@ -19,6 +19,20 @@ build:
 Do not run both versions against the same repository. Their transaction artifact
 names differ, so they cannot exclude each other from the active index.
 
+## Choose an installation method
+
+| Situation | Method |
+| --- | --- |
+| Everyday use on a workstation | [Package registry with uv](#install-from-the-private-registry-with-uv) |
+| An existing Python environment | [Package registry with pip](#install-from-the-private-registry-with-pip) |
+| A pinned artifact, or a machine that should not hold a registry credential | [A downloaded wheel](#install-from-a-downloaded-wheel) |
+| Changing Git Fence itself | [A clone](#install-from-a-clone) |
+| A GitLab pipeline | [A CI job](#install-in-a-gitlab-ci-job) |
+
+The registry installs and the wheel download each need a GitLab token, covered in
+[Create a GitLab token](#create-a-gitlab-token). A clone needs repository access
+only, and a CI job uses the token GitLab issues to the job.
+
 ## Install by platform
 
 Install Git and `uv` for your operating environment first. `uv` creates an isolated
@@ -42,8 +56,7 @@ git --version
 uv --version
 ```
 
-Continue with [Install with uv](#install-from-the-private-registry-with-uv) or
-[Install with pip](#install-from-the-private-registry-with-pip).
+Continue with [Create a GitLab token](#create-a-gitlab-token).
 
 ### Windows Subsystem for Linux
 
@@ -83,8 +96,7 @@ git --version
 uv --version
 ```
 
-Continue with [Install with uv](#install-from-the-private-registry-with-uv) or
-[Install with pip](#install-from-the-private-registry-with-pip).
+Continue with [Create a GitLab token](#create-a-gitlab-token).
 
 ### Native Windows
 
@@ -110,7 +122,8 @@ git --version
 uv --version
 ```
 
-PowerShell users can continue with
+Create a token as described in [Create a GitLab token](#create-a-gitlab-token),
+then choose a shell. PowerShell users can continue with
 [Install with uv on Windows](#install-from-the-private-registry-with-uv-on-windows).
 Git Bash users can follow
 [Install with uv](#install-from-the-private-registry-with-uv) using the Bash
@@ -128,6 +141,41 @@ default. In Git Bash, change its install line to:
 uv --system-certs tool install git-fence \
   --index "git-fence=https://example.invalid"
 ```
+
+## Create a GitLab token
+
+Project 4172 is an internal project, so every signed-in `example.invalid` account
+can already read it and its package registry. A token grants no new access. It
+lets a command line present the access the account already has.
+
+Create your own rather than accepting one from a colleague. A token passed around
+a team has no attribution, keeps working after its creator leaves, and has to be
+replaced everywhere at once when it leaks.
+
+1. In the upper-right corner, select your avatar.
+2. Select **Edit profile**.
+3. In the left sidebar, select **Access** > **Personal access tokens**. The direct
+   URL is `https://example.invalid`.
+4. Enter a token name and an expiration date.
+5. Select the `read_api` scope.
+6. Generate the token and copy it once. GitLab does not show the value again.
+
+`read_api` is the narrowest personal access token scope that can read a package
+registry. It also grants read access to everything else the account can read
+across GitLab, so set a short expiry and do not reuse this token for anything
+else.
+
+The token **name** is the username in every command below. The token **value** is
+the password.
+
+Two situations call for a different credential:
+
+- An unattended machine that is not a GitLab pipeline. Create a project deploy
+  token under **Settings > Repository > Deploy tokens** with the
+  `read_package_registry` scope, and keep it in a secrets manager rather than a
+  shell profile.
+- A GitLab pipeline. Use neither token type. See
+  [Install in a GitLab CI job](#install-in-a-gitlab-ci-job).
 
 ## Install from the private registry with uv
 
@@ -240,6 +288,120 @@ These procedures keep the token out of the command, shell history, repository, a
 pip configuration. On macOS and WSL, the credential is passed only to the install
 subprocess. On Windows, it is removed from the current PowerShell process
 immediately after the install attempt.
+
+## Install from a downloaded wheel
+
+Download a wheel when the installing machine should not hold a registry
+credential, or when you want the exact artifact a release published rather than
+whatever the registry resolves today.
+
+Every release attaches a wheel and a source distribution. Open the latest release
+at `https://github.com/NickCrew/git-fence/-/releases/permalink/latest` and
+download the `.whl` asset from the browser, or resolve the current asset URL from
+the API. Asset URLs carry their version, so the permalink resolves the release
+first and the wheel URL second:
+
+```bash
+mkdir -p "$HOME/tmp"
+read -r -s -p "GitLab token: " GITLAB_TOKEN
+printf '\n'
+
+wheel_url=$(
+  curl -fsSL --header "PRIVATE-TOKEN: $GITLAB_TOKEN" \
+    "https://example.invalid" |
+  python3 -c 'import json,sys; print(next(link["url"] for link in json.load(sys.stdin)["assets"]["links"] if link["name"].endswith(".whl")))'
+)
+
+curl -fsSL --header "PRIVATE-TOKEN: $GITLAB_TOKEN" \
+  -o "$HOME/tmp/$(basename "$wheel_url")" "$wheel_url"
+unset GITLAB_TOKEN
+echo "$wheel_url"
+```
+
+Install the downloaded file by path. Neither command contacts the package
+registry, so no index credential is involved:
+
+```bash
+uv tool install "$HOME/tmp/git_fence-0.7.0-py3-none-any.whl"
+```
+
+Into an activated virtual environment instead:
+
+```bash
+python -m pip install "$HOME/tmp/git_fence-0.7.0-py3-none-any.whl"
+```
+
+Substitute the filename the download step reported. A wheel installed this way
+does not upgrade itself; repeat the download to move to a later release.
+
+## Install from a clone
+
+Clone when you are changing Git Fence, or when building from source is preferable
+to downloading a built artifact:
+
+```bash
+git clone git@github.com:NickCrew/git-fence.git
+cd git-fence
+uv tool install .
+```
+
+To install a specific release rather than the tip of the default branch, check out
+its tag before installing:
+
+```bash
+git switch --detach v0.7.0
+uv tool install .
+```
+
+`uv tool install .` builds and installs a normal tool copy, so later edits in the
+clone do not change the installed command. Both `git fence` and `git-fence` invoke
+that same program.
+
+For work on Git Fence itself, install the pinned tools and locked development
+dependencies instead of installing the tool:
+
+```bash
+mise trust
+mise run install
+```
+
+[CONTRIBUTING](../CONTRIBUTING.md) covers the branch, review, and release workflow
+from there.
+
+## Install in a GitLab CI job
+
+A pipeline needs no personal access token and no deploy token. GitLab issues every
+job a `CI_JOB_TOKEN`, which the package registry accepts with the fixed username
+`gitlab-ci-token`:
+
+```yaml
+install-git-fence:
+  image: python:3.13-slim
+  before_script:
+    - pip install --quiet uv
+  script:
+    - export UV_INDEX_GIT_FENCE_USERNAME="gitlab-ci-token"
+    - export UV_INDEX_GIT_FENCE_PASSWORD="$CI_JOB_TOKEN"
+    - uv tool install git-fence --index "git-fence=https://example.invalid"
+    - git-fence --version
+```
+
+The equivalent for `pip` puts the same two values in `PIP_INDEX_URL`:
+
+```yaml
+install-git-fence-pip:
+  image: python:3.13-slim
+  script:
+    - export PIP_INDEX_URL="https://gitlab-ci-token:${CI_JOB_TOKEN}@example.invalid/api/v4/projects/4172/packages/pypi/simple"
+    - python -m pip install git-fence
+    - git-fence --version
+```
+
+A job token is scoped to the job and expires when the job finishes. Project 4172
+does not currently restrict which projects may authenticate with a job token, so
+no allowlist entry is needed. If that restriction is enabled later, the consuming
+project must be added to the allowlist under
+**Settings > CI/CD > Job token permissions**.
 
 ## Verify the installation
 
@@ -419,23 +581,6 @@ is `git-fence`. A `404` can mean the endpoint is wrong or the authenticated acco
 cannot see the project. An empty version list can mean the requested version has
 not been published. On managed Windows, retry uv with `--system-certs` when the
 error is `UnknownIssuer`. Never use a flag that disables TLS verification.
-
-## Install from source
-
-From a repository checkout:
-
-```bash
-uv tool install .
-```
-
-For repository development, install the pinned tools and development dependency:
-
-```bash
-mise trust
-mise run install
-```
-
-`git fence` and `git-fence` invoke the same program.
 
 ## Commit complete files
 
