@@ -59,7 +59,7 @@ automatic semantic-release commit and tag.
 If the project gains another Maintainer, replace this owner-specific allowance
 with a dedicated release-bot identity before that Maintainer can trigger a
 release. The release job must continue using a short-lived protected credential,
-and ordinary Maintainers must remain unable to push directly to `main`.
+and ordinary Maintainers must remain unable to push directly to `master`.
 
 ## Validation
 
