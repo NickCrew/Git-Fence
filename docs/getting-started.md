@@ -590,16 +590,19 @@ does not create a commit or acquire the transaction lock.
 
 ## Commit selected hunks
 
-Write the intended patch to a file and pass both the patch and its file allowlist:
+List the current unstaged text hunks, inspect the intended content explicitly,
+then pass its content-bound ID with the file allowlist:
 
 ```bash
-git diff -- src/git_fence/push.py > "$HOME/tmp/push.diff"
+git fence hunks src/git_fence/push.py --json
+git fence hunks src/git_fence/push.py --hunk <hunk-id> --show-diff
 git fence patch "fix(push): validate destination refs" \
-  src/git_fence/push.py --diff "$HOME/tmp/push.diff"
+  src/git_fence/push.py --hunk <hunk-id>
 ```
 
-The command rejects a patch that touches a path outside the allowlist. See
-[Workflows](workflows.md) for staged-change and deletion cases.
+The command rejects stale or unknown hunk IDs and any patch that touches a path
+outside the allowlist. `--diff <file>` remains available for external or binary
+patches. See [Workflows](workflows.md) for staged-change and deletion cases.
 
 ## Check repository state
 

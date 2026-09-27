@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from git_fence.push import git_push
+from git_fence.push import git_push, git_push_preview
 from git_fence.transaction import resolve_active_index, transaction_journal_path
 from git_fence.transaction import transaction_lock_path
 
@@ -46,6 +46,170 @@ def repository(tmp_path: Path) -> tuple[Path, Path]:
 
 @pytest.mark.integration
 class TestGitPush:
+    def test_preview_reports_exact_source_and_missing_destination(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, _remote = repository
+
+        code, preview = git_push_preview("origin", "main", cwd=repo)
+
+        assert code == 0
+        assert preview["outcome"] == "ready"
+        assert preview["source_oid"] == _git("rev-parse", "main", cwd=repo)
+        assert preview["destination_ref"] == "refs/heads/main"
+        assert preview["remote_oid"] == ""
+        assert preview["remote_exists"] is False
+
+    def test_exact_push_uses_previewed_source_and_missing_destination(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, remote = repository
+        code, preview = git_push_preview("origin", "main", cwd=repo)
+        assert code == 0
+
+        code, message = git_push(
+            "origin",
+            "main",
+            expected_source=preview["source_oid"],
+            expected_remote="missing",
+            cwd=repo,
+        )
+
+        assert code == 0, message
+        assert _git("rev-parse", "main", cwd=remote) == preview["source_oid"]
+
+    def test_exact_push_can_set_upstream_for_new_branch(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, remote = repository
+        _git("switch", "-c", "feature", cwd=repo)
+        code, preview = git_push_preview(
+            "origin", "feature", set_upstream=True, cwd=repo
+        )
+        assert code == 0
+
+        code, message = git_push(
+            "origin",
+            "feature",
+            set_upstream=True,
+            expected_source=preview["source_oid"],
+            expected_remote="missing",
+            cwd=repo,
+        )
+
+        assert code == 0, message
+        assert _git("rev-parse", "feature", cwd=remote) == preview["source_oid"]
+        assert _git("config", "--get", "branch.feature.remote", cwd=repo) == "origin"
+        assert (
+            _git("config", "--get", "branch.feature.merge", cwd=repo)
+            == "refs/heads/feature"
+        )
+        assert _git("rev-parse", "refs/remotes/origin/feature", cwd=repo) == preview[
+            "source_oid"
+        ]
+
+    def test_exact_push_rejects_local_source_drift(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, remote = repository
+        code, preview = git_push_preview("origin", "main", cwd=repo)
+        assert code == 0
+        (repo / "later.txt").write_text("later\n", encoding="utf-8")
+        _git("add", "later.txt", cwd=repo)
+        _git("commit", "-qm", "later", cwd=repo)
+
+        code, message = git_push(
+            "origin",
+            "main",
+            expected_source=preview["source_oid"],
+            expected_remote="missing",
+            cwd=repo,
+        )
+
+        assert code == 1
+        assert "source changed after preview" in message
+        assert subprocess.run(
+            ["git", "show-ref", "--verify", "--quiet", "refs/heads/main"],
+            cwd=remote,
+        ).returncode != 0
+
+    def test_force_with_lease_requires_preview_expectations(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, _remote = repository
+        _git("switch", "-c", "feature", cwd=repo)
+
+        code, message = git_push(
+            "origin", "feature", force_with_lease=True, cwd=repo
+        )
+
+        assert code == 1
+        assert "requires --expect-source and --expect-remote" in message
+
+    def test_exact_force_with_lease_publishes_previewed_rewrite(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, remote = repository
+        _git("switch", "-c", "feature", cwd=repo)
+        assert git_push("origin", "feature", set_upstream=True, cwd=repo)[0] == 0
+        (repo / "published.txt").write_text("published\n", encoding="utf-8")
+        _git("add", "published.txt", cwd=repo)
+        _git("commit", "-qm", "published", cwd=repo)
+        assert git_push(cwd=repo)[0] == 0
+        published = _git("rev-parse", "feature", cwd=remote)
+        _git("reset", "--hard", "HEAD~1", cwd=repo)
+        (repo / "replacement.txt").write_text("replacement\n", encoding="utf-8")
+        _git("add", "replacement.txt", cwd=repo)
+        _git("commit", "-qm", "replacement", cwd=repo)
+
+        code, preview = git_push_preview(force_with_lease=True, cwd=repo)
+        assert code == 0
+        assert preview["remote_oid"] == published
+        code, message = git_push(
+            force_with_lease=True,
+            expected_source=preview["source_oid"],
+            expected_remote=preview["remote_oid"],
+            cwd=repo,
+        )
+
+        assert code == 0, message
+        assert _git("rev-parse", "feature", cwd=remote) == preview["source_oid"]
+
+    def test_exact_force_with_lease_rejects_remote_drift(
+        self, repository: tuple[Path, Path], tmp_path: Path
+    ) -> None:
+        repo, remote = repository
+        _git("switch", "-c", "feature", cwd=repo)
+        assert git_push("origin", "feature", set_upstream=True, cwd=repo)[0] == 0
+        _git("reset", "--hard", "HEAD~0", cwd=repo)
+        (repo / "replacement.txt").write_text("replacement\n", encoding="utf-8")
+        _git("add", "replacement.txt", cwd=repo)
+        _git("commit", "-qm", "replacement", cwd=repo)
+        code, preview = git_push_preview(force_with_lease=True, cwd=repo)
+        assert code == 0
+
+        peer = tmp_path / "peer-drift"
+        _git("clone", "-q", str(remote), str(peer), cwd=tmp_path)
+        _git("config", "user.name", "Peer", cwd=peer)
+        _git("config", "user.email", "peer@example.com", cwd=peer)
+        _git("switch", "feature", cwd=peer)
+        (peer / "peer.txt").write_text("peer\n", encoding="utf-8")
+        _git("add", "peer.txt", cwd=peer)
+        _git("commit", "-qm", "peer", cwd=peer)
+        _git("push", "-q", "origin", "feature", cwd=peer)
+        remote_after_peer = _git("rev-parse", "feature", cwd=remote)
+
+        code, message = git_push(
+            force_with_lease=True,
+            expected_source=preview["source_oid"],
+            expected_remote=preview["remote_oid"],
+            cwd=repo,
+        )
+
+        assert code == 1
+        assert "destination changed after preview" in message
+        assert _git("rev-parse", "feature", cwd=remote) == remote_after_peer
+
     def test_pushes_to_real_bare_remote(self, repository: tuple[Path, Path]) -> None:
         repo, remote = repository
         code, message = git_push("origin", "main", cwd=repo)

@@ -8,6 +8,9 @@ recovered after interruption.
 `commit` and `patch` prepare a commit through a separate Git index. They preserve
 unrelated staged entries, publish the target ref with compare-and-swap semantics,
 and maintain a durable recovery journal around the publication boundary.
+`hunks` is a read-only selector: it constructs content-bound IDs, and `patch
+--hunk` resolves those IDs back into patch input before entering the same
+transaction.
 
 The transaction protects these invariants:
 
@@ -36,7 +39,7 @@ transaction journal because they do not publish an isolated-index commit.
 
 | Command | Guard | Native Git behavior that remains |
 | --- | --- | --- |
-| `push` | Rejects detached HEAD, missing tracking remote, deletion and wildcard refspecs, unconditional force flags and refspecs, and leased force to protected patterns. | Network, remote hooks, and server protection. |
+| `push` | Rejects detached HEAD, missing tracking remote, deletion and wildcard refspecs, unconditional force, and leased force to protected patterns. Preview returns exact source and remote object IDs. Pinned execution rechecks them and uses an explicit destination lease; leased force requires both values. | Network, remote hooks, server protection, and remote availability. |
 | `fetch` | Holds the active-index transaction lock while updating refs. | Network, remote configuration, pruning semantics, and other worktrees with separate indexes. |
 | `sync` | Holds one lock across a one-branch fetch, local-state recheck, fast-forward proof, and merge of the fetched commit ID. Requires the default index and a clean, attached branch. | Network failure and remote-tracking-ref updates. A rejected divergence leaves HEAD unchanged but may leave the tracking ref updated. |
 | `merge` | Defaults to a provable fast-forward. Explicit `--no-ff` pins both parents, recomputes the merge-tree preview under the lock, and can require the conflict-free preview tree with `--expect-tree`. | Git creates the merge commit or stops in native merge state. Continue and confirmed abort remain available under the shared lock. |

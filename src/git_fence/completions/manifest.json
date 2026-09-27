@@ -19,6 +19,10 @@
           "name": "status"
         },
         {
+          "help": "List content-free metadata for unstaged text hunks in explicit files. Use --show-diff only when the output channel may contain source content.",
+          "name": "hunks"
+        },
+        {
           "help": "Commit only complete explicit files through an isolated index. Directories and . are rejected; deleted tracked files are accepted.",
           "name": "commit"
         },
@@ -362,6 +366,52 @@
         }
       ]
     },
+    "hunks": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--hunk"
+          ],
+          "kind": "free-text",
+          "repeatable": true,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--show-diff"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "path",
+          "name": "files",
+          "nargs": "+"
+        }
+      ]
+    },
     "lock": {
       "children": [
         {
@@ -599,6 +649,14 @@
         },
         {
           "flags": [
+            "--hunk"
+          ],
+          "kind": "free-text",
+          "repeatable": true,
+          "takes_value": true
+        },
+        {
+          "flags": [
             "--dry-run"
           ],
           "kind": "free-text",
@@ -681,6 +739,22 @@
           "kind": "free-text",
           "repeatable": false,
           "takes_value": false
+        },
+        {
+          "flags": [
+            "--expect-source"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--expect-remote"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
         },
         {
           "flags": [

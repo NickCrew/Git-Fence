@@ -204,6 +204,35 @@ failed prerequisites, skipped dependent checks, behavioral failures, and cleanup
 failures. This is an installation confidence check, not a replacement for
 platform qualification, remote authentication checks, or the complete test suite.
 
+## 8. Pin guarded push execution to previewed state
+
+Status: implemented for the next release; cross-platform release qualification is
+pending.
+
+Push preview now resolves the exact local source object, destination ref, and
+remote object under the shared lock. Execution can require those values with
+`--expect-source` and `--expect-remote`, names the source object directly in the
+refspec, and uses an explicit server-side lease. `--force-with-lease` requires
+both expectations and remains blocked for protected destinations.
+
+Remote hooks, network failure, and server policy remain outside the local
+transaction. Release completion requires real bare-remote coverage on every
+supported platform and the standard published-artifact checks.
+
+## 9. Add content-bound hunk discovery and selection
+
+Status: implemented for the next release; cross-platform release qualification is
+pending.
+
+`git fence hunks` reports content-free metadata and SHA-256 identities for
+unstaged text hunks in explicit files. `patch --hunk` resolves one or more IDs,
+restores original diff order, and sends the resulting patch through the existing
+isolated-index preview and transaction. Content output remains opt-in through
+`--show-diff`; binary changes continue to use `patch --diff`.
+
+Release completion requires stale-ID, mixed-hunk, unusual-path, binary-file,
+generated-documentation, completion, package, and cross-platform checks.
+
 ## Deferred
 
 Do not add `reset`, `clean`, branch deletion, automatic conflict resolution, or

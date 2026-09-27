@@ -10,7 +10,7 @@ The executable name may be written as either `git fence` or `git-fence`.
 <!-- cli:global -->
 
 ```text
-git fence [-h] [-C REPO] [--version] {doctor,self-test,completion,status,commit,patch,push,fetch,merge,sync,rebase,stash,branch,worktree,lock} ...
+git fence [-h] [-C REPO] [--version] {doctor,self-test,completion,status,hunks,commit,patch,push,fetch,merge,sync,rebase,stash,branch,worktree,lock} ...
 ```
 
 | Argument or option | Meaning |
@@ -90,6 +90,27 @@ git fence status [-h] [--json]
 git fence status --json
 ```
 
+## `git fence hunks`
+
+<!-- cli:hunks -->
+
+List content-free metadata for unstaged text hunks in explicit files. Use --show-diff only when the output channel may contain source content.
+
+```text
+git fence hunks [-h] [--hunk HUNK_IDS] [--json | --show-diff] files [files ...]
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `files ...` | Repository files to inspect |
+| `--hunk HUNK_IDS` | Limit output to current hunk IDs or unique prefixes |
+| `--json` | Emit a versioned JSON record |
+| `--show-diff` | Show selected native patch content; may expose secrets |
+
+```bash
+git fence hunks src/parser.py --json
+```
+
 ## `git fence commit`
 
 <!-- cli:commit -->
@@ -120,7 +141,7 @@ git fence commit "fix(parser): reject empty input" src/parser.py
 Apply patch text to an isolated index and restrict it to explicit files. Empty patches and intended paths with existing staging are rejected.
 
 ```text
-git fence patch [-h] --diff DIFF_FILES [--dry-run] [--json | --show-diff] [--expect-tree EXPECT_TREE] message files [files ...]
+git fence patch [-h] (--diff DIFF_FILES | --hunk HUNK_IDS) [--dry-run] [--json | --show-diff] [--expect-tree EXPECT_TREE] message files [files ...]
 ```
 
 | Argument or option | Meaning |
@@ -128,6 +149,7 @@ git fence patch [-h] --diff DIFF_FILES [--dry-run] [--json | --show-diff] [--exp
 | `message` | Commit message |
 | `files ...` | Allowed repository files |
 | `--diff DIFF_FILES` | Patch file, or - for standard input; repeatable |
+| `--hunk HUNK_IDS` | Current hunk ID or unique prefix; repeatable |
 | `--dry-run` | Validate and preview without performing the mutation |
 | `--json` | Emit a versioned JSON record |
 | `--show-diff` | Show the prepared native diff; may expose secrets |
@@ -144,7 +166,7 @@ git fence patch "fix(parser): reject empty input" src/parser.py --diff change.di
 Push a branch or refspec under the shared lock. Deletion and wildcard refspecs are rejected. Unconditional force is rejected, and lease force is blocked for protected destinations. Native push is guarded, not an isolated-index transaction; dry-run may contact the remote.
 
 ```text
-git fence push [-h] [--force] [--force-with-lease] [-u] [--dry-run] [--json] [remote] [branch]
+git fence push [-h] [--force] [--force-with-lease] [-u] [--expect-source EXPECTED_SOURCE] [--expect-remote EXPECTED_REMOTE] [--dry-run] [--json] [remote] [branch]
 ```
 
 | Argument or option | Meaning |
@@ -154,6 +176,8 @@ git fence push [-h] [--force] [--force-with-lease] [-u] [--dry-run] [--json] [re
 | `--force` | Rejected; use --force-with-lease |
 | `--force-with-lease` | Use Git's stale-lease guard |
 | `-u, --set-upstream` | Record tracking configuration |
+| `--expect-source EXPECTED_SOURCE` | Require the source object returned by push preview |
+| `--expect-remote EXPECTED_REMOTE` | Require the remote object returned by push preview, or missing |
 | `--dry-run` | Validate and preview without performing the mutation |
 | `--json` | Emit a versioned JSON record |
 

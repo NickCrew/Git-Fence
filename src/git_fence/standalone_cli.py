@@ -26,6 +26,7 @@ from .diagnostics import (
 )
 from .doctor import doctor_report
 from .fetch import git_fetch
+from .hunks import git_hunks, selected_hunk_diff
 from .merge import (
     git_merge_abort,
     git_merge_continue,
@@ -34,7 +35,7 @@ from .merge import (
     git_merge_preview,
 )
 from .patch import _git_patch_result
-from .push import git_push
+from .push import git_push, git_push_preview
 from .rebase import (
     git_rebase_abort,
     git_rebase_continue,
@@ -71,6 +72,9 @@ _COMMON_ARGUMENT_HELP = {
     "force": "Permit the command-specific forced behavior",
     "show_diff": "Emit the exact prepared diff; requires --dry-run and may expose secrets",
     "expect_tree": "Commit only if the prepared tree matches this full object ID",
+    "hunk_ids": "Content-bound hunk ID or unique prefix; repeatable",
+    "expected_source": "Require the exact local object returned by push preview",
+    "expected_remote": "Require the exact remote object returned by push preview, or missing",
 }
 
 _COMMAND_HELP = {
@@ -124,8 +128,20 @@ _COMMAND_HELP = {
             "message": "Commit message",
             "files": "Allowed repository files",
             "diff_files": "Patch file, or - for standard input; repeatable",
+            "hunk_ids": "Current hunk ID or unique prefix; repeatable",
             "show_diff": "Show the prepared native diff; may expose secrets",
             "expect_tree": "Require the tree ID returned by a prior preview",
+        },
+    ),
+    "hunks": (
+        "Inspect content-bound unstaged hunks",
+        "List content-free metadata for unstaged text hunks in explicit files. "
+        "Use --show-diff only when the output channel may contain source content.",
+        "git fence hunks src/parser.py --json",
+        {
+            "files": "Repository files to inspect",
+            "hunk_ids": "Limit output to current hunk IDs or unique prefixes",
+            "show_diff": "Show selected native patch content; may expose secrets",
         },
     ),
     "push": (
@@ -141,6 +157,8 @@ _COMMAND_HELP = {
             "force": "Rejected; use --force-with-lease",
             "force_with_lease": "Use Git's stale-lease guard",
             "set_upstream": "Record tracking configuration",
+            "expected_source": "Require the source object returned by push preview",
+            "expected_remote": "Require the remote object returned by push preview, or missing",
         },
     ),
     "fetch": (
@@ -384,6 +402,13 @@ def build_parser() -> argparse.ArgumentParser:
     status = sub.add_parser("status", help="Inspect repository transaction state")
     status.add_argument("--json", action="store_true")
 
+    hunks = sub.add_parser("hunks", help="Inspect content-bound unstaged hunks")
+    hunks.add_argument("files", nargs="+")
+    hunks.add_argument("--hunk", action="append", dest="hunk_ids", default=[])
+    hunks_output = hunks.add_mutually_exclusive_group()
+    hunks_output.add_argument("--json", action="store_true")
+    hunks_output.add_argument("--show-diff", action="store_true")
+
     commit = sub.add_parser("commit", help="Commit complete intended files")
     commit.add_argument("message")
     commit.add_argument("files", nargs="+")
@@ -396,7 +421,9 @@ def build_parser() -> argparse.ArgumentParser:
     patch = sub.add_parser("patch", help="Commit intended patch hunks")
     patch.add_argument("message")
     patch.add_argument("files", nargs="+")
-    patch.add_argument("--diff", action="append", required=True, dest="diff_files")
+    patch_input = patch.add_mutually_exclusive_group(required=True)
+    patch_input.add_argument("--diff", action="append", dest="diff_files")
+    patch_input.add_argument("--hunk", action="append", dest="hunk_ids")
     patch.add_argument("--dry-run", action="store_true")
     patch_preview = patch.add_mutually_exclusive_group()
     patch_preview.add_argument("--json", action="store_true")
@@ -413,6 +440,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     push.add_argument("--force-with-lease", action="store_true")
     push.add_argument("-u", "--set-upstream", action="store_true")
+    push.add_argument("--expect-source", dest="expected_source")
+    push.add_argument("--expect-remote", dest="expected_remote")
     push.add_argument("--dry-run", action="store_true")
     push.add_argument("--json", action="store_true")
 
@@ -573,6 +602,24 @@ def _read_diffs(paths: List[str]) -> tuple[Optional[str], Optional[str]]:
         except OSError as exc:
             return None, f"Cannot read diff file: {exc}"
     return "\n".join(parts), None
+
+
+def _patch_content(
+    args: argparse.Namespace, *, cwd: Path
+) -> tuple[Optional[str], Optional[str]]:
+    if args.diff_files:
+        return _read_diffs(args.diff_files)
+    return selected_hunk_diff(args.files, args.hunk_ids or (), cwd=cwd)
+
+
+def _emit_hunk_diff(diff: str) -> int:
+    sys.stderr.write(
+        "Warning: hunk diff includes file content and may expose secrets.\n"
+    )
+    sys.stdout.flush()
+    sys.stdout.buffer.write(diff.encode("utf-8", errors="surrogateescape"))
+    sys.stdout.buffer.flush()
+    return 0
 
 
 def _repository(cwd: Path) -> tuple[Optional[Path], Optional[str]]:
@@ -846,6 +893,39 @@ def main(argv: Optional[List[str]] = None) -> int:
             "Self-test passed\n" if code == 0 else "Self-test failed\n"
         )
         return code
+    if command == "hunks":
+        code, inventory = git_hunks(
+            args.files, selectors=args.hunk_ids, cwd=cwd
+        )
+        if args.json:
+            return _emit_json(code, inventory)
+        if code != 0:
+            return _emit(code, "; ".join(inventory["blockers"]))
+        if args.show_diff:
+            selectors = args.hunk_ids or [
+                record["id"] for record in inventory["hunks"]
+            ]
+            if not selectors:
+                return _emit(0, "No unstaged text hunks found")
+            diff, diff_error = selected_hunk_diff(
+                args.files, selectors, cwd=cwd
+            )
+            if diff_error or diff is None:
+                return _emit(1, diff_error or "Hunk diff is unavailable")
+            return _emit_hunk_diff(diff)
+        if not inventory["hunks"]:
+            return _emit(0, "No unstaged text hunks found")
+        for record in inventory["hunks"]:
+            context = f" {record['context']}" if record["context"] else ""
+            sys.stdout.write(
+                f"{record['short_id']} {record['path']} "
+                f"(+{record['additions']} -{record['deletions']}){context}\n"
+            )
+        if inventory["binary_file_count"]:
+            sys.stdout.write(
+                f"Skipped {inventory['binary_file_count']} binary file(s)\n"
+            )
+        return 0
     if command == "commit":
         if args.show_diff and not args.dry_run:
             return _emit(1, "--show-diff requires --dry-run")
@@ -951,7 +1031,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     as_json=args.json,
                     dry_run=True,
                 )
-            content, diff_err = _read_diffs(args.diff_files)
+            content, diff_err = _patch_content(args, cwd=cwd)
             if diff_err or content is None:
                 return _emit_operation(
                     "patch",
@@ -991,7 +1071,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                     ),
                 )
             )
-        content, err = _read_diffs(args.diff_files)
+        content, err = _patch_content(args, cwd=cwd)
         if err or content is None:
             return _emit_operation(
                 "patch",
@@ -1031,6 +1111,27 @@ def main(argv: Optional[List[str]] = None) -> int:
             )
         return _emit(code, message)
     if command == "push":
+        if args.dry_run and (args.expected_source or args.expected_remote):
+            return _emit(1, "push expectations are only valid during execution")
+        if args.dry_run:
+            code, preview = git_push_preview(
+                args.remote,
+                args.branch,
+                force=args.force,
+                force_with_lease=args.force_with_lease,
+                set_upstream=args.set_upstream,
+                cwd=cwd,
+            )
+            if args.json:
+                return _emit_json(code, preview)
+            if code != 0:
+                return _emit(code, "; ".join(preview["blockers"]))
+            remote_value = preview["remote_oid"] or "missing"
+            return _emit(
+                0,
+                f"Push dry run ready: {preview['refspec']} to {preview['remote']}; "
+                f"source {preview['source_oid']}; remote {remote_value}",
+            )
         return _emit_operation(
             "push",
             git_push(
@@ -1039,12 +1140,12 @@ def main(argv: Optional[List[str]] = None) -> int:
                 force=args.force,
                 force_with_lease=args.force_with_lease,
                 set_upstream=args.set_upstream,
-                dry_run=args.dry_run,
+                expected_source=args.expected_source,
+                expected_remote=args.expected_remote,
                 cwd=cwd,
             ),
             cwd=cwd,
             as_json=args.json,
-            dry_run=args.dry_run,
         )
     if command == "fetch":
         return _emit_operation(

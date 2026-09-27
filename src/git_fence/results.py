@@ -67,6 +67,56 @@ class OperationRecord(TypedDict, total=False):
     base_directory_source: str
 
 
+class PushPreview(TypedDict):
+    """Structured dry-run contract for a guarded push."""
+
+    schema_version: int
+    operation: str
+    outcome: str
+    repository_root: str
+    remote: str
+    refspec: str
+    source: str
+    source_oid: str
+    destination_ref: str
+    remote_oid: str
+    remote_exists: bool
+    force_with_lease: bool
+    blockers: List[str]
+    cleanup_complete: bool
+
+
+class HunkRecord(TypedDict):
+    """Content-free metadata for one unstaged text hunk."""
+
+    id: str
+    short_id: str
+    path: str
+    old_start: int
+    old_count: int
+    new_start: int
+    new_count: int
+    context: str
+    additions: int
+    deletions: int
+
+
+class HunkInventory(TypedDict):
+    """Versioned read-only hunk discovery contract."""
+
+    schema_version: int
+    operation: str
+    outcome: str
+    repository_root: str
+    starting_head: str
+    intended_paths: List[str]
+    hunks: List[HunkRecord]
+    binary_file_count: int
+    content_included: bool
+    blockers: List[str]
+    cleanup_complete: bool
+
+
 class LockStatus(TypedDict, total=False):
     """Versioned transaction lock and recovery status contract."""
 

@@ -107,6 +107,7 @@ separate worktree for each agent. Each layer solves a different problem.
 | Agent intent | Command |
 | --- | --- |
 | Commit complete files | `git-fence commit` |
+| Inspect content-bound hunks | `git-fence hunks` |
 | Commit selected hunks | `git-fence patch` |
 | Fetch and fast-forward one branch | `git-fence sync` |
 | Fetch without integrating | `git-fence fetch` |
@@ -153,10 +154,12 @@ instruction file:
   `prepared_tree`, and `diff_sha256`.
 - Execute with the same message and paths plus `--expect-tree <prepared_tree>`.
   Never use `.`, a directory, or an unreviewed glob as the file set.
-- Use `git-fence patch` with an explicit diff file and path allowlist when a file
-  contains changes from more than one task.
+- Use `git-fence hunks --json` and `git-fence patch --hunk` with an explicit
+  path allowlist when a file contains changes from more than one task.
 - Do not push unless the user explicitly authorizes it. Preview with
-  `git-fence push --dry-run --json` before execution.
+  `git-fence push --dry-run --json` before execution. Pass its `source_oid` and
+  `remote_oid` back through `--expect-source` and `--expect-remote`; use
+  `missing` when `remote_exists` is false.
 - If Git Fence reports `recovery_required` or `attention_required`, stop and
   inspect `git-fence status --json` and `git-fence lock status --json`.
 ```
@@ -249,19 +252,17 @@ git-fence status --json
 
 ### 5. Commit selected hunks without staging the whole file
 
-First prepare a patch containing only the intended hunks. An interactive diff
-editor, or `git diff` followed by a deliberate edit, can do this. Inspect the
-patch itself before giving Git Fence both the patch and the only path it may
-affect:
+First list content-free metadata for the current unstaged hunks. IDs are bound to
+HEAD, the path, and the exact patch content:
 
 ```bash
-git diff -- src/auth.py > "$HOME/tmp/auth-expiry.diff"
-$EDITOR "$HOME/tmp/auth-expiry.diff"
+git-fence hunks src/auth.py --json
+git-fence hunks src/auth.py --hunk <hunk-id> --show-diff
 
 git-fence patch \
   "refactor(auth): extract expiry check" \
   src/auth.py \
-  --diff "$HOME/tmp/auth-expiry.diff" \
+  --hunk <hunk-id> \
   --dry-run --json > "$HOME/tmp/git-fence-patch-preview.json"
 
 python -m json.tool "$HOME/tmp/git-fence-patch-preview.json"
@@ -275,12 +276,13 @@ prepared_tree=$(
 git-fence patch \
   "refactor(auth): extract expiry check" \
   src/auth.py \
-  --diff "$HOME/tmp/auth-expiry.diff" \
+  --hunk <hunk-id> \
   --expect-tree "$prepared_tree" --json
 ```
 
-Deleting unrelated hunks from the patch is what makes this a partial-file
-commit. The path allowlist alone does not choose hunks for you.
+Repeat `--hunk` to select several current hunks. If the content changes, the ID
+no longer resolves. `--diff <file>` remains available for externally prepared
+patches and binary changes.
 
 ### 6. Preview publication separately
 
@@ -288,13 +290,25 @@ Committing and publishing are separate authority boundaries. A commit does not
 imply permission to push.
 
 ```bash
-git-fence push origin feature/auth-expiry --dry-run --json
-git-fence push origin feature/auth-expiry
+git-fence push origin feature/auth-expiry --dry-run --json \
+  > "$HOME/tmp/git-fence-push-preview.json"
+
+source_oid=$(python -c \
+  'import json,sys; print(json.load(open(sys.argv[1]))["source_oid"])' \
+  "$HOME/tmp/git-fence-push-preview.json")
+remote_oid=$(python -c \
+  'import json,sys; p=json.load(open(sys.argv[1])); print(p["remote_oid"] or "missing")' \
+  "$HOME/tmp/git-fence-push-preview.json")
+
+git-fence push origin feature/auth-expiry \
+  --expect-source "$source_oid" --expect-remote "$remote_oid"
 ```
 
 Push dry runs may contact the remote. Git Fence rejects deletion and wildcard
 refspecs, rejects unconditional force, and applies local protected-branch checks.
-Server-side branch protection remains authoritative.
+Pinned execution rejects local or remote drift and uses an exact server-side
+lease. Leased force requires both expectations. Server-side branch protection
+remains authoritative.
 
 ## What Git Fence does not do
 
@@ -322,6 +336,7 @@ blocks raw Git, use the direct `git-fence` executable as shown here.
 ```bash
 git-fence commit "fix(auth): reject expired device codes" src/auth.py tests/test_auth.py --dry-run --json
 git-fence commit "fix(auth): reject expired device codes" src/auth.py --dry-run --show-diff
+git-fence hunks src/auth.py --json
 git-fence patch "refactor(auth): extract validator" --diff ~/tmp/hunks.diff src/auth.py --dry-run --json
 git-fence doctor --json
 git-fence self-test --json

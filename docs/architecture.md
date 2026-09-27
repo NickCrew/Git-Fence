@@ -13,6 +13,7 @@ if HEAD still has the value observed at the start.
 | `validate.py` | Commit-message and atomicity advice. |
 | `commit.py` | Whole-file input validation and transaction dispatch. |
 | `patch.py` | Patch input handling and transaction dispatch. |
+| `hunks.py` | Content-bound unstaged-hunk discovery and selected-patch construction. |
 | `transaction.py` | Locks, isolated indexes, commit creation, compare-and-swap publication, cleanup, and recovery. |
 | `diagnostics.py` | Status, divergence, dry-run inspection, stale-lock handling, and recovery adapters. |
 | `results.py` | Public tuple aliases and structured-result typing contracts. |
@@ -68,6 +69,20 @@ unmerged paths block the mutation. Commands that move HEAD also require a clean
 working tree. Merge and rebase continuation and abort are the bounded exceptions:
 they admit only the matching native Git state, then rely on Git to continue or
 restore that operation while the shared lock is held.
+
+Push preview resolves the local source object, fully qualified destination ref,
+and current remote object under the shared lock. Pinned execution rechecks both
+values, names the source object directly in the refspec, and uses
+`--force-with-lease=<ref>:<expected>` as a server-side compare-and-swap. A
+non-force pinned update also proves the remote object is an ancestor of the
+source before using that lease. Leased force requires an explicit previewed
+remote value and remains blocked for protected destinations.
+
+Hunk discovery is read-only. It derives IDs from HEAD, the canonical native diff
+header, and exact hunk content. Selecting IDs rebuilds a patch in original diff
+order, then hands that patch to the existing isolated-index transaction. The
+transaction still owns path allowlisting, tree preview, hooks, publication,
+index reconciliation, and recovery.
 
 An explicit no-fast-forward merge resolves both parent commits and computes a
 read-only merge-tree preview before acquiring the lock. Under the lock it resolves

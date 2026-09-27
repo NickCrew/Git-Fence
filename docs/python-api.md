@@ -75,6 +75,28 @@ A `TypedDict` for versioned guarded-operation JSON. Collection commands may add
 typed `stashes` or `worktrees` arrays and worktree base-directory fields. Merge
 and rebase records may report an unfinished operation and its recovery action.
 
+### `PushPreview`
+
+<!-- api:PushPreview -->
+
+A `TypedDict` for exact push planning, including the resolved source object,
+fully qualified destination ref, current remote object or absence, force mode,
+and blockers.
+
+### `HunkRecord`
+
+<!-- api:HunkRecord -->
+
+A content-free `TypedDict` containing one hunk's full and short IDs, path, old
+and new ranges, function context, and addition and deletion counts.
+
+### `HunkInventory`
+
+<!-- api:HunkInventory -->
+
+A versioned `TypedDict` for hunk discovery, including HEAD, intended paths,
+content-free hunk metadata, binary-file count, and blockers.
+
 ### `LockStatus`
 
 <!-- api:LockStatus -->
@@ -183,6 +205,40 @@ Applies patch text to an isolated index and commits it. Every path in the patch 
 appear in `files`. Intended paths with existing staged changes are rejected.
 `expected_tree` provides the same preview-to-execution drift guard as `git_commit`.
 
+### `git_hunks`
+
+<!-- api:git_hunks -->
+
+```python
+git_hunks(
+    files: list[str],
+    *,
+    selectors: Sequence[str] = (),
+    cwd: Path | None = None,
+) -> tuple[int, HunkInventory]
+```
+
+Returns content-free metadata for unstaged text hunks in explicit files. IDs are
+bound to HEAD, the native diff header, and exact hunk content. Selectors may be
+full IDs or unique hexadecimal prefixes of at least eight characters.
+
+### `selected_hunk_diff`
+
+<!-- api:selected_hunk_diff -->
+
+```python
+selected_hunk_diff(
+    files: list[str],
+    selectors: Sequence[str],
+    *,
+    cwd: Path | None = None,
+) -> tuple[str | None, str | None]
+```
+
+Returns patch text for selected current hunks in original diff order. The first
+tuple item contains source content, so callers must keep it out of unsafe logs.
+Unknown, stale, duplicate, short, or ambiguous selectors return an error.
+
 ## Remote and integration operations
 
 ### `git_push`
@@ -198,6 +254,8 @@ git_push(
     force_with_lease: bool = False,
     set_upstream: bool = False,
     dry_run: bool = False,
+    expected_source: str | None = None,
+    expected_remote: str | None = None,
     cwd: Path | None = None,
 ) -> tuple[int, str]
 ```
@@ -206,7 +264,30 @@ Pushes a branch or refspec under the shared mutation lock. An omitted remote and
 destination are derived from current-branch tracking configuration. Unconditional
 force, deletion refspecs, wildcard refspecs, and lease force to configured protected
 branches are rejected. `force=True` always returns an error; use
-`force_with_lease=True` where policy permits it.
+`force_with_lease=True` where policy permits it. Leased force requires
+`expected_source` and `expected_remote` from `git_push_preview`. Exact execution
+rechecks both values, pushes the source object directly, and uses an explicit
+destination lease. Use `missing` when the preview reports no remote destination.
+
+### `git_push_preview`
+
+<!-- api:git_push_preview -->
+
+```python
+git_push_preview(
+    remote: str | None = None,
+    branch: str | None = None,
+    *,
+    force: bool = False,
+    force_with_lease: bool = False,
+    set_upstream: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, PushPreview]
+```
+
+Contacts the remote under the shared lock, runs native push dry-run, and returns
+the exact local source object and remote destination state needed for pinned
+execution. It does not update the remote.
 
 ### `git_fetch`
 

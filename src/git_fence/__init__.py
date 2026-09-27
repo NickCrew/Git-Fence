@@ -17,6 +17,7 @@ from .diagnostics import (
     transaction_dry_run,
 )
 from .fetch import git_fetch
+from .hunks import git_hunks, selected_hunk_diff
 from .merge import (
     git_merge_abort,
     git_merge_continue,
@@ -25,7 +26,7 @@ from .merge import (
     git_merge_preview,
 )
 from .patch import git_patch
-from .push import git_push
+from .push import git_push, git_push_preview
 from .rebase import (
     git_rebase_abort,
     git_rebase_continue,
@@ -34,11 +35,14 @@ from .rebase import (
 )
 from .results import (
     GitCommandResult,
+    HunkInventory,
+    HunkRecord,
     LockStatus,
     MergePreview,
     MutationPreflightState,
     OperationRecord,
     OperationResult,
+    PushPreview,
     RepositoryStatus,
     RebasePreview,
     StashEntry,
@@ -99,10 +103,13 @@ __all__ = [
     # result contracts
     "OperationResult",
     "GitCommandResult",
+    "HunkInventory",
+    "HunkRecord",
     "LockStatus",
     "MergePreview",
     "MutationPreflightState",
     "OperationRecord",
+    "PushPreview",
     "RepositoryStatus",
     "RebasePreview",
     "TransactionPreview",
@@ -110,7 +117,9 @@ __all__ = [
     "WorktreeRecord",
     # commit / patch
     "git_commit",
+    "git_hunks",
     "git_patch",
+    "selected_hunk_diff",
     "repository_status",
     "transaction_dry_run",
     "transaction_diff_preview",
@@ -119,6 +128,7 @@ __all__ = [
     "recover_transaction",
     # push
     "git_push",
+    "git_push_preview",
     "git_fetch",
     "git_merge_ff_only",
     "git_merge_preview",

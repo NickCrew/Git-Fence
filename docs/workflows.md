@@ -48,29 +48,35 @@ that can discard work carry an explicit warning.
 
 ## Split one file into separate commits
 
-1. Produce a patch containing only the first logical change. An interactive Git
-   client or `git diff` plus a deliberate edit can prepare it.
-2. Inspect the patch paths and summary:
+1. Discover content-bound IDs for the current unstaged text hunks:
 
    ```bash
-   git apply --stat "$HOME/tmp/change.diff"
+   git fence hunks src/parser.py --json
    ```
 
-3. Preview against the file allowlist:
+2. Inspect the content of the intended hunk only when the output channel is safe:
+
+   ```bash
+   git fence hunks src/parser.py --hunk <hunk-id> --show-diff
+   ```
+
+3. Preview the selected hunk against the file allowlist:
 
    ```bash
    git fence patch "refactor(parser): extract tokenizer" \
-     src/parser.py --diff "$HOME/tmp/change.diff" --dry-run --json
+     src/parser.py --hunk <hunk-id> --dry-run --json
    ```
 
    Use `--show-diff` instead of `--json` to inspect content, and use
    `--expect-tree <prepared-tree-id>` during execution to require the reviewed tree.
 
-4. Commit the patch, inspect `git show HEAD`, then prepare the next patch from the
-   remaining working-tree change.
+4. Commit with the same hunk ID and `--expect-tree`, inspect `git show HEAD`, then
+   discover the remaining working-tree hunks again. Content changes invalidate
+   old IDs.
 
 `patch` refuses intended paths that already have staged entries. Either commit or
-unstage those entries deliberately before continuing.
+unstage those entries deliberately before continuing. `--diff <file>` remains
+available for externally prepared patches and binary changes.
 
 ## Push the current branch
 
@@ -87,12 +93,23 @@ unstage those entries deliberately before continuing.
    git log --oneline '@{upstream}'..HEAD
    ```
 
-3. Preview, then push through the wrapper:
+3. Preview and save the exact source and remote destination state:
 
    ```bash
-   git fence push --dry-run --json
-   git fence push
+   git fence push --dry-run --json > "$HOME/tmp/git-fence-push.json"
    ```
+
+4. Execute with `source_oid` and `remote_oid` from the preview. If
+   `remote_exists` is false, pass `missing` as the expected remote value:
+
+   ```bash
+   git fence push \
+     --expect-source <source-oid> \
+     --expect-remote <remote-oid-or-missing>
+   ```
+
+   Execution rejects local or remote drift. The source object is named directly
+   in the push refspec, and an exact destination lease closes the remote race.
 
 For a new branch, configure its upstream through the wrapper:
 
@@ -101,7 +118,8 @@ git fence push --set-upstream origin feature/example
 ```
 
 `--force` is rejected. `--force-with-lease` is available for non-protected
-destinations and preserves Git's stale-lease check.
+destinations only when both preview expectations are supplied. Git Fence uses
+the explicit expected remote object rather than a mutable remote-tracking ref.
 
 ## Sync the current branch
 

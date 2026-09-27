@@ -134,6 +134,7 @@ class TestStandaloneParser:
             "doctor",
             "self-test",
             "status",
+            "hunks",
             "commit",
             "patch",
             "push",

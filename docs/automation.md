@@ -176,11 +176,40 @@ Running `commit` or `patch` with `--json` returns a mutation record:
 Possible mutation outcomes are `committed`, `rolled_back`, and
 `recovery_required`.
 
+## Push preview
+
+`push --dry-run --json` returns the exact local source object and remote
+destination value observed under the shared lock:
+
+```json
+{
+  "blockers": [],
+  "cleanup_complete": true,
+  "destination_ref": "refs/heads/feature/example",
+  "force_with_lease": false,
+  "operation": "push",
+  "outcome": "ready",
+  "refspec": "feature/example",
+  "remote": "origin",
+  "remote_exists": true,
+  "remote_oid": "0123456789abcdef",
+  "repository_root": "/repo",
+  "schema_version": 1,
+  "source": "feature/example",
+  "source_oid": "fedcba9876543210"
+}
+```
+
+Pass `source_oid` through `--expect-source` and `remote_oid` through
+`--expect-remote`. When `remote_exists` is false, pass `missing`. Execution
+rejects drift, pushes the exact source object, and uses an explicit remote lease.
+`--force-with-lease` requires both expectations.
+
 ## Guarded-operation result
 
-Push, fetch, sync, default fast-forward merge, merge and rebase execution, stash,
-branch, worktree, and lock actions use a smaller common record when `--json` is
-present:
+Push execution, fetch, sync, default fast-forward merge, merge and rebase
+execution, stash, branch, worktree, and lock actions use a smaller common record
+when `--json` is present:
 
 ```json
 {
@@ -267,6 +296,41 @@ The preview does not run hooks or signing, so a matching tree is not a guarantee
 that execution will succeed.
 
 ### Structured collection records
+
+`hunks --json` returns content-free metadata for current unstaged text hunks:
+
+```json
+{
+  "binary_file_count": 0,
+  "blockers": [],
+  "cleanup_complete": true,
+  "content_included": false,
+  "hunks": [
+    {
+      "additions": 3,
+      "context": "def parse(value):",
+      "deletions": 1,
+      "id": "full-sha256-hunk-id",
+      "new_count": 5,
+      "new_start": 20,
+      "old_count": 3,
+      "old_start": 20,
+      "path": "src/parser.py",
+      "short_id": "display-id"
+    }
+  ],
+  "intended_paths": ["src/parser.py"],
+  "operation": "hunks",
+  "outcome": "ready",
+  "repository_root": "/repo",
+  "schema_version": 1,
+  "starting_head": "0123456789abcdef"
+}
+```
+
+Hunk IDs include HEAD, the file header, and exact hunk content. JSON never
+contains patch lines. Use `hunks --hunk <id> --show-diff` when content output is
+safe. Binary changes are counted but require `patch --diff`.
 
 `stash list --json` adds a `stashes` array. Each entry contains `index`, `ref`,
 `oid`, and `subject`. An empty stash list returns an empty array.
