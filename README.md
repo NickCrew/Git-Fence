@@ -2,11 +2,15 @@
 
 # Git Fence
 
-Git Fence gives developers, scripts, and coding agents a narrow, inspectable way
-to change a Git repository. Instead of letting automation assemble mutations from
-unbounded `git add`, `git commit`, `git merge`, and `git push` calls, it asks for
-the intended operation up front, checks the repository state, and fails closed
-when that state changes.
+Git Fence is a guarded mutation layer for ordinary Git. It lets developers,
+scripts, and coding agents preview and execute narrowly scoped commits, patches,
+pushes, merges, and rebases without replacing Git or taking over the repository
+workflow.
+
+Changes remain ordinary Git commits and refs, so existing command-line and GUI
+clients can continue to inspect and manage the repository. Git Fence adds
+explicit intent, preflight checks, state pinning, and recovery evidence around
+the mutations that are easiest for automation to get wrong.
 
 The binary is `git-fence`. Git also dispatches it as `git fence`, so these are the
 same command:
@@ -19,21 +23,22 @@ git fence status
 Use the direct `git-fence` spelling when an agent harness blocks raw `git`
 processes before Git can dispatch a subcommand.
 
-## The problem it solves
+## Why use Git Fence
 
-Git assumes one operator understands the whole checkout. Agents break that
-assumption quickly. One agent stages a file, another agent commits from the same
-index, and the resulting commit is valid Git containing the wrong work. A branch
-can also move between preview and execution, or an interrupted process can leave
-locks and partially reconciled state behind.
+Git assumes the operator understands the whole checkout. That assumption becomes
+fragile when developers, scripts, or agents share a repository. One process can
+commit another process's staged work, a ref can move between preview and
+execution, or an interruption can leave locks and partially reconciled state
+behind.
 
 Git Fence turns those ambient assumptions into explicit checks:
 
-| Risk | Git Fence behavior | Why it matters for agents |
+| Risk | Git Fence behavior | Benefit |
 | --- | --- | --- |
-| Shared staging area | `commit` and `patch` prepare an isolated index from an explicit file allowlist. | Staged files outside that allowlist cannot leak into the agent's commit. |
+| Shared staging area | `commit` and `patch` prepare an isolated index from an explicit file allowlist. | Unrelated staged files cannot leak into the commit. |
 | Branch movement | Commit publication uses an exact compare-and-swap against the starting ref. | A concurrent commit is rejected instead of silently overwritten. |
 | Preview drift | Commit, patch, and no-fast-forward merge previews return a tree ID that execution can require with `--expect-tree`. | The executed tree can be pinned to the state that was reviewed. |
+| Push drift | A push preview returns the exact local and remote object IDs that execution can require. | Publication stops if either side changes after review. |
 | Unsafe repository state | Mutations reject active locks, recovery journals, unresolved conflicts, and incompatible Git operations. | Automation stops instead of guessing how to repair shared state. |
 | Interruption | Commit and patch maintain a durable recovery journal around publication. | A later process can inspect and verify recovery rather than deleting artifacts blindly. |
 | Machine parsing | Automation-facing commands emit versioned JSON with outcomes, blockers, and cleanup state. | Agents can branch on structured evidence instead of scraping prose. |
@@ -44,6 +49,56 @@ Git Fence uses two safety models:
 - Push, fetch, sync, merge, rebase, stash, branch, and worktree commands run
   native Git behind a shared preflight and transaction lock. Native conflict
   state remains the recovery path for merge and rebase.
+
+## Preview, pin, and execute
+
+Git Fence separates review from mutation. Preview the exact files first, then
+pass the returned tree ID back during execution:
+
+```bash
+git-fence commit \
+  "fix(auth): reject expired device codes" \
+  src/auth.py tests/test_auth.py \
+  --dry-run --json
+
+git-fence commit \
+  "fix(auth): reject expired device codes" \
+  src/auth.py tests/test_auth.py \
+  --expect-tree "$prepared_tree" --json
+```
+
+Push uses the same pattern. Pass the `source_oid` and `remote_oid` from the
+preview back as expectations. Use `missing` when the preview reports that the
+remote ref does not exist:
+
+```bash
+git-fence push origin feature/auth-expiry --dry-run --json
+
+git-fence push origin feature/auth-expiry \
+  --expect-source "$source_oid" --expect-remote "$remote_oid"
+```
+
+The detailed workflow below shows how to capture these values from the JSON
+responses and how to inspect content before execution.
+
+## Where Git Fence fits
+
+Git Fence works within Git's existing branch, ref, index, hook, remote, stash,
+and worktree model. It is not an alternate version control system, a
+virtual-branch workspace, a replacement Git binary, or a general history editor.
+
+Git Fence narrows permitted Git mutations. It does not:
+
+- infer which changes belong to a task;
+- stop an unrestricted process from bypassing it with raw Git;
+- coordinate simultaneous edits to working files;
+- turn merge or rebase conflict resolution into an isolated transaction;
+- make hooks, signing, the network, or a remote server atomic; or
+- grant an agent permission to commit, rewrite history, delete work, or push.
+
+Use worktrees to isolate editing, harness policy to restrict commands, branch
+protection to constrain the remote, and Git Fence to make each permitted Git
+mutation explicit and inspectable.
 
 ## Install
 
@@ -309,21 +364,6 @@ refspecs, rejects unconditional force, and applies local protected-branch checks
 Pinned execution rejects local or remote drift and uses an exact server-side
 lease. Leased force requires both expectations. Server-side branch protection
 remains authoritative.
-
-## What Git Fence does not do
-
-Git Fence narrows Git mutations. It does not:
-
-- infer which changes belong to a task;
-- stop an unrestricted process from bypassing it with raw Git;
-- coordinate simultaneous edits to working files;
-- turn merge or rebase conflict resolution into an isolated transaction;
-- make hooks, signing, the network, or a remote server atomic; or
-- grant an agent permission to commit, rewrite history, delete work, or push.
-
-Use worktrees to isolate editing, harness policy to restrict commands, branch
-protection to constrain the remote, and Git Fence to make each permitted Git
-mutation explicit and inspectable.
 
 ## Syntax quick reference
 
