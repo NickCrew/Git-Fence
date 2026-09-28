@@ -6,28 +6,21 @@
 version from Conventional Commits, updates the version and changelog, tags, and
 publishes automatically once validation passes.
 
-## Destination, and a documented exception to the dev-tools standard
+## Package destinations
 
-**Affected rule:** the dev-tools baseline routes published packages to JFrog
-(`example.jfrog.io`).
+The release pipeline is configured to publish Python distributions to the
+`pypi-local` repository in JFrog Artifactory. Installers resolve `git-fence`
+through the `pypi` virtual repository, which is configured to include
+`pypi-local` and `pypi-remote`.
 
-**Exception:** this package publishes to the GitLab project PyPI package registry
-and attaches the built wheel to a GitLab Release.
+The same pipeline uploads the wheel and source distribution to GitLab's generic
+package registry and attaches them to the GitLab Release. Those copies provide
+stable browser-download assets; Artifactory remains the package installation
+source.
 
-**Why:** Artifactory has no PyPI repository. A query of the repository list
-returned 40 repositories across Generic, NuGet, Docker, Go, Ivy, Npm, Terraform,
-Composer, Debian, and YUM, and no Python package type. This is the first Python
-deliverable under the standard, so there is no destination row to follow.
-
-**Owner:** Nick Ferguson.
-
-**Convergence:** when a PyPI repository exists on `example.jfrog.io`, move
-publication there and add a Python row to the standard's destinations table. Until
-then the GitLab registry is the only index that supports `pip install` semantics
-without new infrastructure.
-
-Enabling the project package registry is not part of this exception. The standard
-bars the registry only for repositories that do not publish, and this one does.
+Configure `JFROG_API_KEY` as a protected, masked CI/CD variable and
+`JFROG_USERNAME` as its non-secret username. GitLab API and release-asset writes
+continue to use `CI_JOB_TOKEN`.
 
 ## Local workflow
 

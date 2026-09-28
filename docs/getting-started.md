@@ -14,9 +14,10 @@ newer and the `git` executable on `PATH`.
 | Changing Git Fence itself | [A clone](#install-from-a-clone) |
 | A GitLab pipeline | [A CI job](#install-in-a-gitlab-ci-job) |
 
-The registry installs and the wheel download each need a GitLab token, covered in
-[Create a GitLab token](#create-a-gitlab-token). A clone needs repository access
-only, and a CI job uses the token GitLab issues to the job.
+Registry installs use `JFROG_USERNAME` and `JFROG_API_KEY`, covered in
+[Configure Artifactory credentials](#configure-artifactory-credentials). A
+downloaded wheel still uses GitLab access because release assets remain attached
+to GitLab Releases. A clone needs repository access only.
 
 ## Install by platform
 
@@ -41,7 +42,8 @@ git --version
 uv --version
 ```
 
-Continue with [Create a GitLab token](#create-a-gitlab-token).
+Continue with
+[Configure Artifactory credentials](#configure-artifactory-credentials).
 
 ### Windows Subsystem for Linux
 
@@ -81,7 +83,8 @@ git --version
 uv --version
 ```
 
-Continue with [Create a GitLab token](#create-a-gitlab-token).
+Continue with
+[Configure Artifactory credentials](#configure-artifactory-credentials).
 
 ### Native Windows
 
@@ -107,8 +110,9 @@ git --version
 uv --version
 ```
 
-Create a token as described in [Create a GitLab token](#create-a-gitlab-token),
-then choose a shell. PowerShell users can continue with
+Configure the variables described in
+[Configure Artifactory credentials](#configure-artifactory-credentials), then
+choose a shell. PowerShell users can continue with
 [Install with uv on Windows](#install-from-the-private-registry-with-uv-on-windows).
 Git Bash users can follow
 [Install with uv](#install-from-the-private-registry-with-uv) using the Bash
@@ -123,101 +127,80 @@ immediately after `uv`. The Windows PowerShell example below enables this by
 default. In Git Bash, change its install line to:
 
 ```bash
+export UV_INDEX_GIT_FENCE_USERNAME="$JFROG_USERNAME"
+export UV_INDEX_GIT_FENCE_PASSWORD="$JFROG_API_KEY"
 uv --system-certs tool install git-fence \
-  --index "git-fence=https://example.invalid"
-```
-
-## Create a GitLab token
-
-Project 4172 is an internal project, so every signed-in `example.invalid` account
-can already read it and its package registry. A token grants no new access. It
-lets a command line present the access the account already has.
-
-Create your own rather than accepting one from a colleague. A token passed around
-a team has no attribution, keeps working after its creator leaves, and has to be
-replaced everywhere at once when it leaks.
-
-1. In the upper-right corner, select your avatar.
-2. Select **Edit profile**.
-3. In the left sidebar, select **Access** > **Personal access tokens**. The direct
-   URL is `https://example.invalid`.
-4. Enter a token name and an expiration date.
-5. Select the `read_api` scope.
-6. Generate the token and copy it once. GitLab does not show the value again.
-
-`read_api` is the narrowest personal access token scope that can read a package
-registry. It also grants read access to everything else the account can read
-across GitLab, so set a short expiry and do not reuse this token for anything
-else.
-
-The token **name** is the username in every command below. The token **value** is
-the password.
-
-Two situations call for a different credential:
-
-- An unattended machine that is not a GitLab pipeline. Create a project deploy
-  token under **Settings > Repository > Deploy tokens** with the
-  `read_package_registry` scope, and keep it in a secrets manager rather than a
-  shell profile.
-- A GitLab pipeline. Use neither token type. See
-  [Install in a GitLab CI job](#install-in-a-gitlab-ci-job).
-
-## Install from the private registry with uv
-
-The GitLab package registry accepts a personal access token with `read_api` scope or
-a deploy token with `read_package_registry` scope. Use the token name or deploy-token
-username as the registry username, and use the token value as the password.
-
-On macOS with the default Zsh shell, prompt for both values, install the tool, and
-remove the temporary environment variables:
-
-```zsh
-read "UV_INDEX_GIT_FENCE_USERNAME?GitLab token name: "
-read -s "UV_INDEX_GIT_FENCE_PASSWORD?GitLab token: "
-echo
-export UV_INDEX_GIT_FENCE_USERNAME UV_INDEX_GIT_FENCE_PASSWORD
-uv tool install git-fence \
-  --index "git-fence=https://example.invalid"
+  --default-index "git-fence=https://example.invalid"
 unset UV_INDEX_GIT_FENCE_USERNAME UV_INDEX_GIT_FENCE_PASSWORD
 ```
 
-In WSL or Git Bash, use the equivalent Bash prompts:
+## Configure Artifactory credentials
+
+Git Fence installs through the `pypi` virtual repository on
+`example.jfrog.io`. It is configured to include the private `pypi-local`
+repository and `pypi-remote`, so the installer uses only the Artifactory index.
+
+Use the same environment variables as the other company package registries:
+
+- `JFROG_USERNAME` is your Artifactory username, usually your full email address.
+- `JFROG_API_KEY` is the corresponding JFrog identity token or API key.
+
+A workstation configured through dev-stack may already export both variables.
+Verify their presence without printing their values:
 
 ```bash
-read -r -p "GitLab token name: " UV_INDEX_GIT_FENCE_USERNAME
-read -r -s -p "GitLab token: " UV_INDEX_GIT_FENCE_PASSWORD
-printf '\n'
-export UV_INDEX_GIT_FENCE_USERNAME UV_INDEX_GIT_FENCE_PASSWORD
+test -n "${JFROG_USERNAME:-}" && test -n "${JFROG_API_KEY:-}"
+```
+
+In PowerShell:
+
+```powershell
+if (-not $env:JFROG_USERNAME -or -not $env:JFROG_API_KEY) {
+    throw "JFROG_USERNAME and JFROG_API_KEY are required"
+}
+```
+
+Use your own credential rather than sharing one with another developer. Do not
+place either value in a repository file, saved pip configuration, issue report,
+or terminal transcript.
+
+## Install from the private registry with uv
+
+On macOS, WSL, or Git Bash, map the existing JFrog variables to uv's named-index
+variables for the install, then remove the temporary copies:
+
+```bash
+export UV_INDEX_GIT_FENCE_USERNAME="$JFROG_USERNAME"
+export UV_INDEX_GIT_FENCE_PASSWORD="$JFROG_API_KEY"
 uv tool install git-fence \
-  --index "git-fence=https://example.invalid"
+  --default-index "git-fence=https://example.invalid"
 unset UV_INDEX_GIT_FENCE_USERNAME UV_INDEX_GIT_FENCE_PASSWORD
 ```
 
 The named index lets `uv` match the temporary `UV_INDEX_GIT_FENCE_*` credentials.
-The token does not appear in the command, shell history, repository, or uv
+The API key does not appear in the command, shell history, repository, or uv
 configuration.
 
 ## Install from the private registry with uv on Windows
 
-PowerShell can keep the token out of the command and clear it after installation:
+PowerShell can map the existing JFrog variables and clear the temporary copies
+after installation:
 
 ```powershell
-$credential = Get-Credential -Message "Enter the GitLab token name and token"
-$env:UV_INDEX_GIT_FENCE_USERNAME = $credential.UserName
-$env:UV_INDEX_GIT_FENCE_PASSWORD = $credential.GetNetworkCredential().Password
+$env:UV_INDEX_GIT_FENCE_USERNAME = $env:JFROG_USERNAME
+$env:UV_INDEX_GIT_FENCE_PASSWORD = $env:JFROG_API_KEY
 try {
     uv --system-certs tool install git-fence `
-        --index "git-fence=https://example.invalid"
+        --default-index "git-fence=https://example.invalid"
 }
 finally {
     Remove-Item Env:\UV_INDEX_GIT_FENCE_USERNAME -ErrorAction SilentlyContinue
     Remove-Item Env:\UV_INDEX_GIT_FENCE_PASSWORD -ErrorAction SilentlyContinue
-    Remove-Variable credential -ErrorAction SilentlyContinue
 }
 ```
 
-The credential exists only for the current PowerShell process and is removed after
-the install attempt.
+The temporary uv variables exist only for the current PowerShell process and are
+removed after the install attempt.
 
 ## Install from the private registry with pip
 
@@ -226,24 +209,23 @@ activate a virtual environment first if you do not already have one. This avoids
 changing the Python installation managed by your operating system.
 
 On macOS, WSL, or Git Bash, run this from the activated environment. The helper
-prompts for the credentials, URL-encodes them, and gives the index URL only to the
-child `pip` process:
+URL-encodes the existing JFrog variables and gives the index URL only to the child
+`pip` process:
 
 ```bash
 python - <<'PY'
-import getpass
 import os
 import subprocess
 import sys
 from urllib.parse import quote
 
-username = input("GitLab token name: ")
-token = getpass.getpass("GitLab token: ")
+username = os.environ["JFROG_USERNAME"]
+token = os.environ["JFROG_API_KEY"]
 environment = os.environ.copy()
 environment["PIP_INDEX_URL"] = (
     "https://"
     f"{quote(username, safe='')}:{quote(token, safe='')}@"
-    "example.invalid/api/v4/projects/4172/packages/pypi/simple"
+    "example.jfrog.io/artifactory/api/pypi/pypi/simple"
 )
 subprocess.run(
     [sys.executable, "-m", "pip", "install", "git-fence"],
@@ -256,29 +238,32 @@ PY
 On native Windows, run this from an activated virtual environment in PowerShell:
 
 ```powershell
-$credential = Get-Credential -Message "Enter the GitLab token name and token"
-$username = [uri]::EscapeDataString($credential.UserName)
-$token = [uri]::EscapeDataString($credential.GetNetworkCredential().Password)
-$env:PIP_INDEX_URL = "https://${username}:${token}@example.invalid/api/v4/projects/4172/packages/pypi/simple"
+$username = [uri]::EscapeDataString($env:JFROG_USERNAME)
+$token = [uri]::EscapeDataString($env:JFROG_API_KEY)
+$env:PIP_INDEX_URL = "https://${username}:${token}@example.jfrog.io/artifactory/api/pypi/pypi/simple"
 try {
     python -m pip install git-fence
 }
 finally {
     Remove-Item Env:\PIP_INDEX_URL -ErrorAction SilentlyContinue
-    Remove-Variable credential, username, token -ErrorAction SilentlyContinue
+    Remove-Variable username, token -ErrorAction SilentlyContinue
 }
 ```
 
-These procedures keep the token out of the command, shell history, repository, and
-pip configuration. On macOS and WSL, the credential is passed only to the install
-subprocess. On Windows, it is removed from the current PowerShell process
-immediately after the install attempt.
+These procedures keep the API key out of the command, shell history, repository,
+and pip configuration. The credential-bearing `PIP_INDEX_URL` exists only in the
+install subprocess on macOS, WSL, and Git Bash, and only for the install attempt
+on Windows.
 
 ## Install from a downloaded wheel
 
 Download a wheel when the installing machine should not hold a registry
 credential, or when you want the exact artifact a release published rather than
 whatever the registry resolves today.
+
+Wheel downloads use GitLab rather than Artifactory. Create a personal access
+token at `https://example.invalid` with
+the `read_api` scope, and use only your own token.
 
 Every release attaches a wheel and a source distribution. Open the latest release
 at `https://github.com/NickCrew/git-fence/-/releases/permalink/latest` and
@@ -355,9 +340,9 @@ from there.
 
 ## Install in a GitLab CI job
 
-A pipeline needs no personal access token and no deploy token. GitLab issues every
-job a `CI_JOB_TOKEN`, which the package registry accepts with the fixed username
-`gitlab-ci-token`:
+A pipeline installs from the same Artifactory virtual repository. Supply
+`JFROG_API_KEY` as a protected, masked CI/CD variable and `JFROG_USERNAME` as the
+matching non-secret username:
 
 ```yaml
 install-git-fence:
@@ -365,28 +350,18 @@ install-git-fence:
   before_script:
     - pip install --quiet uv
   script:
-    - export UV_INDEX_GIT_FENCE_USERNAME="gitlab-ci-token"
-    - export UV_INDEX_GIT_FENCE_PASSWORD="$CI_JOB_TOKEN"
-    - uv tool install git-fence --index "git-fence=https://example.invalid"
+    - export UV_INDEX_GIT_FENCE_USERNAME="$JFROG_USERNAME"
+    - export UV_INDEX_GIT_FENCE_PASSWORD="$JFROG_API_KEY"
+    - uv tool install git-fence --default-index "git-fence=https://example.invalid"
+    - export PATH="$(uv tool dir --bin):$PATH"
     - git-fence --version
 ```
 
-The equivalent for `pip` puts the same two values in `PIP_INDEX_URL`:
-
-```yaml
-install-git-fence-pip:
-  image: python:3.13-slim
-  script:
-    - export PIP_INDEX_URL="https://gitlab-ci-token:${CI_JOB_TOKEN}@example.invalid/api/v4/projects/4172/packages/pypi/simple"
-    - python -m pip install git-fence
-    - git-fence --version
-```
-
-A job token is scoped to the job and expires when the job finishes. Project 4172
-does not currently restrict which projects may authenticate with a job token, so
-no allowlist entry is needed. If that restriction is enabled later, the consuming
-project must be added to the allowlist under
-**Settings > CI/CD > Job token permissions**.
+For `pip`, use the URL-encoding helper from
+[Install with pip](#install-from-the-private-registry-with-pip) inside the job.
+Do not interpolate an unencoded credential into `PIP_INDEX_URL`. Keep
+`JFROG_API_KEY` masked and protected, and never echo a credential-bearing index
+URL.
 
 ## Verify the installation
 
@@ -437,7 +412,7 @@ used during installation, then run:
 
 ```bash
 uv tool upgrade git-fence \
-  --index "git-fence=https://example.invalid"
+  --default-index "git-fence=https://example.invalid"
 ```
 
 On managed Windows, add `--system-certs` immediately after `uv`. Clear the temporary
@@ -527,10 +502,10 @@ installation problem from repository-specific state.
 
 ### Authentication
 
-- `401 Unauthorized` usually means the token name or token value is wrong.
-- `403 Forbidden` usually means the account cannot read project 4172 or the token
-  lacks `read_api` (personal access token) or `read_package_registry` (deploy token).
-- Prompt for credentials again. Do not place the token in the URL, command line,
+- `401 Unauthorized` usually means `JFROG_USERNAME` or `JFROG_API_KEY` is wrong.
+- `403 Forbidden` usually means the JFrog identity cannot read the `pypi` virtual
+  repository.
+- Reauthenticate with Artifactory. Do not place the API key in the command line,
   saved pip configuration, issue report, or terminal transcript.
 
 ### PATH and command dispatch
@@ -561,9 +536,9 @@ claim.
 
 ### Package index and certificates
 
-The simple-index endpoint must end in `/packages/pypi/simple`, and the package name
-is `git-fence`. A `404` can mean the endpoint is wrong or the authenticated account
-cannot see the project. An empty version list can mean the requested version has
+The install endpoint is
+`https://example.invalid`, and the package name is
+`git-fence`. A `404` can mean the endpoint is wrong or the requested version has
 not been published. On managed Windows, retry uv with `--system-certs` when the
 error is `UnknownIssuer`. Never use a flag that disables TLS verification.
 
