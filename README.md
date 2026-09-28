@@ -50,6 +50,24 @@ Git Fence uses two safety models:
   native Git behind a shared preflight and transaction lock. Native conflict
   state remains the recovery path for merge and rebase.
 
+### Guarded mutation flow
+
+```mermaid
+%% Git Fence executes only the repository state that was reviewed.
+flowchart TB
+    Intent["Declare the exact operation and scope"] --> Preview["Preview current repository state"]
+    Preview --> Review["Review the change and capture tree or ref IDs"]
+    Review --> Execute["Execute with the captured expectations"]
+    Execute --> Check{"Does repository state still match?"}
+    Check -->|"Yes"| Mutate["Run the mutation under the transaction lock"]
+    Check -->|"No"| Reject["Reject without changing repository state"]
+    Reject --> Preview
+    Mutate --> Verify["Verify the result and cleanup state"]
+```
+
+The mutation proceeds only when the current state matches the reviewed state.
+Otherwise Git Fence stops and requires a new preview.
+
 ## Preview, pin, and execute
 
 Git Fence separates review from mutation. Preview the exact files first, then
