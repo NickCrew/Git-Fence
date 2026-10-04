@@ -327,8 +327,25 @@ uv tool install .
 clone do not change the installed command. Both `git fence` and `git-fence` invoke
 that same program.
 
-For work on Git Fence itself, install the pinned tools and locked development
-dependencies instead of installing the tool:
+To have the command on `PATH` load edits directly from this checkout, use an
+editable pipx install. If `uv` already manages `git-fence`, uninstall that tool
+first so the two managers do not compete for the same executable:
+
+```bash
+uv tool uninstall git-fence  # only when listed by uv tool list
+pipx install --editable .
+git-fence --version
+git-fence doctor --json
+git-fence self-test --json
+```
+
+Both `git-fence` and `git fence` then load the checkout's source. Keep the checkout
+at that path; reinstall after moving it or changing package metadata or entry
+points. Source edits are picked up on the next invocation. Use one tool manager
+for this executable.
+
+For work on Git Fence itself, also install the pinned tools and locked development
+dependencies:
 
 ```bash
 mise trust
