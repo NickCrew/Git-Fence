@@ -40,6 +40,7 @@ packages = ["src/git_fence"]
 [tool.hatch.build.targets.sdist]
 include = [
   "README.md",
+  "CHANGELOG.md",
   "docs",
   "pyproject.toml",
   "scripts",
