@@ -80,6 +80,11 @@ def _inspect_archives(wheel: Path, sdist: Path) -> None:
 
     _assert_clean_member_names(wheel_names)
     _assert_clean_member_names(sdist_names)
+    skill_member = "git_fence/skills/git-fence/SKILL.md"
+    if skill_member not in wheel_names:
+        raise RuntimeError("wheel does not contain the bundled agent skill")
+    if not any(name.endswith("/src/" + skill_member) for name in sdist_names):
+        raise RuntimeError("sdist does not contain the bundled agent skill")
     if not any(name.startswith("git_fence/") for name in wheel_names):
         raise RuntimeError("wheel does not contain the git_fence package")
 
@@ -157,6 +162,19 @@ def main() -> int:
         for shell in ("bash", "zsh", "powershell"):
             if not _run([str(executable), "completion", shell], env=environment, cwd=smoke_root):
                 raise RuntimeError(f"empty {shell} completion output")
+
+        install = json.loads(
+            _run(
+                [str(executable), "skill", "install", "--path",
+                 str(smoke_root / "skills"), "--json"],
+                env=environment, cwd=smoke_root,
+            )
+        )
+        installed_skill = Path(install["destination"]) / "SKILL.md"
+        if install["outcome"] != "succeeded" or not installed_skill.is_file():
+            raise RuntimeError("installed wheel could not install its bundled skill")
+        if installed_skill.read_bytes() != (Path(install["source"]) / "SKILL.md").read_bytes():
+            raise RuntimeError("installed skill differs from the wheel resource")
 
         report = json.loads(
             _run([str(executable), "self-test", "--json"], env=environment, cwd=smoke_root)
