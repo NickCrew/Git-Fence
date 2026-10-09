@@ -7,6 +7,14 @@ hand.
 
 <!-- version list -->
 
+## v0.9.0 (2026-10-09)
+
+### Features
+
+- **skill**: Bundle and install agent guidance
+  ([`46c9d42`](https://github.com/NickCrew/git-fence/-/commit/46c9d4263111f05ce66e21f32739cc7f04a015d0))
+
+
 ## v0.8.0 (2026-09-28)
 
 ### Bug Fixes
