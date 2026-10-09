@@ -1,0 +1,74 @@
+---
+name: git-fence
+description: Use Git Fence to preview and execute scoped Git mutations, preserve unrelated staged work, and inspect transaction blockers or recovery state.
+---
+
+# Git Fence
+
+Use the installed `git-fence` executable directly. Follow the consuming
+repository's instructions and the user's authorization for each operation.
+Installing or invoking this skill grants no additional permission to publish,
+rewrite history, delete work, or modify agent configuration.
+
+## Scoped commits
+
+Inspect the current branch, working diff, and staged diff before choosing paths.
+Use `git-fence status --json` to inspect transaction state. Establish which
+changes belong to the task; Git Fence cannot infer ownership.
+
+For complete task-owned files, use `git-fence commit`. For selected unstaged
+hunks, use `git-fence hunks` followed by `git-fence patch --hunk`; check the
+installed command's help for selector syntax. Patch rejects intended paths that
+already have staged changes. Preserve those entries and resolve ownership
+before proceeding.
+
+Preview the exact operation, including its message and explicit file allowlist:
+
+```bash
+git-fence commit "fix(parser): reject empty input" src/parser.py tests/test_parser.py --dry-run --json
+```
+
+JSON contains metadata, including `prepared_tree` and `diff_sha256`, but no file
+content. Run the same preview with `--show-diff` instead of `--json` to inspect
+the exact diff in a channel permitted to carry source content:
+
+```bash
+git-fence commit "fix(parser): reject empty input" src/parser.py tests/test_parser.py --dry-run --show-diff
+```
+
+Verify that the diff includes every intended change and no unrelated changes.
+Compare the SHA-256 digest of the raw diff bytes to the JSON `diff_sha256`; if
+it differs, preview again before execution. Capture `prepared_tree` from the
+matching JSON preview, then execute the same operation with
+`--expect-tree` set to that full object ID:
+
+```bash
+git-fence commit "fix(parser): reject empty input" src/parser.py tests/test_parser.py --expect-tree "$prepared_tree" --json
+```
+
+Use the same preview, inspect, and pin sequence for `patch`. A mismatch requires
+a fresh preview and review. Do not retry without the expectation or fall back to
+raw Git mutation to bypass rejection.
+
+Check the exit code, outcome, and `cleanup_complete`. Verify the resulting commit
+and remaining staged and working changes using read-only Git inspection. A
+published commit with incomplete cleanup still needs recovery.
+
+## Other mutations and recovery
+
+Use `git-fence <command> --help` for installed options and JSON contracts. Commit
+and patch use isolated indexes with durable recovery; merge and rebase leave
+native Git conflict state. Do not assume other commands have commit's atomicity
+or support `--expect-tree`.
+
+Push only within existing publication authority. Preview it with `--dry-run --json`, inspect the destination, then pin the returned `source_oid` and
+`remote_oid` with `--expect-source` and `--expect-remote`. Pass `missing` for a
+missing remote ref.
+
+When blocked, inspect `git-fence status --json` and `git-fence lock status --json`. Do not delete transaction artifacts or Git index locks. Use the
+installed recovery command's preview and confirmation procedure only after
+understanding its proposed action. Stop when recovery cannot prove a safe action.
+
+For environment failures, use `git-fence doctor --json`. The installed
+`git-fence self-test --json` exercises a disposable repository without contacting
+a remote or changing the caller's repository.

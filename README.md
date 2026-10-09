@@ -191,6 +191,55 @@ separate worktree for each agent. Each layer solves a different problem.
 | Create isolated agent checkouts | `git-fence worktree` |
 | Inspect installation and transaction state | `git-fence doctor`, `git-fence self-test`, and `git-fence status` |
 
+### Install the agent skill
+
+The installed package bundles a reusable Git Fence skill. Copy it to Claude's
+user skills directory (the default):
+
+```bash
+git-fence skill install --dry-run --json
+git-fence skill install
+```
+
+Select Codex or a custom parent skills directory explicitly:
+
+```bash
+git-fence skill install --target codex
+git-fence skill install --path ./agent-skills
+```
+
+Claude uses `${CLAUDE_CONFIG_DIR:-~/.claude}/skills`; Codex uses
+`${CODEX_HOME:-~/.codex}/skills`. A custom path receives a `git-fence` child
+folder. Relative custom paths are relative to the current working directory.
+The command works outside a Git repository and does not edit repository
+instructions or harness configuration. Restart the agent session if needed to
+load the installed skill.
+
+Use `--link` to create a directory symlink to the bundled skill instead of a
+copy. With an editable installation, source edits appear through that link:
+
+```bash
+git-fence skill install --link
+```
+
+The source installation must remain at the reported path. On Windows, linking
+requires symlink permission (such as Developer Mode); failure is reported without
+falling back to copying. Copies remain independent of the source installation.
+After an upgrade, preview the installer with `--force --dry-run`, then rerun
+with `--force` to refresh a copy.
+
+Identical copies and links succeed without changes. Different content is
+preserved unless `--force` is supplied. In copy mode, `--force` replaces only
+`SKILL.md` in a real directory containing no other entries. In link mode, it
+replaces only an existing symlink and leaves that link's target untouched. Move
+an existing destination aside to switch between copy and link modes or preserve
+local customizations before replacement. On Windows, forced link replacement
+saves the old link in a temporary sibling directory and restores it if publishing
+the replacement fails. If interrupted or unable to restore, the old link remains
+in the reported backup (or a `.git-fence-skill-backup-*` directory after a hard
+interruption). Inspect that backup before retrying. Dry runs create no directories
+or files.
+
 ### 1. Give each agent its own worktree
 
 Separate worktrees isolate the working tree and active index. Git Fence still

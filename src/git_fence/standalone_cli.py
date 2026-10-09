@@ -45,6 +45,7 @@ from .rebase import (
 from .results import OperationRecord
 from .run import resolve_repo_root
 from .self_test import self_test_report
+from .skill import install_skill
 from .stash import (
     git_stash_apply,
     git_stash_drop,
@@ -78,6 +79,25 @@ _COMMON_ARGUMENT_HELP = {
 }
 
 _COMMAND_HELP = {
+    "skill": (
+        "Install the bundled agent skill",
+        "Manage the skill shipped with this Git Fence installation without changing Git state.",
+        "git-fence skill install",
+        {},
+    ),
+    "skill install": (
+        "Copy or link the bundled skill",
+        "Install to Claude by default, Codex, or a custom skills directory. "
+        "Existing differing content is rejected unless explicitly replaceable with --force. "
+        "Link mode requires OS symlink support; it never falls back to copying.",
+        "git-fence skill install --target claude --link --dry-run --json",
+        {
+            "target": "Agent destination (default: claude)",
+            "path": "Custom parent skills directory; mutually exclusive with --target",
+            "link": "Link to the bundled skill directory instead of copying",
+            "force": "Replace SKILL.md in a copy or an existing symlink in link mode",
+        },
+    ),
     "completion": (
         "Print a generated shell completion script",
         "Print the bundled static completion script for Bash, Zsh, or PowerShell. "
@@ -383,6 +403,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("-C", "--repo", type=Path, help="Run as if started in PATH")
     parser.add_argument("--version", action="version", version=f"%(prog)s {version}")
     sub = parser.add_subparsers(dest="command", required=True)
+
+    skill = sub.add_parser("skill", help="Install the bundled agent skill")
+    skill_sub = skill.add_subparsers(dest="skill_command", required=True)
+    skill_install = skill_sub.add_parser("install", help="Copy or link the bundled skill")
+    destination = skill_install.add_mutually_exclusive_group()
+    destination.add_argument("--target", choices=("claude", "codex"), default="claude")
+    destination.add_argument("--path", type=Path)
+    skill_install.add_argument("--link", action="store_true")
+    skill_install.add_argument("--force", action="store_true")
+    skill_install.add_argument("--dry-run", action="store_true")
+    skill_install.add_argument("--json", action="store_true")
 
     doctor = sub.add_parser(
         "doctor", help="Inspect the installation and repository environment"
@@ -858,6 +889,15 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     command = args.command
     cwd = args.repo.resolve() if args.repo else Path.cwd()
+    if command == "skill":
+        code, report = install_skill(
+            target=args.target, path=args.path, link=args.link,
+            force=args.force, dry_run=args.dry_run,
+        )
+        return (
+            _emit_json(code, report) if args.json
+            else _emit(code, f"{report['message']}: {report['destination']}")
+        )
     if command == "completion":
         sys.stdout.write(completion_script(args.shell))
         return 0

@@ -130,6 +130,7 @@ class TestStandaloneParser:
             if item.__class__.__name__ == "_SubParsersAction"
         )
         assert set(action.choices) == {
+            "skill",
             "completion",
             "doctor",
             "self-test",

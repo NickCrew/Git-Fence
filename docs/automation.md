@@ -358,3 +358,20 @@ fi
 
 Do not match success message text. Human messages may improve without a schema
 change; JSON field meaning is the automation contract.
+
+## Agent skill installation
+
+`git-fence skill install --dry-run --json` previews filesystem installation
+without requiring a Git repository. Schema version 1 reports `operation`
+(`skill.install`), `target` (`claude`, `codex`, or `custom`), `mode` (`copy` or
+`link`), absolute `source` and `destination`, `dry_run`, `outcome`, `exit_code`,
+`changed`, `message`, and `cleanup_complete`.
+
+Outcomes are `ready` for a successful preview, `unchanged` for an identical
+installation, `succeeded` for a completed write, and `rejected` for an error.
+Exit codes are 0 for success and 1 for installation errors; argparse rejects
+invalid arguments with exit code 2. `changed` is true after a published
+installation, even if cleanup needs attention. Inspect `cleanup_complete` after
+errors for leftover temporary files or a preserved link backup. Installation
+uses filesystem operations, without a Git transaction lock or recovery journal.
+An interruption can leave an incomplete copy or temporary file; inspect the reported destination before retrying.

@@ -10,13 +10,50 @@ The executable name may be written as either `git fence` or `git-fence`.
 <!-- cli:global -->
 
 ```text
-git fence [-h] [-C REPO] [--version] {doctor,self-test,completion,status,hunks,commit,patch,push,fetch,merge,sync,rebase,stash,branch,worktree,lock} ...
+git fence [-h] [-C REPO] [--version] {skill,doctor,self-test,completion,status,hunks,commit,patch,push,fetch,merge,sync,rebase,stash,branch,worktree,lock} ...
 ```
 
 | Argument or option | Meaning |
 | --- | --- |
 | `-C, --repo REPO` | Run as if started in PATH |
 | `--version` | show program's version number and exit |
+
+## `git fence skill`
+
+<!-- cli:skill -->
+
+Manage the skill shipped with this Git Fence installation without changing Git state.
+
+```text
+git fence skill [-h] {install} ...
+```
+
+```bash
+git-fence skill install
+```
+
+### `git fence skill install`
+
+<!-- cli:skill install -->
+
+Install to Claude by default, Codex, or a custom skills directory. Existing differing content is rejected unless explicitly replaceable with --force. Link mode requires OS symlink support; it never falls back to copying.
+
+```text
+git fence skill install [-h] [--target {claude,codex} | --path PATH] [--link] [--force] [--dry-run] [--json]
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `--target TARGET` | Agent destination (default: claude) |
+| `--path PATH` | Custom parent skills directory; mutually exclusive with --target |
+| `--link` | Link to the bundled skill directory instead of copying |
+| `--force` | Replace SKILL.md in a copy or an existing symlink in link mode |
+| `--dry-run` | Validate and preview without performing the mutation |
+| `--json` | Emit a versioned JSON record |
+
+```bash
+git-fence skill install --target claude --link --dry-run --json
+```
 
 ## `git fence doctor`
 

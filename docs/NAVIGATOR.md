@@ -8,6 +8,7 @@ operational and development contracts.
 
 | Need | Read |
 | --- | --- |
+| Install an agent skill for Claude or Codex | [Agent skill installation](../README.md#install-the-agent-skill) |
 | Install, upgrade, troubleshoot, enable completion, and make a first commit | [Getting started](getting-started.md) |
 | Follow a complete commit, patch, push, rebase, stash, branch, or worktree procedure | [Workflows](workflows.md) |
 | Configure remotes and worktree placement | [Configuration](configuration.md) |
