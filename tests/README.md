@@ -22,3 +22,9 @@ installation, repeated installs, overwrite protection, failure cleanup, and
 structured CLI output. Windows link replacement tests verify rollback and
 backup preservation when restoration fails. Package smoke verifies the skill in
 both archives and installs it using the built wheel outside the source checkout.
+
+The dedicated CI completion job requires every supported shell through
+`GIT_FENCE_REQUIRED_COMPLETION_SHELLS`; local environments can still skip
+unavailable interpreters. Package verification tests cover exact version
+rejection and consumer installation against an authenticated local package
+index, without publishing artifacts or using registry credentials.
