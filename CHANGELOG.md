@@ -7,6 +7,14 @@ hand.
 
 <!-- version list -->
 
+## v0.9.1 (2026-10-09)
+
+### Bug Fixes
+
+- **build**: Verify shipped artifacts and shell completions
+  ([`d4b5654`](https://github.com/NickCrew/git-fence/-/commit/d4b565493db19a4d6ea4626ffb9bbea2789e83fa))
+
+
 ## v0.9.0 (2026-10-09)
 
 ### Features
