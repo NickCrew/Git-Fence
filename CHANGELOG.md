@@ -7,6 +7,14 @@ hand.
 
 <!-- version list -->
 
+## v0.10.0 (2026-10-13)
+
+### Features
+
+- **resolve**: Stage explicit conflict resolutions with a pinned preview
+  ([`a10a938`](https://github.com/NickCrew/git-fence/-/commit/a10a9384a1fdbb439455f2c75bf26a3224ee4a7f))
+
+
 ## v0.9.1 (2026-10-09)
 
 ### Bug Fixes
