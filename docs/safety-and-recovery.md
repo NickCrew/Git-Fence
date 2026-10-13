@@ -43,6 +43,7 @@ transaction journal because they do not publish an isolated-index commit.
 | `fetch` | Holds the active-index transaction lock while updating refs. | Network, remote configuration, pruning semantics, and other worktrees with separate indexes. |
 | `sync` | Holds one lock across a one-branch fetch, local-state recheck, fast-forward proof, and merge of the fetched commit ID. Requires the default index and a clean, attached branch. | Network failure and remote-tracking-ref updates. A rejected divergence leaves HEAD unchanged but may leave the tracking ref updated. |
 | `merge` | Defaults to a provable fast-forward. Explicit `--no-ff` pins both parents, recomputes the merge-tree preview under the lock, and can require the conflict-free preview tree with `--expect-tree`. | Git creates the merge commit or stops in native merge state. Continue and confirmed abort remain available under the shared lock. |
+| `resolve` | Requires an active merge or rebase and explicit unmerged file paths. Execution requires a preview token binding HEAD, native metadata, index, selected contents, and prepared entries. | Atomically replaces the index with a prepared copy, preserving unselected entries. Native operation state remains active; no commit or continuation occurs. |
 | `rebase` | Requires a clean, attached, non-protected branch; rejects merge commits; and requires confirmation when replayed commits are reachable from local remote-tracking refs. | Git rewrites commits and may stop with conflicts. Continue and confirmed abort remain available under the shared lock. |
 | `stash drop` | Requires `--confirm`. | The stash entry is deleted by Git. |
 | `branch switch` | Requires an empty porcelain status. | Git performs the switch. |
@@ -113,6 +114,8 @@ started through the wrapper can be continued after every conflict is resolved an
 staged, or restored with a confirmed abort:
 
 ```bash
+git-fence resolve --files path/to/resolved-file --dry-run --show-diff --json
+git-fence resolve --files path/to/resolved-file --expect-state <expected-state-token>
 git fence merge --continue
 git fence merge --abort --confirm
 ```
@@ -124,9 +127,20 @@ For a rebase started through the wrapper, resolve and stage conflicts before
 continuing, or restore the original branch and HEAD with a confirmed abort:
 
 ```bash
+git-fence resolve --files path/to/resolved-file --dry-run --show-diff --json
+git-fence resolve --files path/to/resolved-file --expect-state <expected-state-token>
 git fence rebase --continue
 git fence rebase --abort --confirm
 ```
+
+Conflict staging through `resolve` is not journaled. Before index replacement,
+failure leaves the active index unchanged. After replacement, selected paths are
+staged and native merge or rebase state remains the recovery record. Inspect
+`outcome`, the index, and remaining conflicts after an interruption; `resolved`
+can accompany a nonzero exit when publication completed before interruption or
+cleanup failed. Ordinary caught interruptions clean temporary indexes and remove
+only an index lock proven to belong to the prepared copy. A hard process kill can
+leave locks or temporary indexes, so inspect their ownership before recovery.
 
 Merge and rebase are not journaled by git-fence. Git's native operation state is
 the recovery record until the operation finishes or is aborted.

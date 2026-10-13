@@ -307,6 +307,38 @@ def main() -> int:
         ):
             raise RuntimeError("installed merge preview was not ready")
 
+        # Exercise conflict staging from the installed wheel, outside the checkout.
+        (repo / "feature.txt").write_text("main\n", encoding="utf-8")
+        _run(["git", "add", "--", "feature.txt"], cwd=repo)
+        _run(["git", "commit", "-qm", "main conflict"], cwd=repo)
+        starting_head = _run(["git", "rev-parse", "HEAD"], cwd=repo)
+        target_head = _run(["git", "rev-parse", "feature"], cwd=repo)
+        stopped = subprocess.run(
+            [str(executable), "merge", "feature", "--no-ff", "--json"],
+            env=environment, cwd=repo, capture_output=True, text=True,
+        )
+        if stopped.returncode != 1 or json.loads(stopped.stdout).get("unfinished_operation") != "merge":
+            raise RuntimeError("installed merge did not retain native conflict state")
+        (repo / "feature.txt").write_text("resolved\n", encoding="utf-8")
+        resolution = json.loads(_run(
+            [str(executable), "resolve", "--files", "feature.txt",
+             "--dry-run", "--show-diff", "--json"], env=environment, cwd=repo,
+        ))
+        if resolution.get("outcome") != "ready" or "+resolved" not in resolution.get("diff", ""):
+            raise RuntimeError("installed resolution preview did not describe staged content")
+        resolved = json.loads(_run(
+            [str(executable), "resolve", "--files", "feature.txt",
+             "--expect-state", resolution["expected_state"], "--json"],
+            env=environment, cwd=repo,
+        ))
+        if resolved.get("outcome") != "resolved" or not resolved.get("cleanup_complete"):
+            raise RuntimeError("installed conflict staging failed or left artifacts")
+        _run([str(executable), "merge", "--continue"], env=environment, cwd=repo)
+        if (_run(["git", "show", "HEAD:feature.txt"], cwd=repo) != "resolved"
+                or _run(["git", "show", "-s", "--format=%P", "HEAD"], cwd=repo).split()
+                != [starting_head, target_head]):
+            raise RuntimeError("installed resolution changed merge content or parents")
+
         report = json.loads(
             _run(
                 [str(executable), "self-test", "--json"],

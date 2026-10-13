@@ -50,7 +50,7 @@ uv run python scripts/generate_shell_completions.py   # src/git_fence/completion
 Two distinct safety models live in one CLI. Know which one a change touches.
 
 1. **Isolated-index transactions with durable recovery**: `commit` and `patch`.
-2. **Guarded native Git**: `push`, `fetch`, `sync`, `merge`, `rebase`, `stash`,
+2. **Guarded native Git**: `push`, `fetch`, `sync`, `merge`, `rebase`, `resolve`, `stash`,
    `branch`, `worktree`. These run real Git behind a shared preflight and the
    same transaction lock, write no journal, and leave native conflict state
    (`MERGE_HEAD`, rebase dirs) as the recovery path.
@@ -78,6 +78,7 @@ Module map (`src/git_fence/`):
 | `diagnostics.py` | status, dry-run inspection, stale locks, recovery adapters |
 | `results.py` | public tuple aliases and structured-result typing |
 | `commit.py`, `patch.py` | input validation and transaction dispatch |
+| `resolve.py` | content-bound conflict staging through atomic index replacement |
 | `push/fetch/sync/merge/rebase/stash/branch/worktree.py` | guarded native operations |
 | `doctor.py`, `self_test.py` | environment probes and a disposable-repo behavioral test |
 

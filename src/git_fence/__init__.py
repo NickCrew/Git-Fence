@@ -33,6 +33,7 @@ from .rebase import (
     git_rebase_preview,
     git_rebase_start,
 )
+from .resolve import git_resolve
 from .results import (
     GitCommandResult,
     HunkInventory,
@@ -45,6 +46,7 @@ from .results import (
     PushPreview,
     RepositoryStatus,
     RebasePreview,
+    ResolveReport,
     StashEntry,
     TransactionPreview,
     WorktreeRecord,
@@ -112,6 +114,7 @@ __all__ = [
     "PushPreview",
     "RepositoryStatus",
     "RebasePreview",
+    "ResolveReport",
     "TransactionPreview",
     "StashEntry",
     "WorktreeRecord",
@@ -135,6 +138,7 @@ __all__ = [
     "git_merge_no_ff",
     "git_merge_continue",
     "git_merge_abort",
+    "git_resolve",
     "git_sync",
     "git_rebase_preview",
     "git_rebase_start",

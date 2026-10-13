@@ -70,6 +70,17 @@ working tree. Merge and rebase continuation and abort are the bounded exceptions
 they admit only the matching native Git state, then rely on Git to continue or
 restore that operation while the shared lock is held.
 
+`resolve.py` admits active merge and rebase conflicts under the same lock. It
+copies the complete active index, stages only literal explicit unmerged paths,
+and verifies all unselected entries. Its preview token binds HEAD and its ref,
+the active index bytes, native operation metadata, selected working contents,
+and prepared entries. Execution prepares again and requires the same token.
+Publication takes Git's index lock by linking the prepared copy, rechecks state,
+and atomically replaces the active index. It writes no journal and leaves refs,
+working files, and native operation metadata intact. Failure before replacement
+preserves the index; failure after replacement requires inspection of the staged
+resolution and native operation state.
+
 Push preview resolves the local source object, fully qualified destination ref,
 and current remote object under the shared lock. Pinned execution rechecks both
 values, names the source object directly in the refspec, and uses

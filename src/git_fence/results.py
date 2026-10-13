@@ -8,6 +8,26 @@ OperationResult = Tuple[int, str]
 GitCommandResult = Tuple[int, str, str]
 
 
+class ResolveReport(TypedDict, total=False):
+    """Versioned preview and execution contract for conflict staging."""
+
+    schema_version: int
+    operation: str
+    outcome: str
+    repository_root: str
+    starting_head: str
+    intended_paths: List[str]
+    unfinished_operation: str
+    expected_state: str
+    remaining_conflicts: List[str]
+    resolutions: List[Dict[str, str]]
+    blockers: List[str]
+    cleanup_complete: bool
+    message: str
+    exit_code: int
+    diff: str
+
+
 class MutationPreflightState(TypedDict):
     """Structured result returned by :func:`mutation_preflight`."""
 
