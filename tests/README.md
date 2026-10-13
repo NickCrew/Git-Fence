@@ -36,3 +36,8 @@ The dedicated CI completion job requires every supported shell through
 unavailable interpreters. Package verification tests cover exact version
 rejection and consumer installation against an authenticated local package
 index, without publishing artifacts or using registry credentials.
+
+Registry tests isolate all credential variables. Upload helpers require the
+read-write identity pair; published-package verification requires the read-only
+pair and keeps raw registry credentials out of installer subprocesses. The
+release preflight refuses either missing pair before release creation.

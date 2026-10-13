@@ -14,7 +14,7 @@ newer and the `git` executable on `PATH`.
 | Changing Git Fence itself | [A clone](#install-from-a-clone) |
 | A GitLab pipeline | [A CI job](#install-in-a-gitlab-ci-job) |
 
-Registry installs use `JFROG_USERNAME` and `JFROG_API_KEY`, covered in
+Registry installs use `JFROG_CI_RO_USERNAME` and `JFROG_CI_RO_IDENTITY_TOKEN`, covered in
 [Configure Artifactory credentials](#configure-artifactory-credentials). A
 downloaded wheel still uses GitLab access because release assets remain attached
 to GitLab Releases. A clone needs repository access only.
@@ -127,8 +127,8 @@ immediately after `uv`. The Windows PowerShell example below enables this by
 default. In Git Bash, change its install line to:
 
 ```bash
-export UV_INDEX_GIT_FENCE_USERNAME="$JFROG_USERNAME"
-export UV_INDEX_GIT_FENCE_PASSWORD="$JFROG_API_KEY"
+export UV_INDEX_GIT_FENCE_USERNAME="$JFROG_CI_RO_USERNAME"
+export UV_INDEX_GIT_FENCE_PASSWORD="$JFROG_CI_RO_IDENTITY_TOKEN"
 uv --system-certs tool install git-fence \
   --default-index "git-fence=https://example.invalid"
 unset UV_INDEX_GIT_FENCE_USERNAME UV_INDEX_GIT_FENCE_PASSWORD
@@ -140,23 +140,23 @@ Git Fence installs through the `pypi` virtual repository on
 `example.jfrog.io`. It is configured to include the private `pypi-local`
 repository and `pypi-remote`, so the installer uses only the Artifactory index.
 
-Use the same environment variables as the other company package registries:
+CI installs use the inherited read-only JFrog pair. For a workstation install,
+set the same variable names with your own Artifactory identity:
 
-- `JFROG_USERNAME` is your Artifactory username, usually your full email address.
-- `JFROG_API_KEY` is the corresponding JFrog identity token or API key.
+- `JFROG_CI_RO_USERNAME` is your Artifactory username, usually your full email address.
+- `JFROG_CI_RO_IDENTITY_TOKEN` is the corresponding JFrog identity token.
 
-A workstation configured through dev-stack may already export both variables.
 Verify their presence without printing their values:
 
 ```bash
-test -n "${JFROG_USERNAME:-}" && test -n "${JFROG_API_KEY:-}"
+test -n "${JFROG_CI_RO_USERNAME:-}" && test -n "${JFROG_CI_RO_IDENTITY_TOKEN:-}"
 ```
 
 In PowerShell:
 
 ```powershell
-if (-not $env:JFROG_USERNAME -or -not $env:JFROG_API_KEY) {
-    throw "JFROG_USERNAME and JFROG_API_KEY are required"
+if (-not $env:JFROG_CI_RO_USERNAME -or -not $env:JFROG_CI_RO_IDENTITY_TOKEN) {
+    throw "JFROG_CI_RO_USERNAME and JFROG_CI_RO_IDENTITY_TOKEN are required"
 }
 ```
 
@@ -170,15 +170,15 @@ On macOS, WSL, or Git Bash, map the existing JFrog variables to uv's named-index
 variables for the install, then remove the temporary copies:
 
 ```bash
-export UV_INDEX_GIT_FENCE_USERNAME="$JFROG_USERNAME"
-export UV_INDEX_GIT_FENCE_PASSWORD="$JFROG_API_KEY"
+export UV_INDEX_GIT_FENCE_USERNAME="$JFROG_CI_RO_USERNAME"
+export UV_INDEX_GIT_FENCE_PASSWORD="$JFROG_CI_RO_IDENTITY_TOKEN"
 uv tool install git-fence \
   --default-index "git-fence=https://example.invalid"
 unset UV_INDEX_GIT_FENCE_USERNAME UV_INDEX_GIT_FENCE_PASSWORD
 ```
 
 The named index lets `uv` match the temporary `UV_INDEX_GIT_FENCE_*` credentials.
-The API key does not appear in the command, shell history, repository, or uv
+The identity token does not appear in the command, shell history, repository, or uv
 configuration.
 
 ## Install from the private registry with uv on Windows
@@ -187,8 +187,8 @@ PowerShell can map the existing JFrog variables and clear the temporary copies
 after installation:
 
 ```powershell
-$env:UV_INDEX_GIT_FENCE_USERNAME = $env:JFROG_USERNAME
-$env:UV_INDEX_GIT_FENCE_PASSWORD = $env:JFROG_API_KEY
+$env:UV_INDEX_GIT_FENCE_USERNAME = $env:JFROG_CI_RO_USERNAME
+$env:UV_INDEX_GIT_FENCE_PASSWORD = $env:JFROG_CI_RO_IDENTITY_TOKEN
 try {
     uv --system-certs tool install git-fence `
         --default-index "git-fence=https://example.invalid"
@@ -219,8 +219,8 @@ import subprocess
 import sys
 from urllib.parse import quote
 
-username = os.environ["JFROG_USERNAME"]
-token = os.environ["JFROG_API_KEY"]
+username = os.environ["JFROG_CI_RO_USERNAME"]
+token = os.environ["JFROG_CI_RO_IDENTITY_TOKEN"]
 environment = os.environ.copy()
 environment["PIP_INDEX_URL"] = (
     "https://"
@@ -238,8 +238,8 @@ PY
 On native Windows, run this from an activated virtual environment in PowerShell:
 
 ```powershell
-$username = [uri]::EscapeDataString($env:JFROG_USERNAME)
-$token = [uri]::EscapeDataString($env:JFROG_API_KEY)
+$username = [uri]::EscapeDataString($env:JFROG_CI_RO_USERNAME)
+$token = [uri]::EscapeDataString($env:JFROG_CI_RO_IDENTITY_TOKEN)
 $env:PIP_INDEX_URL = "https://${username}:${token}@example.jfrog.io/artifactory/api/pypi/pypi/simple"
 try {
     python -m pip install git-fence
@@ -250,7 +250,7 @@ finally {
 }
 ```
 
-These procedures keep the API key out of the command, shell history, repository,
+These procedures keep the identity token out of the command, shell history, repository,
 and pip configuration. The credential-bearing `PIP_INDEX_URL` exists only in the
 install subprocess on macOS, WSL, and Git Bash, and only for the install attempt
 on Windows.
@@ -352,8 +352,8 @@ from there.
 ## Install in a GitLab CI job
 
 A pipeline installs from the same Artifactory virtual repository. Supply
-`JFROG_API_KEY` as a protected, masked CI/CD variable and `JFROG_USERNAME` as the
-matching non-secret username:
+the inherited `JFROG_CI_RO_USERNAME` and masked
+`JFROG_CI_RO_IDENTITY_TOKEN` variables:
 
 ```yaml
 install-git-fence:
@@ -361,8 +361,8 @@ install-git-fence:
   before_script:
     - pip install --quiet uv
   script:
-    - export UV_INDEX_GIT_FENCE_USERNAME="$JFROG_USERNAME"
-    - export UV_INDEX_GIT_FENCE_PASSWORD="$JFROG_API_KEY"
+    - export UV_INDEX_GIT_FENCE_USERNAME="$JFROG_CI_RO_USERNAME"
+    - export UV_INDEX_GIT_FENCE_PASSWORD="$JFROG_CI_RO_IDENTITY_TOKEN"
     - uv tool install git-fence --default-index "git-fence=https://example.invalid"
     - export PATH="$(uv tool dir --bin):$PATH"
     - git-fence --version
@@ -371,8 +371,9 @@ install-git-fence:
 For `pip`, use the URL-encoding helper from
 [Install with pip](#install-from-the-private-registry-with-pip) inside the job.
 Do not interpolate an unencoded credential into `PIP_INDEX_URL`. Keep
-`JFROG_API_KEY` masked and protected, and never echo a credential-bearing index
-URL.
+`JFROG_CI_RO_IDENTITY_TOKEN` masked, and never echo a credential-bearing index
+URL. The read-only pair is available on ordinary branches; the read-write pair
+used by publication jobs is restricted to protected refs.
 
 ## Verify the installation
 
@@ -513,10 +514,10 @@ installation problem from repository-specific state.
 
 ### Authentication
 
-- `401 Unauthorized` usually means `JFROG_USERNAME` or `JFROG_API_KEY` is wrong.
+- `401 Unauthorized` usually means `JFROG_CI_RO_USERNAME` or `JFROG_CI_RO_IDENTITY_TOKEN` is wrong.
 - `403 Forbidden` usually means the JFrog identity cannot read the `pypi` virtual
   repository.
-- Reauthenticate with Artifactory. Do not place the API key in the command line,
+- Reauthenticate with Artifactory. Do not place the identity token in the command line,
   saved pip configuration, issue report, or terminal transcript.
 
 ### PATH and command dispatch

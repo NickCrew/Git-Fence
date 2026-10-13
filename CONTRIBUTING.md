@@ -18,9 +18,11 @@ package registry and attaches them to the GitLab Release. Those copies provide
 stable browser-download assets; Artifactory remains the package installation
 source.
 
-Configure `JFROG_API_KEY` as a protected, masked CI/CD variable and
-`JFROG_USERNAME` as its non-secret username. GitLab API and release-asset writes
-continue to use `CI_JOB_TOKEN`.
+Publication uses the inherited `JFROG_CI_RW_USERNAME` and protected, masked
+`JFROG_CI_RW_IDENTITY_TOKEN`. Published-package verification uses
+`JFROG_CI_RO_USERNAME` and masked `JFROG_CI_RO_IDENTITY_TOKEN`. The release
+job checks both pairs before creating a release. GitLab API and release-asset
+writes continue to use `CI_JOB_TOKEN`.
 
 ## Local workflow
 
