@@ -121,8 +121,8 @@ mutation explicit and inspectable.
 ## Install
 
 Release pipelines publish Git Fence to the company JFrog Artifactory PyPI
-repository. Workstations configured for the other company registries may already
-provide `JFROG_USERNAME` and `JFROG_API_KEY`, as described in
+repository. Installs use `JFROG_CI_RO_USERNAME` and
+`JFROG_CI_RO_IDENTITY_TOKEN`, as described in
 [Configure Artifactory credentials](docs/getting-started.md#configure-artifactory-credentials).
 
 [Getting started](docs/getting-started.md#install-by-platform) carries the
@@ -135,8 +135,8 @@ With `uv`, export the credential as `UV_INDEX_GIT_FENCE_USERNAME` and
 [Install with uv](docs/getting-started.md#install-from-the-private-registry-with-uv):
 
 ```bash
-export UV_INDEX_GIT_FENCE_USERNAME="$JFROG_USERNAME"
-export UV_INDEX_GIT_FENCE_PASSWORD="$JFROG_API_KEY"
+export UV_INDEX_GIT_FENCE_USERNAME="$JFROG_CI_RO_USERNAME"
+export UV_INDEX_GIT_FENCE_PASSWORD="$JFROG_CI_RO_IDENTITY_TOKEN"
 uv tool install git-fence \
   --default-index "git-fence=https://example.invalid"
 unset UV_INDEX_GIT_FENCE_USERNAME UV_INDEX_GIT_FENCE_PASSWORD
