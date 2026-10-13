@@ -56,6 +56,14 @@ published commit with incomplete cleanup still needs recovery.
 
 ## Other mutations and recovery
 
+After editing merge or rebase conflicts, preview explicit unmerged files with
+`git-fence resolve --files path/to/file --dry-run --show-diff --json`. Inspect the
+diff, then execute with the same files and `--expect-state <expected_state>` from
+that preview. A stale token requires a fresh preview. Resolve stages chosen
+contents or deletions; it does not validate the resolution, commit, or continue.
+Verify `outcome`, `cleanup_complete`, and remaining conflicts before using
+`git-fence merge --continue` or `git-fence rebase --continue`.
+
 Use `git-fence <command> --help` for installed options and JSON contracts. Commit
 and patch use isolated indexes with durable recovery; merge and rebase leave
 native Git conflict state. Do not assume other commands have commit's atomicity

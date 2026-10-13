@@ -10,7 +10,7 @@ The executable name may be written as either `git fence` or `git-fence`.
 <!-- cli:global -->
 
 ```text
-git fence [-h] [-C REPO] [--version] {skill,doctor,self-test,completion,status,hunks,commit,patch,push,fetch,merge,sync,rebase,stash,branch,worktree,lock} ...
+git fence [-h] [-C REPO] [--version] {skill,doctor,self-test,completion,status,hunks,commit,patch,push,fetch,resolve,merge,sync,rebase,stash,branch,worktree,lock} ...
 ```
 
 | Argument or option | Meaning |
@@ -242,6 +242,28 @@ git fence fetch [-h] [--prune] [--dry-run] [--json] [remote] [refspec]
 
 ```bash
 git fence fetch origin --prune
+```
+
+## `git fence resolve`
+
+<!-- cli:resolve -->
+
+Prepare current file contents or deletions in a copied index. Execution requires the preview state token and preserves unrelated index entries. The command does not commit or continue the native operation.
+
+```text
+git fence resolve [-h] --files FILES [FILES ...] [--expect-state EXPECTED_STATE] [--dry-run] [--show-diff] [--json]
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `--files FILES` | Explicit currently unmerged files; directories and submodules are rejected |
+| `--expect-state EXPECTED_STATE` | Require the 64-character expected_state returned by preview |
+| `--dry-run` | Validate and preview without performing the mutation |
+| `--show-diff` | Include the prepared resolution diff; requires --dry-run and may expose secrets |
+| `--json` | Emit a versioned JSON record |
+
+```bash
+git-fence resolve --files path/to/file --dry-run --json
 ```
 
 ## `git fence merge`

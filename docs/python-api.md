@@ -362,6 +362,37 @@ dry-run or when conflicts are predicted. The command disables autostash,
 automatic rerere staging, commit signing, and editor prompts. Native Git owns any
 conflict state.
 
+### `ResolveReport`
+
+<!-- api:ResolveReport -->
+
+A `TypedDict` for conflict staging previews and execution. It carries the
+`expected_state` token, selected resolutions, remaining conflicts, blockers,
+cleanup state, and publication outcome. Content is present only when explicitly
+requested through `show_diff`.
+
+### `git_resolve`
+
+<!-- api:git_resolve -->
+
+```python
+git_resolve(
+    files: list[str],
+    *,
+    expected_state: str | None = None,
+    dry_run: bool = False,
+    show_diff: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, ResolveReport]
+```
+
+Previews or stages explicit currently unmerged files during a merge or rebase.
+Execution requires the preview's `expected_state`. The command preserves
+unselected index entries and leaves native operation state active. A `resolved`
+outcome can accompany a nonzero exit after publication; inspect the index and
+cleanup state before continuing. See [Workflows](workflows.md) for the complete
+preview, resolution, and continuation procedure.
+
 ### `git_merge_continue`
 
 <!-- api:git_merge_continue -->

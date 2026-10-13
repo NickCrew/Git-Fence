@@ -6,6 +6,14 @@ Run the maintained suite from the repository root:
 mise run test
 ```
 
+`test_git_resolve.py` covers explicit conflict staging, partial and complete
+merge resolution, both rebase backends, stale-state rejection, deletion and
+binary resolutions, literal paths, native failures, locks, and interruption
+before and after index publication, including real POSIX signals. It verifies refs, native metadata, working
+files, unrelated index entries, and cleanup against real Git repositories.
+Built-package smoke also resolves a conflict with the installed wheel and checks
+the resulting merge content and both parents.
+
 `test_git_transaction.py` covers the isolated-index mechanics and recovery
 boundaries. Its working-tree fingerprint tests verify that tracked files are read
 in bounded chunks, intended paths remain excluded, and home-style worktrees do not

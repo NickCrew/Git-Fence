@@ -207,6 +207,16 @@ rejects drift, pushes the exact source object, and uses an explicit remote lease
 
 ## Guarded-operation result
 
+`resolve --dry-run --json` and execution return `ResolveReport` at schema version
+1. Inspect `outcome`, `blockers`, `cleanup_complete`, `intended_paths`,
+`resolutions`, and `remaining_conflicts`. Execution requires
+`--expect-state <expected_state>` from a reviewed preview. The token is a SHA-256
+state digest, not a tree ID, because a partial resolution can leave unmerged
+entries. Outcomes are `ready`, `rejected`, or `resolved`. A nonzero exit with
+`resolved` means the index was published before an interruption, verification
+failure, or cleanup failure; inspect native state before continuing. The report
+includes a `diff` only with explicit `--dry-run --show-diff`.
+
 Push execution, fetch, sync, default fast-forward merge, merge and rebase
 execution, stash, branch, worktree, and lock actions use a smaller common record
 when `--json` is present:
