@@ -261,15 +261,24 @@ Download a wheel when the installing machine should not hold a registry
 credential, or when you want the exact artifact a release published rather than
 whatever the registry resolves today.
 
-Wheel downloads use GitLab rather than Artifactory. Create a personal access
-token at `https://example.invalid` with
-the `read_api` scope, and use only your own token.
+Wheels are attached to GitLab releases.
 
-Every release attaches a wheel and a source distribution. Open the latest release
-at `https://github.com/NickCrew/git-fence/-/releases/permalink/latest` and
-download the `.whl` asset from the browser, or resolve the current asset URL from
-the API. Asset URLs carry their version, so the permalink resolves the release
-first and the wheel URL second:
+### Download in your browser (recommended)
+
+1. Open the [latest Git Fence release](https://github.com/NickCrew/git-fence/-/releases/permalink/latest)
+   in your browser and sign in to GitLab if prompted.
+2. Under the release assets, click the file ending in `.whl` to download it.
+3. Save the wheel in `~/tmp` for the installation examples below, or use the
+   file's actual location when installing.
+
+### Download with the API (optional)
+
+For a scripted download, create your own personal access token with the
+`read_api` scope in [GitLab token settings](https://example.invalid).
+Use it as `GITLAB_TOKEN` only for this optional method.
+
+The following commands resolve the latest release's versioned wheel URL and
+save the wheel in `~/tmp`:
 
 ```bash
 mkdir -p "$HOME/tmp"
@@ -288,6 +297,8 @@ unset GITLAB_TOKEN
 echo "$wheel_url"
 ```
 
+### Install the downloaded file
+
 Install the downloaded file by path. Neither command contacts the package
 registry, so no index credential is involved:
 
@@ -301,7 +312,7 @@ Into an activated virtual environment instead:
 python -m pip install "$HOME/tmp/git_fence-0.7.0-py3-none-any.whl"
 ```
 
-Substitute the filename the download step reported. A wheel installed this way
+Substitute the filename you downloaded. A wheel installed this way
 does not upgrade itself; repeat the download to move to a later release.
 
 ## Install from a clone

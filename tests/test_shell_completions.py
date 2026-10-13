@@ -30,6 +30,13 @@ def _bash_executable() -> str | None:
     return shutil.which("bash")
 
 
+def _missing_shell(shell: str) -> None:
+    required = os.environ.get("GIT_FENCE_REQUIRED_COMPLETION_SHELLS", "").split(",")
+    if shell in required:
+        pytest.fail(f"Required completion shell is unavailable: {shell}")
+    pytest.skip(f"{shell} is unavailable")
+
+
 def _parser_tree() -> Dict[str, Any]:
     commands: Dict[str, Any] = {}
 
@@ -149,7 +156,7 @@ def test_cli_prints_exact_packaged_completion(
 def test_bash_completion_syntax_and_context() -> None:
     bash = _bash_executable()
     if bash is None:
-        pytest.skip("bash is unavailable")
+        _missing_shell("bash")
     script = COMPLETIONS / "git-fence.bash"
     shell_path = script.as_posix() if os.name == "nt" else str(script)
     subprocess.run([bash, "-n", shell_path], check=True)
@@ -187,7 +194,7 @@ def test_bash_completion_syntax_and_context() -> None:
 def test_zsh_completion_syntax_and_registration() -> None:
     zsh = shutil.which("zsh")
     if zsh is None:
-        pytest.skip("zsh is unavailable")
+        _missing_shell("zsh")
     script = COMPLETIONS / "git-fence.zsh"
     subprocess.run([zsh, "-n", str(script)], check=True)
     subprocess.run(
@@ -208,7 +215,7 @@ def test_zsh_completion_syntax_and_registration() -> None:
 def test_powershell_completion_parses_and_registers() -> None:
     pwsh = shutil.which("pwsh")
     if pwsh is None:
-        pytest.skip("PowerShell is unavailable")
+        _missing_shell("powershell")
     script = COMPLETIONS / "git-fence.ps1"
     command = (
         "$tokens=$null; $errors=$null; "
@@ -224,3 +231,10 @@ def test_powershell_completion_parses_and_registers() -> None:
         [pwsh, "-NoLogo", "-NoProfile", "-NonInteractive", "-Command", command],
         check=True,
     )
+
+
+@pytest.mark.unit
+def test_required_shell_cannot_be_skipped(monkeypatch) -> None:
+    monkeypatch.setenv("GIT_FENCE_REQUIRED_COMPLETION_SHELLS", "bash,zsh,powershell")
+    with pytest.raises(pytest.fail.Exception, match="Required completion shell"):
+        _missing_shell("powershell")

@@ -3,6 +3,10 @@
     "": {
       "children": [
         {
+          "help": "Manage the skill shipped with this Git Fence installation without changing Git state.",
+          "name": "skill"
+        },
+        {
           "help": "Run read-only checks for Python, Git, command dispatch, and repository transaction state. The command reports recommendations but never repairs or rewrites anything.",
           "name": "doctor"
         },
@@ -37,6 +41,10 @@
         {
           "help": "Fetch remote refs while excluding concurrent git-fence mutations. Native fetch is guarded, not an isolated-index transaction; dry-run may contact the remote.",
           "name": "fetch"
+        },
+        {
+          "help": "Prepare current file contents or deletions in a copied index. Execution requires the preview state token and preserves unrelated index entries. The command does not commit or continue the native operation.",
+          "name": "resolve"
         },
         {
           "help": "Fast-forward by default. With --no-ff, preview and run a guarded merge commit while leaving conflict resolution in native Git state.",
@@ -858,6 +866,61 @@
         }
       ]
     },
+    "resolve": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--files"
+          ],
+          "kind": "path",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--expect-state"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--show-diff"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
     "self-test": {
       "children": [],
       "options": [
@@ -865,6 +928,89 @@
           "flags": [
             "-h",
             "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "skill": {
+      "children": [
+        {
+          "help": "Install to Claude by default, Codex, or a custom skills directory. Existing differing content is rejected unless explicitly replaceable with --force. Link mode requires OS symlink support; it never falls back to copying.",
+          "name": "install"
+        }
+      ],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "skill install": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--target"
+          ],
+          "kind": "choice",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--path"
+          ],
+          "kind": "directory",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--link"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--force"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
           ],
           "kind": "free-text",
           "repeatable": false,

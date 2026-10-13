@@ -186,9 +186,19 @@ If Git stops on conflicts, resolve each path and stage the result before
 continuing:
 
 ```bash
-git add path/to/resolved-file
+git-fence resolve --files path/to/resolved-file --dry-run --show-diff --json
+git-fence resolve --files path/to/resolved-file --expect-state <expected-state-token>
 git fence merge --continue
 ```
+
+Edit the files first, then inspect the preview's diff and use its `expected_state`
+token for execution. The token binds the selected contents, complete index, HEAD,
+and native operation metadata. If any bound state changes, preview again.
+`resolve` accepts only explicit currently unmerged files, symlinks, or deletions.
+Directories and submodule conflicts are rejected. It stages the chosen contents
+without checking whether they are a correct resolution or contain conflict markers.
+Unselected conflicts and unrelated staging remain intact, and the command does
+not commit or continue. JSON contains content only when `--show-diff` is explicit.
 
 To restore the pre-merge state instead:
 
@@ -226,7 +236,8 @@ conflict-free. If Git stops, resolve each conflict, stage the resolution, and
 continue:
 
 ```bash
-git add path/to/resolved-file
+git-fence resolve --files path/to/resolved-file --dry-run --show-diff --json
+git-fence resolve --files path/to/resolved-file --expect-state <expected-state-token>
 git fence rebase --continue
 ```
 

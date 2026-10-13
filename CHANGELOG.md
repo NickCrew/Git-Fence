@@ -7,6 +7,73 @@ hand.
 
 <!-- version list -->
 
+## v0.10.0 (2026-10-13)
+
+### Features
+
+- **resolve**: Stage explicit conflict resolutions with a pinned preview
+  ([`a10a938`](https://github.com/NickCrew/git-fence/-/commit/a10a9384a1fdbb439455f2c75bf26a3224ee4a7f))
+
+
+## v0.9.1 (2026-10-09)
+
+### Bug Fixes
+
+- **build**: Verify shipped artifacts and shell completions
+  ([`d4b5654`](https://github.com/NickCrew/git-fence/-/commit/d4b565493db19a4d6ea4626ffb9bbea2789e83fa))
+
+
+## v0.9.0 (2026-10-09)
+
+### Features
+
+- **skill**: Bundle and install agent guidance
+  ([`46c9d42`](https://github.com/NickCrew/git-fence/-/commit/46c9d4263111f05ce66e21f32739cc7f04a015d0))
+
+
+## v0.8.0 (2026-09-28)
+
+### Bug Fixes
+
+- Publish Git Fence through Artifactory
+  ([`2329834`](https://github.com/NickCrew/git-fence/-/commit/232983437eef8d5d0632828a2cd3edc6933595c3))
+
+### Chores
+
+- Track default branch rename to master
+  ([`98f8588`](https://github.com/NickCrew/git-fence/-/commit/98f858890908ba7f6ea6622e22bb856e838b7cac))
+
+### Documentation
+
+- Clarify Git Fence positioning
+  ([`d65fa86`](https://github.com/NickCrew/git-fence/-/commit/d65fa867d00f4eb81756e831f500a809b90b5044))
+
+- Correct a stale main reference in CONTRIBUTING
+  ([`46a9683`](https://github.com/NickCrew/git-fence/-/commit/46a968366f426c80131af12e0dcf3d604e7c11d1))
+
+- Diagram guarded mutation flow
+  ([`e6b0c81`](https://github.com/NickCrew/git-fence/-/commit/e6b0c81aea6caf49c5aa714c31024cf37ef409f4))
+
+- Drop the pre-rename migration boundary
+  ([`5c60667`](https://github.com/NickCrew/git-fence/-/commit/5c606675b5d6698e92ad77bf126c226b5a61cea5))
+
+- Fix registry install commands and cover every install path
+  ([`8e34b1c`](https://github.com/NickCrew/git-fence/-/commit/8e34b1ce1881d18609abf8f262f4af19030c9bb9))
+
+### Features
+
+- Pin pushes and select hunks safely
+  ([`c9b2582`](https://github.com/NickCrew/git-fence/-/commit/c9b2582f6839ca60b092151700ab36aa0585c60a))
+
+### Testing
+
+- Make release paths portable
+  ([`4c7d29b`](https://github.com/NickCrew/git-fence/-/commit/4c7d29b928b4307ef20aaa1fc5c8631f7f7bf15d))
+
+- **self-test**: Use installed package version
+  ([`2bac64a`](https://github.com/NickCrew/git-fence/-/commit/2bac64a8069c6352b301860ac78476bcb729d084))
+
+
 ## v0.7.0 (2026-09-17)
 
 ### Bug Fixes

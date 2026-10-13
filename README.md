@@ -187,9 +187,24 @@ separate worktree for each agent. Each layer solves a different problem.
 | Fetch and fast-forward one branch | `git-fence sync` |
 | Fetch without integrating | `git-fence fetch` |
 | Merge or rebase deliberately | `git-fence merge` or `git-fence rebase` |
+| Stage explicit conflict resolutions | `git-fence resolve` |
 | Publish a branch | `git-fence push` |
 | Create isolated agent checkouts | `git-fence worktree` |
 | Inspect installation and transaction state | `git-fence doctor`, `git-fence self-test`, and `git-fence status` |
+
+### Install the agent skill
+
+Copy the bundled skill to Claude's user skill directory (the default), or link
+it to this installation:
+
+```bash
+git-fence skill install
+git-fence skill install --link
+git-fence skill install --target codex
+```
+
+See [Agent skill](docs/agent-skill.md) for previews, custom destinations, upgrades,
+replacement behavior, discovery, and troubleshooting.
 
 ### 1. Give each agent its own worktree
 

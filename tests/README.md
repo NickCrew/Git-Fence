@@ -6,6 +6,14 @@ Run the maintained suite from the repository root:
 mise run test
 ```
 
+`test_git_resolve.py` covers explicit conflict staging, partial and complete
+merge resolution, both rebase backends, stale-state rejection, deletion and
+binary resolutions, literal paths, native failures, locks, and interruption
+before and after index publication, including real POSIX signals. It verifies refs, native metadata, working
+files, unrelated index entries, and cleanup against real Git repositories.
+Built-package smoke also resolves a conflict with the installed wheel and checks
+the resulting merge content and both parents.
+
 `test_git_transaction.py` covers the isolated-index mechanics and recovery
 boundaries. Its working-tree fingerprint tests verify that tracked files are read
 in bounded chunks, intended paths remain excluded, and home-style worktrees do not
@@ -16,3 +24,15 @@ stale-ID rejection, selector ordering, binary-file reporting, and selected-hunk
 commits through the isolated-index transaction. `test_git_push.py` covers exact
 source and destination pinning, explicit leased force, remote drift, upstream
 configuration, and protected destinations against real bare remotes.
+
+`test_git_skill.py` covers default and custom destinations, copy and link
+installation, repeated installs, overwrite protection, failure cleanup, and
+structured CLI output. Windows link replacement tests verify rollback and
+backup preservation when restoration fails. Package smoke verifies the skill in
+both archives and installs it using the built wheel outside the source checkout.
+
+The dedicated CI completion job requires every supported shell through
+`GIT_FENCE_REQUIRED_COMPLETION_SHELLS`; local environments can still skip
+unavailable interpreters. Package verification tests cover exact version
+rejection and consumer installation against an authenticated local package
+index, without publishing artifacts or using registry credentials.

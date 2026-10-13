@@ -8,6 +8,7 @@ operational and development contracts.
 
 | Need | Read |
 | --- | --- |
+| Install an agent skill for Claude or Codex | [Agent skill](agent-skill.md) |
 | Install, upgrade, troubleshoot, enable completion, and make a first commit | [Getting started](getting-started.md) |
 | Follow a complete commit, patch, push, rebase, stash, branch, or worktree procedure | [Workflows](workflows.md) |
 | Configure remotes and worktree placement | [Configuration](configuration.md) |
@@ -21,6 +22,7 @@ operational and development contracts.
 | Consume JSON output from a script | [Automation](automation.md) |
 | Call Git Fence from Python | [Python API](python-api.md) |
 | Understand the isolated index, publication, and journal | [Architecture](architecture.md) |
+| Run local checks, understand release verification, or use Stagehand for persistent checks | [Developer workflows](developer-workflows.md) |
 | Add or change a command | [Extending the CLI](extending-the-cli.md) |
 | See planned enhancements and their order | [Roadmap](roadmap.md) |
 

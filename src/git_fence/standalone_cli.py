@@ -42,9 +42,11 @@ from .rebase import (
     git_rebase_preview,
     git_rebase_start,
 )
+from .resolve import git_resolve
 from .results import OperationRecord
 from .run import resolve_repo_root
 from .self_test import self_test_report
+from .skill import install_skill
 from .stash import (
     git_stash_apply,
     git_stash_drop,
@@ -78,6 +80,37 @@ _COMMON_ARGUMENT_HELP = {
 }
 
 _COMMAND_HELP = {
+    "resolve": (
+        "Mark explicit merge or rebase conflicts resolved",
+        "Prepare current file contents or deletions in a copied index. Execution "
+        "requires the preview state token and preserves unrelated index entries. "
+        "The command does not commit or continue the native operation.",
+        "git-fence resolve --files path/to/file --dry-run --json",
+        {
+            "files": "Explicit currently unmerged files; directories and submodules are rejected",
+            "expected_state": "Require the 64-character expected_state returned by preview",
+            "show_diff": "Include the prepared resolution diff; requires --dry-run and may expose secrets",
+        },
+    ),
+    "skill": (
+        "Install the bundled agent skill",
+        "Manage the skill shipped with this Git Fence installation without changing Git state.",
+        "git-fence skill install",
+        {},
+    ),
+    "skill install": (
+        "Copy or link the bundled skill",
+        "Install to Claude by default, Codex, or a custom skills directory. "
+        "Existing differing content is rejected unless explicitly replaceable with --force. "
+        "Link mode requires OS symlink support; it never falls back to copying.",
+        "git-fence skill install --target claude --link --dry-run --json",
+        {
+            "target": "Agent destination (default: claude)",
+            "path": "Custom parent skills directory; mutually exclusive with --target",
+            "link": "Link to the bundled skill directory instead of copying",
+            "force": "Replace SKILL.md in a copy or an existing symlink in link mode",
+        },
+    ),
     "completion": (
         "Print a generated shell completion script",
         "Print the bundled static completion script for Bash, Zsh, or PowerShell. "
@@ -384,6 +417,17 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--version", action="version", version=f"%(prog)s {version}")
     sub = parser.add_subparsers(dest="command", required=True)
 
+    skill = sub.add_parser("skill", help="Install the bundled agent skill")
+    skill_sub = skill.add_subparsers(dest="skill_command", required=True)
+    skill_install = skill_sub.add_parser("install", help="Copy or link the bundled skill")
+    destination = skill_install.add_mutually_exclusive_group()
+    destination.add_argument("--target", choices=("claude", "codex"), default="claude")
+    destination.add_argument("--path", type=Path)
+    skill_install.add_argument("--link", action="store_true")
+    skill_install.add_argument("--force", action="store_true")
+    skill_install.add_argument("--dry-run", action="store_true")
+    skill_install.add_argument("--json", action="store_true")
+
     doctor = sub.add_parser(
         "doctor", help="Inspect the installation and repository environment"
     )
@@ -451,6 +495,13 @@ def build_parser() -> argparse.ArgumentParser:
     fetch.add_argument("--prune", action="store_true")
     fetch.add_argument("--dry-run", action="store_true")
     fetch.add_argument("--json", action="store_true")
+
+    resolve = sub.add_parser("resolve", help="Mark explicit conflict paths resolved")
+    resolve.add_argument("--files", nargs="+", required=True)
+    resolve.add_argument("--expect-state", dest="expected_state")
+    resolve.add_argument("--dry-run", action="store_true")
+    resolve.add_argument("--show-diff", action="store_true")
+    resolve.add_argument("--json", action="store_true")
 
     merge = sub.add_parser(
         "merge", help="Fast-forward or explicitly create a merge commit"
@@ -858,6 +909,28 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     command = args.command
     cwd = args.repo.resolve() if args.repo else Path.cwd()
+    if command == "resolve":
+        code, report = git_resolve(
+            args.files, expected_state=args.expected_state, dry_run=args.dry_run,
+            show_diff=args.show_diff, cwd=cwd,
+        )
+        if args.json:
+            return _emit_json(code, report)
+        _emit(code, report["message"])
+        if code == 0 and args.dry_run:
+            sys.stdout.write(f"Expected state: {report['expected_state']}\n")
+            if args.show_diff:
+                sys.stdout.write(report.get("diff", ""))
+        return code
+    if command == "skill":
+        code, report = install_skill(
+            target=args.target, path=args.path, link=args.link,
+            force=args.force, dry_run=args.dry_run,
+        )
+        return (
+            _emit_json(code, report) if args.json
+            else _emit(code, f"{report['message']}: {report['destination']}")
+        )
     if command == "completion":
         sys.stdout.write(completion_script(args.shell))
         return 0

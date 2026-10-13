@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "git-fence"
-version = "0.7.0"
+version = "0.10.0"
 description = "Guarded Git operations for developers, scripts, and coding agents"
 authors = [{ name = "Nicholas Ferguson", email = "nick@atlascrew.dev" }]
 requires-python = ">=3.9"
@@ -40,6 +40,7 @@ packages = ["src/git_fence"]
 [tool.hatch.build.targets.sdist]
 include = [
   "README.md",
+  "CHANGELOG.md",
   "docs",
   "pyproject.toml",
   "scripts",

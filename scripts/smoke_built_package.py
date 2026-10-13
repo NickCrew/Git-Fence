@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import subprocess
 import sys
 import tarfile
@@ -12,7 +13,6 @@ import tempfile
 import zipfile
 from pathlib import Path
 from typing import Dict, List, Optional
-
 
 ROOT = Path(__file__).resolve().parents[1]
 DIST = ROOT / "dist"
@@ -63,6 +63,41 @@ def _assert_clean_text(name: str, content: bytes) -> None:
         raise RuntimeError(f"built archive contains retired identity in {name}")
 
 
+def _project_version() -> str:
+    # The project uses a literal version in its [project] table. Keep this
+    # build helper usable on Python 3.9 without adding a TOML dependency.
+    text = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    section = re.search(r"(?ms)^\[project\]\s*\n(.*?)(?=^\[|\Z)", text)
+    version = (
+        re.search(r'^version\s*=\s*"([^"\n]+)"\s*$', section.group(1), re.M)
+        if section
+        else None
+    )
+    if version is None:
+        raise RuntimeError("pyproject.toml has no literal project version")
+    return version.group(1)
+
+
+def _verify_version(
+    executable: Path, python: Path, expected: str, *, env: Dict[str, str], cwd: Path
+) -> str:
+    reported = _run([str(executable), "--version"], env=env, cwd=cwd)
+    installed = _run(
+        [
+            str(python),
+            "-c",
+            "import importlib.metadata as m; print(m.version('git-fence'))",
+        ],
+        env=env,
+        cwd=cwd,
+    )
+    if reported != f"git-fence {expected}" or installed != expected:
+        raise RuntimeError(
+            f"Built package version mismatch: CLI {reported!r}, metadata {installed!r}, expected {expected!r}"
+        )
+    return reported
+
+
 def _inspect_archives(wheel: Path, sdist: Path) -> None:
     with zipfile.ZipFile(wheel) as archive:
         wheel_names = archive.namelist()
@@ -80,6 +115,13 @@ def _inspect_archives(wheel: Path, sdist: Path) -> None:
 
     _assert_clean_member_names(wheel_names)
     _assert_clean_member_names(sdist_names)
+    if not any(name.endswith("/CHANGELOG.md") for name in sdist_names):
+        raise RuntimeError("sdist does not contain CHANGELOG.md")
+    skill_member = "git_fence/skills/git-fence/SKILL.md"
+    if skill_member not in wheel_names:
+        raise RuntimeError("wheel does not contain the bundled agent skill")
+    if not any(name.endswith("/src/" + skill_member) for name in sdist_names):
+        raise RuntimeError("sdist does not contain the bundled agent skill")
     if not any(name.startswith("git_fence/") for name in wheel_names):
         raise RuntimeError("wheel does not contain the git_fence package")
 
@@ -90,11 +132,16 @@ def main() -> int:
     if len(wheels) != 1 or len(sdists) != 1:
         raise RuntimeError("expected exactly one wheel and one source distribution")
 
+    expected_version = _project_version()
     wheel = wheels[0]
     sdist = sdists[0]
     _inspect_archives(wheel, sdist)
 
-    with tempfile.TemporaryDirectory(prefix="git-fence-smoke-") as raw_temp:
+    temporary_root = Path.home() / "tmp"
+    temporary_root.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(
+        prefix="git-fence-smoke-", dir=temporary_root
+    ) as raw_temp:
         smoke_root = Path(raw_temp)
         venv = smoke_root / "venv"
         _run([sys.executable, "-m", "venv", str(venv)])
@@ -120,10 +167,13 @@ def main() -> int:
 
         environment = os.environ.copy()
         environment["PATH"] = str(scripts) + os.pathsep + environment.get("PATH", "")
-        version = _run([str(executable), "--version"], env=environment, cwd=smoke_root)
-        if not version.startswith("git-fence "):
-            raise RuntimeError(f"unexpected version output: {version}")
-        if _run(["git", "fence", "--version"], env=environment, cwd=smoke_root) != version:
+        version = _verify_version(
+            executable, python, expected_version, env=environment, cwd=smoke_root
+        )
+        if (
+            _run(["git", "fence", "--version"], env=environment, cwd=smoke_root)
+            != version
+        ):
             raise RuntimeError("Git subcommand dispatch does not match the executable")
 
         metadata = _run(
@@ -155,16 +205,151 @@ def main() -> int:
             raise RuntimeError("retired module probe returned unexpected output")
 
         for shell in ("bash", "zsh", "powershell"):
-            if not _run([str(executable), "completion", shell], env=environment, cwd=smoke_root):
+            if not _run(
+                [str(executable), "completion", shell], env=environment, cwd=smoke_root
+            ):
                 raise RuntimeError(f"empty {shell} completion output")
 
+        install = json.loads(
+            _run(
+                [
+                    str(executable),
+                    "skill",
+                    "install",
+                    "--path",
+                    str(smoke_root / "skills"),
+                    "--json",
+                ],
+                env=environment,
+                cwd=smoke_root,
+            )
+        )
+        installed_skill = Path(install["destination"]) / "SKILL.md"
+        if install["outcome"] != "succeeded" or not installed_skill.is_file():
+            raise RuntimeError("installed wheel could not install its bundled skill")
+        if (
+            installed_skill.read_bytes()
+            != (Path(install["source"]) / "SKILL.md").read_bytes()
+        ):
+            raise RuntimeError("installed skill differs from the wheel resource")
+
+        # Preserve the release job's installed doctor and rebase probes in the
+        # shared smoke suite, alongside commit/merge behavior in self-test.
+        doctor = json.loads(
+            _run(
+                [str(executable), "-C", str(smoke_root), "doctor", "--json"],
+                env=environment,
+                cwd=smoke_root,
+            )
+        )
+        if doctor.get("operation") != "doctor":
+            raise RuntimeError("installed doctor returned an unexpected report")
+        repo = smoke_root / "repo"
+        _run(["git", "init", "-q", "-b", "main", str(repo)])
+        for key, value in (
+            ("user.name", "Package smoke"),
+            ("user.email", "smoke@example.invalid"),
+            ("commit.gpgsign", "false"),
+            ("core.hooksPath", str(smoke_root / "no-hooks")),
+        ):
+            _run(["git", "config", key, value], cwd=repo)
+        _run(["git", "commit", "--allow-empty", "-qm", "base"], cwd=repo)
+        _run(["git", "switch", "-qc", "feature"], cwd=repo)
+        (repo / "feature.txt").write_text("feature\n", encoding="utf-8")
+        preview = json.loads(
+            _run(
+                [
+                    str(executable),
+                    "commit",
+                    "feat: smoke",
+                    "feature.txt",
+                    "--dry-run",
+                    "--json",
+                ],
+                env=environment,
+                cwd=repo,
+            )
+        )
+        _run(
+            [
+                str(executable),
+                "commit",
+                "feat: smoke",
+                "feature.txt",
+                "--expect-tree",
+                preview["prepared_tree"],
+            ],
+            env=environment,
+            cwd=repo,
+        )
+        rebase = json.loads(
+            _run(
+                [str(executable), "rebase", "main", "--dry-run", "--json"],
+                env=environment,
+                cwd=repo,
+            )
+        )
+        if rebase.get("outcome") != "ready":
+            raise RuntimeError("installed rebase preview was not ready")
+        _run(["git", "switch", "-q", "main"], cwd=repo)
+        merge = json.loads(
+            _run(
+                [str(executable), "merge", "feature", "--no-ff", "--dry-run", "--json"],
+                env=environment,
+                cwd=repo,
+            )
+        )
+        if (
+            merge.get("outcome") != "ready"
+            or merge.get("action") != "merge_commit"
+            or not merge.get("merge_tree")
+            or merge.get("conflicts")
+        ):
+            raise RuntimeError("installed merge preview was not ready")
+
+        # Exercise conflict staging from the installed wheel, outside the checkout.
+        (repo / "feature.txt").write_text("main\n", encoding="utf-8")
+        _run(["git", "add", "--", "feature.txt"], cwd=repo)
+        _run(["git", "commit", "-qm", "main conflict"], cwd=repo)
+        starting_head = _run(["git", "rev-parse", "HEAD"], cwd=repo)
+        target_head = _run(["git", "rev-parse", "feature"], cwd=repo)
+        stopped = subprocess.run(
+            [str(executable), "merge", "feature", "--no-ff", "--json"],
+            env=environment, cwd=repo, capture_output=True, text=True,
+        )
+        if stopped.returncode != 1 or json.loads(stopped.stdout).get("unfinished_operation") != "merge":
+            raise RuntimeError("installed merge did not retain native conflict state")
+        (repo / "feature.txt").write_text("resolved\n", encoding="utf-8")
+        resolution = json.loads(_run(
+            [str(executable), "resolve", "--files", "feature.txt",
+             "--dry-run", "--show-diff", "--json"], env=environment, cwd=repo,
+        ))
+        if resolution.get("outcome") != "ready" or "+resolved" not in resolution.get("diff", ""):
+            raise RuntimeError("installed resolution preview did not describe staged content")
+        resolved = json.loads(_run(
+            [str(executable), "resolve", "--files", "feature.txt",
+             "--expect-state", resolution["expected_state"], "--json"],
+            env=environment, cwd=repo,
+        ))
+        if resolved.get("outcome") != "resolved" or not resolved.get("cleanup_complete"):
+            raise RuntimeError("installed conflict staging failed or left artifacts")
+        _run([str(executable), "merge", "--continue"], env=environment, cwd=repo)
+        if (_run(["git", "show", "HEAD:feature.txt"], cwd=repo) != "resolved"
+                or _run(["git", "show", "-s", "--format=%P", "HEAD"], cwd=repo).split()
+                != [starting_head, target_head]):
+            raise RuntimeError("installed resolution changed merge content or parents")
+
         report = json.loads(
-            _run([str(executable), "self-test", "--json"], env=environment, cwd=smoke_root)
+            _run(
+                [str(executable), "self-test", "--json"],
+                env=environment,
+                cwd=smoke_root,
+            )
         )
         if report.get("outcome") != "passed" or report.get("schema_version") != 2:
             raise RuntimeError("installed behavioral self-test did not pass")
 
-    print(f"verified {wheel.name} and {sdist.name}")
+    print(f"verified {wheel.name} and {sdist.name} at version {expected_version}")
     return 0
 
 
