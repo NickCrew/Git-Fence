@@ -34,6 +34,7 @@ from .merge import (
     git_merge_no_ff,
     git_merge_preview,
 )
+from .merge_preserve import git_merge_preserve_unrelated
 from .patch import _git_patch_result
 from .push import git_push, git_push_preview
 from .rebase import (
@@ -209,11 +210,14 @@ _COMMAND_HELP = {
     "merge": (
         "Fast-forward or explicitly create a merge commit",
         "Fast-forward by default. With --no-ff, preview and run a guarded merge "
-        "commit while leaving conflict resolution in native Git state.",
+        "commit while leaving conflict resolution in native Git state. "
+        "With --preserve-unrelated, allow disjoint local changes using a state-bound preview.",
         "git fence merge origin/main --dry-run",
         {
             "ref": "Commit or ref to merge",
             "ff_only": "Require fast-forward (the default)",
+            "preserve_unrelated": "Allow disjoint local changes during a state-bound fast-forward",
+            "expect_state": "Require the --preserve-unrelated preview's state token during execution",
             "no_ff": "Create a merge commit even when fast-forwarding is possible",
             "continue_merge": "Continue an active merge after resolving conflicts",
             "abort_merge": "Abort an active merge and restore its original state",
@@ -517,6 +521,8 @@ def build_parser() -> argparse.ArgumentParser:
     merge_action.add_argument("--abort", action="store_true", dest="abort_merge")
     merge.add_argument("--confirm", action="store_true")
     merge.add_argument("--expect-tree")
+    merge.add_argument("--preserve-unrelated", action="store_true")
+    merge.add_argument("--expect-state")
     merge.add_argument("--dry-run", action="store_true")
     merge.add_argument("--json", action="store_true")
 
@@ -1235,6 +1241,26 @@ def main(argv: Optional[List[str]] = None) -> int:
             dry_run=args.dry_run,
         )
     if command == "merge":
+        if args.preserve_unrelated or args.expect_state is not None:
+            invalid = None
+            if not args.preserve_unrelated:
+                invalid = "--expect-state requires --preserve-unrelated"
+            elif (args.no_ff or args.continue_merge or args.abort_merge
+                  or args.confirm or args.expect_tree):
+                invalid = "--preserve-unrelated only supports starting a fast-forward merge"
+            if invalid:
+                return _emit_merge_operation("merge", (1, invalid), cwd=cwd, as_json=args.json)
+            code, report = git_merge_preserve_unrelated(
+                args.ref or "", expected_state=args.expect_state, dry_run=args.dry_run, cwd=cwd,
+            )
+            if args.json:
+                return _emit_json(code, report)
+            message = report["message"]
+            if code == 0 and args.dry_run:
+                message += "\nIncoming: " + ", ".join(report["incoming_paths"])
+                message += "\nPreserved: " + ", ".join(report["preserved_paths"])
+                message += "\nExpected state: " + report["expected_state"]
+            return _emit(code, message)
         repo, _error = _repository(cwd)
         starting_head = ""
         if repo is not None:

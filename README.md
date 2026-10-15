@@ -420,6 +420,7 @@ git-fence push origin feature/branch --dry-run --json
 git-fence sync origin main --dry-run --json
 git-fence fetch origin --prune --dry-run --json
 git-fence merge origin/main --ff-only --dry-run --json
+git-fence merge feature/topic --preserve-unrelated --dry-run --json
 git-fence merge feature/topic --no-ff --dry-run --json
 git-fence rebase origin/main --dry-run --json
 git-fence branch create feature/next --dry-run --json

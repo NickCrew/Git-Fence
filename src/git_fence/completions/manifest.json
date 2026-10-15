@@ -47,7 +47,7 @@
           "name": "resolve"
         },
         {
-          "help": "Fast-forward by default. With --no-ff, preview and run a guarded merge commit while leaving conflict resolution in native Git state.",
+          "help": "Fast-forward by default. With --no-ff, preview and run a guarded merge commit while leaving conflict resolution in native Git state. With --preserve-unrelated, allow disjoint local changes using a state-bound preview.",
           "name": "merge"
         },
         {
@@ -604,6 +604,22 @@
         {
           "flags": [
             "--expect-tree"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--preserve-unrelated"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--expect-state"
           ],
           "kind": "free-text",
           "repeatable": false,

@@ -8,6 +8,24 @@ OperationResult = Tuple[int, str]
 GitCommandResult = Tuple[int, str, str]
 
 
+class PreservingMergeReport(TypedDict):
+    """Versioned contract for state-bound preserving fast-forwards."""
+
+    schema_version: int
+    operation: str
+    outcome: str
+    repository_root: str
+    starting_head: str
+    target_head: str
+    incoming_paths: List[str]
+    preserved_paths: List[str]
+    expected_state: str
+    blockers: List[str]
+    cleanup_complete: bool
+    message: str
+    exit_code: int
+
+
 class ResolveReport(TypedDict, total=False):
     """Versioned preview and execution contract for conflict staging."""
 

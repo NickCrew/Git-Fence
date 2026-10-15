@@ -207,6 +207,16 @@ rejects drift, pushes the exact source object, and uses an explicit remote lease
 
 ## Guarded-operation result
 
+`merge --preserve-unrelated --dry-run --json` and execution return the separate
+`PreservingMergeReport` contract at schema version 1 with operation
+`merge.preserve_unrelated`. Existing merge JSON contracts remain unchanged.
+Review `starting_head`, `target_head`, `incoming_paths`, and `preserved_paths`;
+execute with `--expect-state <expected_state>`. The SHA-256 state token also binds
+the active index and local file contents. Outcomes are `ready`, `rejected`,
+`fast_forwarded`, and `attention_required`. Exit 2 requires inspecting status and
+reflog, without automatically retrying or rolling back. See the
+[workflow and concurrency limits](workflows.md#fast-forward-while-preserving-unrelated-changes).
+
 `resolve --dry-run --json` and execution return `ResolveReport` at schema version
 1. Inspect `outcome`, `blockers`, `cleanup_complete`, `intended_paths`,
 `resolutions`, and `remaining_conflicts`. Execution requires
