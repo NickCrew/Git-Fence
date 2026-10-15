@@ -325,6 +325,37 @@ Fast-forwards a clean working tree to `ref`. It rejects unresolved refs, dirty
 working trees, unfinished Git operations, unmerged paths, and any update that would
 require a merge commit or conflict resolution.
 
+### `PreservingMergeReport`
+
+<!-- api:PreservingMergeReport -->
+
+A separate schema-version-1 `TypedDict` for `merge.preserve_unrelated`. It includes
+`starting_head`, `target_head`, `incoming_paths`, `preserved_paths`,
+`expected_state`, `blockers`, `cleanup_complete`, `message`, and `exit_code`, plus
+the common `operation`, `outcome`, and `repository_root` fields. Outcomes are
+`ready`, `rejected`, `fast_forwarded`, or `attention_required`.
+
+### `git_merge_preserve_unrelated`
+
+<!-- api:git_merge_preserve_unrelated -->
+
+```python
+git_merge_preserve_unrelated(
+    ref: str,
+    *,
+    expected_state: str | None = None,
+    dry_run: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, PreservingMergeReport]
+```
+
+Preview or execute a fast-forward while preserving disjoint local changes.
+Execution requires the preview's `expected_state`; dry runs reject that argument.
+Exit 1 rejects before native mutation or reports a verified native failure.
+Exit 2 requires status/reflog inspection after interruption or failed verification
+once native Git starts. See the [preserving workflow](workflows.md#fast-forward-while-preserving-unrelated-changes)
+for supported states and concurrency limits.
+
 ### `git_merge_preview`
 
 <!-- api:git_merge_preview -->

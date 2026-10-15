@@ -25,6 +25,7 @@ from .merge import (
     git_merge_no_ff,
     git_merge_preview,
 )
+from .merge_preserve import git_merge_preserve_unrelated
 from .patch import git_patch
 from .push import git_push, git_push_preview
 from .rebase import (
@@ -43,6 +44,7 @@ from .results import (
     MutationPreflightState,
     OperationRecord,
     OperationResult,
+    PreservingMergeReport,
     PushPreview,
     RepositoryStatus,
     RebasePreview,
@@ -104,6 +106,7 @@ __all__ = [
     "check_atomicity",
     # result contracts
     "OperationResult",
+    "PreservingMergeReport",
     "GitCommandResult",
     "HunkInventory",
     "HunkRecord",
@@ -134,6 +137,7 @@ __all__ = [
     "git_push_preview",
     "git_fetch",
     "git_merge_ff_only",
+    "git_merge_preserve_unrelated",
     "git_merge_preview",
     "git_merge_no_ff",
     "git_merge_continue",

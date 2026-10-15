@@ -54,7 +54,7 @@ _git_fence_options() {
     'push') printf '%s' '-h --help --force --force-with-lease -u --set-upstream --expect-source --expect-remote --dry-run --json' ;;
     'fetch') printf '%s' '-h --help --prune --dry-run --json' ;;
     'resolve') printf '%s' '-h --help --files --expect-state --dry-run --show-diff --json' ;;
-    'merge') printf '%s' '-h --help --ff-only --no-ff --continue --abort --confirm --expect-tree --dry-run --json' ;;
+    'merge') printf '%s' '-h --help --ff-only --no-ff --continue --abort --confirm --expect-tree --preserve-unrelated --expect-state --dry-run --json' ;;
     'sync') printf '%s' '-h --help --dry-run --json' ;;
     'rebase') printf '%s' '-h --help --continue --abort --confirm-rewrite-published --confirm --dry-run --json' ;;
     'stash') printf '%s' '-h --help' ;;
@@ -93,7 +93,7 @@ _git_fence_value_options() {
     'push') printf '%s' '--expect-source --expect-remote' ;;
     'fetch') printf '%s' '' ;;
     'resolve') printf '%s' '--files --expect-state' ;;
-    'merge') printf '%s' '--expect-tree' ;;
+    'merge') printf '%s' '--expect-tree --expect-state' ;;
     'sync') printf '%s' '' ;;
     'rebase') printf '%s' '' ;;
     'stash') printf '%s' '' ;;

@@ -339,6 +339,32 @@ def main() -> int:
                 != [starting_head, target_head]):
             raise RuntimeError("installed resolution changed merge content or parents")
 
+        # Run the preserving fast-forward from the installed distribution.
+        _run(["git", "switch", "-qc", "preserve-target"], cwd=repo)
+        (repo / "next.txt").write_text("next\n", encoding="utf-8")
+        _run(["git", "add", "next.txt"], cwd=repo)
+        _run(["git", "commit", "-qm", "next"], cwd=repo)
+        preserving_target = _run(["git", "rev-parse", "HEAD"], cwd=repo)
+        _run(["git", "switch", "-q", "main"], cwd=repo)
+        (repo / "feature.txt").write_text("session\n", encoding="utf-8")
+        (repo / "local.txt").write_text("staged session\n", encoding="utf-8")
+        _run(["git", "add", "local.txt"], cwd=repo)
+        staged = _run(["git", "ls-files", "--stage", "--", "local.txt"], cwd=repo)
+        preserving_args = [str(executable), "merge", "preserve-target", "--preserve-unrelated", "--json"]
+        preserving_preview = json.loads(_run(
+            [*preserving_args, "--dry-run"], env=environment, cwd=repo,
+        ))
+        preserving_result = json.loads(_run(
+            [*preserving_args, "--expect-state", preserving_preview["expected_state"]],
+            env=environment, cwd=repo,
+        ))
+        if (preserving_result.get("outcome") != "fast_forwarded"
+                or not preserving_result.get("cleanup_complete")
+                or _run(["git", "rev-parse", "HEAD"], cwd=repo) != preserving_target
+                or (repo / "feature.txt").read_text(encoding="utf-8") != "session\n"
+                or _run(["git", "ls-files", "--stage", "--", "local.txt"], cwd=repo) != staged):
+            raise RuntimeError("installed fast-forward did not preserve unrelated work")
+
         report = json.loads(
             _run(
                 [str(executable), "self-test", "--json"],

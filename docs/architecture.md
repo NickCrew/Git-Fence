@@ -65,10 +65,28 @@ all Git Fence processes observe the same transaction boundary.
 Guarded native commands use the same lock without writing a journal. They run
 preflight before and after lock acquisition to close the inspection-to-execution
 race. Transaction artifacts, Git's index lock, unfinished Git operations, and
-unmerged paths block the mutation. Commands that move HEAD also require a clean
-working tree. Merge and rebase continuation and abort are the bounded exceptions:
-they admit only the matching native Git state, then rely on Git to continue or
-restore that operation while the shared lock is held.
+unmerged paths block the mutation. Commands that move HEAD normally require a clean
+working tree. Preserving fast-forwards and merge/rebase continuation and abort
+are bounded exceptions. Continuation and abort admit only the matching native
+Git state, then rely on Git to continue or restore that operation while the
+shared lock is held.
+
+`merge_preserve.py` admits disjoint local changes only for an explicit
+`merge --preserve-unrelated`. Its separate schema-version-1 result contract
+leaves existing merge JSON unchanged. The state token binds HEAD/ref, target,
+active index bytes and entries, ignored-path inventory, and dirty file contents
+and modes. Inspection uses NUL-delimited paths without rename detection, so both
+rename endpoints participate in overlap checks. Parent/child collisions and case
+aliases on case-insensitive repositories are rejected. Inspection repeats under
+the active-index transaction lock before native Git receives the pinned target
+OID, with autostash and submodule recursion disabled.
+
+After execution it verifies HEAD/ref, the expected index, unrelated working
+contents, and local change inventory. Native failure with a verified unchanged
+state returns 1. Once Git starts, interruption or failed verification returns 2
+and requires status/reflog inspection without automatic rollback. The lock does
+not exclude editors, hooks, or raw Git. This is a guarded native operation, not
+an isolated-index transaction or a promise of filesystem-wide atomicity.
 
 `resolve.py` admits active merge and rebase conflicts under the same lock. It
 copies the complete active index, stages only literal explicit unmerged paths,

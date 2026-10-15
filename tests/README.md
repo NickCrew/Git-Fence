@@ -19,6 +19,13 @@ boundaries. Its working-tree fingerprint tests verify that tracked files are rea
 in bounded chunks, intended paths remain excluded, and home-style worktrees do not
 scan untracked content.
 
+`test_git_merge_preserve.py` covers state-bound fast-forwards with unrelated
+staged, unstaged, deleted, and untracked files. It checks ignored and rename
+collisions, stale previews, shared blockers, native failure, linked worktrees,
+and interruption before and after native publication. Fault injection surrounds
+real Git execution and checks resulting refs, index entries, file contents, and
+lock cleanup, including real POSIX signal delivery.
+
 `test_git_hunks.py` covers content-free hunk discovery, explicit content output,
 stale-ID rejection, selector ordering, binary-file reporting, and selected-hunk
 commits through the isolated-index transaction. `test_git_push.py` covers exact
