@@ -163,6 +163,38 @@ divergence. Inspect
 `git log --left-right HEAD...origin/main` when it reports that a fast-forward is
 not possible.
 
+## Fast-forward while preserving unrelated changes
+
+Use this when the checkout contains local work whose paths are disjoint from the
+incoming commits:
+
+```bash
+git-fence merge feature/topic --preserve-unrelated --dry-run --json
+git-fence merge feature/topic --preserve-unrelated --expect-state <expected_state> --json
+```
+
+Review `starting_head`, `target_head`, `incoming_paths`, and `preserved_paths`,
+then pass the preview's `expected_state` to execution. The token binds HEAD and
+its reference, the target commit, the active index, and local file contents.
+Changes after preview require a new preview. Ordinary `merge` still requires a
+clean checkout.
+
+This mode rejects overlapping staged, unstaged, untracked, or ignored paths,
+including rename endpoints and file/directory collisions. It rejects submodules,
+sparse checkouts, assume-unchanged and skip-worktree entries, and paths containing
+newlines. It disables autostash and submodule recursion. Native Git advances HEAD and updates
+incoming files; unrelated file contents and index entries are verified afterward.
+
+Exit code 2 with `outcome: attention_required` means native Git started but the
+result could not be verified, including interruption. Inspect `git status` and
+`git reflog` before continuing. No stash, automatic rollback, or recovery journal
+is created. Native hooks and other processes can still change files: the shared
+lock coordinates Git Fence commands, not editors or raw Git processes.
+
+A fast-forward changes the checkout's HEAD even when another session's files
+survive unchanged. Give concurrent sessions separate worktrees from the outset
+when they need independent bases.
+
 ## Create an explicit merge commit
 
 Use `--no-ff` only when the merge commit itself is part of the intended history:
