@@ -7,6 +7,19 @@ hand.
 
 <!-- version list -->
 
+## v0.11.0 (2026-10-15)
+
+### Continuous Integration
+
+- Migrate PyPI authentication to JFrog identity tokens
+  ([`4069f12`](https://github.com/NickCrew/git-fence/-/commit/4069f124c4e26882d055a8bb53790cb16f647b27))
+
+### Features
+
+- **merge**: Preserve unrelated changes during guarded fast-forwards
+  ([`4420595`](https://github.com/NickCrew/git-fence/-/commit/44205954419613ee85d3d21264e65d66f506e202))
+
+
 ## v0.10.0 (2026-10-13)
 
 ### Features
