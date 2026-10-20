@@ -116,9 +116,15 @@ staged, or restored with a confirmed abort:
 ```bash
 git-fence resolve --files path/to/resolved-file --dry-run --show-diff --json
 git-fence resolve --files path/to/resolved-file --expect-state <expected-state-token>
-git fence merge --continue
+git-fence merge --continue --dry-run --show-diff --json
+git-fence merge --continue --expect-tree <prepared-tree-id> --expect-state <continuation-state-token> --json
 git fence merge --abort --confirm
 ```
+
+Use the continuation preview's values, not the resolution token. It describes
+every staged entry and the expected merge parents. Stale expectations reject
+before native execution. Exit 2 means native execution started and the result
+needs status and reflog inspection; do not automatically retry or roll back.
 
 Resolve or abort cherry-pick and revert operations with the corresponding Git
 command, then verify the working tree and index before retrying `git fence`.

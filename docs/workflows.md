@@ -220,7 +220,8 @@ continuing:
 ```bash
 git-fence resolve --files path/to/resolved-file --dry-run --show-diff --json
 git-fence resolve --files path/to/resolved-file --expect-state <expected-state-token>
-git fence merge --continue
+git-fence merge --continue --dry-run --show-diff --json
+git-fence merge --continue --expect-tree <prepared-tree-id> --expect-state <continuation-state-token> --json
 ```
 
 Edit the files first, then inspect the preview's diff and use its `expected_state`
@@ -231,6 +232,18 @@ Directories and submodule conflicts are rejected. It stages the chosen contents
 without checking whether they are a correct resolution or contain conflict markers.
 Unselected conflicts and unrelated staging remain intact, and the command does
 not commit or continue. JSON contains content only when `--show-diff` is explicit.
+
+After all conflicts are staged, the continuation preview describes the entire
+index, including any unrelated staged entries. Review its `diff` and
+`expected_parents`, then use that preview's `prepared_tree` and `expected_state`
+for continuation (the resolution token is a different token). It binds HEAD and
+its branch, active index bytes, and native merge metadata. Any drift requires a
+fresh preview. Unstaged contents are not committed. The preview does not run
+hooks. Execution rechecks under the shared lock and verifies the resulting
+tree, parents, HEAD ref, index tree, and cleared merge state. A hook can still
+alter native Git's commit before verification; exit 2 requires inspection of
+status and reflog, without an automatic retry or rollback. Unpinned continuation
+remains supported for existing callers, but agents should use both expectations.
 
 To restore the pre-merge state instead:
 

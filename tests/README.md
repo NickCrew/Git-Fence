@@ -6,6 +6,12 @@ Run the maintained suite from the repository root:
 mise run test
 ```
 
+`test_git_merge_continue.py` covers read-only continuation previews, exact tree
+and parent verification, stale index/HEAD/ref/metadata rejection, shared locks,
+real hooks, POSIX interruptions before and after publication, linked worktrees,
+and schema-version-2 CLI output. It verifies refs, index bytes, native metadata,
+working files, and artifact cleanup using real Git repositories.
+
 `test_git_resolve.py` covers explicit conflict staging, partial and complete
 merge resolution, both rebase backends, stale-state rejection, deletion and
 binary resolutions, literal paths, native failures, locks, and interruption

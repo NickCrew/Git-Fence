@@ -333,7 +333,19 @@ def main() -> int:
         ))
         if resolved.get("outcome") != "resolved" or not resolved.get("cleanup_complete"):
             raise RuntimeError("installed conflict staging failed or left artifacts")
-        _run([str(executable), "merge", "--continue"], env=environment, cwd=repo)
+        continuation = json.loads(_run(
+            [str(executable), "merge", "--continue", "--dry-run", "--show-diff", "--json"],
+            env=environment, cwd=repo,
+        ))
+        if (continuation.get("schema_version") != 2 or continuation.get("outcome") != "ready"
+                or "+resolved" not in continuation.get("diff", "")):
+            raise RuntimeError("installed continuation preview did not describe the resolved tree")
+        continued = json.loads(_run(
+            [str(executable), "merge", "--continue", "--expect-tree", continuation["prepared_tree"],
+             "--expect-state", continuation["expected_state"], "--json"], env=environment, cwd=repo,
+        ))
+        if continued.get("outcome") != "succeeded" or not continued.get("cleanup_complete"):
+            raise RuntimeError("installed pinned continuation failed verification")
         if (_run(["git", "show", "HEAD:feature.txt"], cwd=repo) != "resolved"
                 or _run(["git", "show", "-s", "--format=%P", "HEAD"], cwd=repo).split()
                 != [starting_head, target_head]):
