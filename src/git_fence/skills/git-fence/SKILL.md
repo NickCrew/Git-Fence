@@ -62,7 +62,23 @@ diff, then execute with the same files and `--expect-state <expected_state>` fro
 that preview. A stale token requires a fresh preview. Resolve stages chosen
 contents or deletions; it does not validate the resolution, commit, or continue.
 Verify `outcome`, `cleanup_complete`, and remaining conflicts before using
-`git-fence merge --continue` or `git-fence rebase --continue`.
+merge or rebase continuation.
+
+Use `commit` and `patch` for ordinary commits. To finish an existing merge,
+preview the complete staged index and its expected parents:
+
+```bash
+git-fence merge --continue --dry-run --show-diff --json
+git-fence merge --continue --expect-tree "$prepared_tree" --expect-state "$expected_state" --json
+```
+
+Inspect the preview's exact `diff` and `expected_parents`, then pass its
+`prepared_tree` and `expected_state` to execution. Every staged entry is included,
+including unrelated staging; resolve ownership before continuing. A changed
+tree, HEAD/ref, active index, or merge metadata requires a fresh preview. Hooks
+run only during execution. Exit 2 means native execution began and verification
+could not prove the result: inspect status and reflog before retrying, with no
+automatic rollback. Rebase continuation remains `git-fence rebase --continue`.
 
 Use `git-fence <command> --help` for installed options and JSON contracts. Commit
 and patch use isolated indexes with durable recovery; merge and rebase leave

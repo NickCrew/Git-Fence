@@ -29,7 +29,7 @@ from .fetch import git_fetch
 from .hunks import git_hunks, selected_hunk_diff
 from .merge import (
     git_merge_abort,
-    git_merge_continue,
+    git_merge_continue_report,
     git_merge_ff_only,
     git_merge_no_ff,
     git_merge_preview,
@@ -217,15 +217,16 @@ _COMMAND_HELP = {
             "ref": "Commit or ref to merge",
             "ff_only": "Require fast-forward (the default)",
             "preserve_unrelated": "Allow disjoint local changes during a state-bound fast-forward",
-            "expect_state": "Require the --preserve-unrelated preview's state token during execution",
+            "expect_state": "Require the --continue or --preserve-unrelated preview's state token during execution",
             "no_ff": "Create a merge commit even when fast-forwarding is possible",
             "continue_merge": "Continue an active merge after resolving conflicts",
             "abort_merge": "Abort an active merge and restore its original state",
             "confirm": "Confirm merge --abort",
             "expect_tree": (
-                "During --no-ff execution, require the tree ID returned by a "
-                "conflict-free preview"
+                "During --no-ff or --continue execution, require the preview's tree ID; "
+                "--continue also requires --expect-state"
             ),
+            "show_diff": "Include the exact staged diff; requires --continue --dry-run and may expose secrets",
         },
     ),
     "sync": (
@@ -524,6 +525,7 @@ def build_parser() -> argparse.ArgumentParser:
     merge.add_argument("--preserve-unrelated", action="store_true")
     merge.add_argument("--expect-state")
     merge.add_argument("--dry-run", action="store_true")
+    merge.add_argument("--show-diff", action="store_true")
     merge.add_argument("--json", action="store_true")
 
     sync = sub.add_parser("sync", help="Fetch and fast-forward under one lock")
@@ -1241,6 +1243,29 @@ def main(argv: Optional[List[str]] = None) -> int:
             dry_run=args.dry_run,
         )
     if command == "merge":
+        if args.continue_merge:
+            if (args.ref or args.ff_only or args.no_ff or args.abort_merge
+                    or args.confirm or args.preserve_unrelated):
+                return _emit_operation(
+                    "merge.continue", (1, "Merge --continue does not accept start or abort options"),
+                    cwd=cwd, as_json=args.json, extra={"schema_version": 2},
+                )
+            code, report = git_merge_continue_report(
+                expected_tree=args.expect_tree, expected_state=args.expect_state,
+                dry_run=args.dry_run, show_diff=args.show_diff, cwd=cwd,
+            )
+            if args.json:
+                return _emit_json(code, report)
+            message = report["message"]
+            if code == 0 and args.dry_run:
+                message += "\nExpected state: " + report["expected_state"]
+                if args.show_diff:
+                    message += "\n" + report.get("diff", "")
+            return _emit(code, message)
+        if args.show_diff:
+            return _emit_merge_operation(
+                "merge", (1, "--show-diff requires --continue --dry-run"), cwd=cwd, as_json=args.json,
+            )
         if args.preserve_unrelated or args.expect_state is not None:
             invalid = None
             if not args.preserve_unrelated:
@@ -1266,30 +1291,6 @@ def main(argv: Optional[List[str]] = None) -> int:
         if repo is not None:
             _status_code, before = repository_status(repo)
             starting_head = str(before.get("head", ""))
-        if args.continue_merge:
-            if args.ref or args.ff_only or args.no_ff or args.expect_tree:
-                return _emit_merge_operation(
-                    "merge.continue",
-                    (1, "Merge --continue does not accept start options"),
-                    cwd=cwd,
-                    as_json=args.json,
-                    starting_head=starting_head,
-                )
-            if args.dry_run or args.confirm:
-                return _emit_merge_operation(
-                    "merge.continue",
-                    (1, "Merge --continue does not accept dry-run or abort options"),
-                    cwd=cwd,
-                    as_json=args.json,
-                    starting_head=starting_head,
-                )
-            return _emit_merge_operation(
-                "merge.continue",
-                git_merge_continue(cwd=cwd),
-                cwd=cwd,
-                as_json=args.json,
-                starting_head=starting_head,
-            )
         if args.abort_merge:
             if args.ref or args.ff_only or args.no_ff or args.expect_tree:
                 return _emit_merge_operation(

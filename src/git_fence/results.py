@@ -245,3 +245,24 @@ class MergePreview(TypedDict):
     conflicts: List[str]
     blockers: List[str]
     cleanup_complete: bool
+
+
+class MergeContinueReport(TypedDict, total=False):
+    """Schema-version-2 preview and execution of a native merge continuation."""
+
+    schema_version: int
+    operation: str
+    outcome: str
+    repository_root: str
+    starting_head: str
+    ending_head: str
+    expected_parents: List[str]
+    prepared_tree: str
+    expected_state: str
+    blockers: List[str]
+    cleanup_complete: bool
+    unfinished_operation: str
+    recovery_action: str
+    message: str
+    exit_code: int
+    diff: str
