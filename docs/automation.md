@@ -307,6 +307,25 @@ not proof that the operation will be conflict-free. A rebase that stops for
 conflicts returns `attention_required`, sets `cleanup_complete` to `false`, and
 reports `unfinished_operation` plus `recovery_action`.
 
+`merge --continue --dry-run --json` returns a schema-version-2
+`MergeContinueReport`. It includes `prepared_tree`, ordered `expected_parents`,
+`starting_head`, `ending_head`, and `expected_state`, along with outcome,
+blockers, cleanup state, and recovery advice. `--show-diff` explicitly adds
+`diff` to JSON and may expose source contents. Execution accepts both
+`--expect-tree <prepared_tree>` and `--expect-state <expected_state>` from this
+preview; supplying just one is rejected. Both values are checked under the
+shared lock before native Git runs. Existing unpinned continuation remains
+supported. Other merge JSON contracts stay at version 1.
+
+The tree represents the entire staged index; ownership of unrelated staging
+must be resolved before execution. Native hooks run during execution and may
+change the commit. Success requires matching tree, parents, HEAD ref, index
+tree, and cleared merge state. A native failure with unchanged bound state returns 1 with
+`rejected`. Interruption after Git starts or failed post-execution verification
+returns 2 with `attention_required`; inspect status and reflog before another
+action. Git Fence does not automatically retry or roll back.
+Working contents are not bound by the token; failed hooks can still edit them.
+
 Commit and patch dry-run JSON adds `prepared_tree`, `diff_sha256`,
 `diff_byte_count`, `changed_file_count`, `binary_file_count`,
 `preview_limit_bytes`, and `content_included`. `content_included` is always false:

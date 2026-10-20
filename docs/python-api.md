@@ -134,6 +134,15 @@ A `TypedDict` for explicit merge-commit planning, including resolved parents,
 merge base, graph action, conflict paths, the exact conflict-free result tree,
 and blockers. `merge_tree` is empty when conflicts are predicted.
 
+### `MergeContinueReport`
+
+<!-- api:MergeContinueReport -->
+
+`MergeContinueReport` is the schema-version-2 continuation contract. It includes
+`prepared_tree`, `expected_state`, ordered `expected_parents`, HEADs, blockers,
+cleanup state, native operation state, recovery advice, and optional explicit
+`diff` content. See [Automation](automation.md) for outcome and exit semantics.
+
 ### `StashEntry`
 
 <!-- api:StashEntry -->
@@ -429,11 +438,34 @@ preview, resolution, and continuation procedure.
 <!-- api:git_merge_continue -->
 
 ```python
-git_merge_continue(*, cwd: Path | None = None) -> tuple[int, str]
+git_merge_continue(
+    *, expected_tree: str | None = None, expected_state: str | None = None,
+    dry_run: bool = False, show_diff: bool = False, cwd: Path | None = None,
+) -> tuple[int, str]
 ```
 
 Continues an active merge after every unmerged path has been resolved and staged.
 Automatic rerere staging, the commit editor, and commit signing are disabled.
+Supplying either expectation requires both values from a continuation preview.
+The tuple adapter returns a human-readable message; unpinned execution remains
+available for compatibility.
+
+### `git_merge_continue_report`
+
+<!-- api:git_merge_continue_report -->
+
+```python
+git_merge_continue_report(
+    *, expected_tree: str | None = None, expected_state: str | None = None,
+    dry_run: bool = False, show_diff: bool = False, cwd: Path | None = None,
+) -> tuple[int, MergeContinueReport]
+```
+
+Returns structured preview or execution evidence for the same operation.
+Preview copies the complete staged index and binds HEAD/ref and native metadata.
+`show_diff=True` requires `dry_run=True`. Stale expectations reject before
+native execution. Hooks still run during execution; exit 2 requires inspection
+of native Git state without automatic rollback or retry.
 
 ### `git_merge_abort`
 

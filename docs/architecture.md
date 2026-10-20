@@ -71,6 +71,23 @@ are bounded exceptions. Continuation and abort admit only the matching native
 Git state, then rely on Git to continue or restore that operation while the
 shared lock is held.
 
+`merge --continue` adds a schema-version-2 preview and execution report. Preview
+copies the active index before writing its tree, preserving the ordinary index
+bytes, refs, native metadata, and working files. The state token binds the
+repository, active index path and bytes, HEAD/ref, native operation metadata,
+prepared tree, and ordered expected parents. The optional diff compares HEAD
+with the prepared tree and includes every staged entry. Preview does not run
+hooks. Supplying either execution expectation requires both `--expect-tree`
+and `--expect-state`. Unpinned execution remains available for compatibility.
+
+Continuation prepares again under the shared lock and rejects stale expectations
+before invoking native Git. It verifies the resulting tree, ordered parents,
+HEAD ref, index tree, and cleared native operation state while still locked.
+A native failure with unchanged bound state returns 1; interruption after native execution begins
+or an unverifiable result returns 2 with `attention_required`. No automatic
+rollback or retry occurs. Hooks and raw Git are not excluded by the shared lock,
+so a hook-induced mismatch can be detected only after Git has published it.
+
 `merge_preserve.py` admits disjoint local changes only for an explicit
 `merge --preserve-unrelated`. Its separate schema-version-1 result contract
 leaves existing merge JSON unchanged. The state token binds HEAD/ref, target,

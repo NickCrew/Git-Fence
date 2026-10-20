@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import re
+import shutil
 from pathlib import Path
-from typing import FrozenSet, Optional, Tuple
+from typing import Any, Dict, FrozenSet, Optional, Tuple
 
-from .results import MergePreview
+from .results import MergeContinueReport, MergePreview
+from .resolve import _digest, _metadata, _snapshot
 from .run import resolve_repo_root, run_git
 from .safety import (
     _mutation_preflight,
@@ -16,7 +18,10 @@ from .safety import (
     mutation_preflight,
     signal_safe_operation,
 )
-from .transaction import _unfinished_git_operation
+from .transaction import (
+    TransactionInterrupted, _unfinished_git_operation, cleanup_temp_index_checked,
+    create_temp_index, isolated_git_env, resolve_active_index, transaction_signal_guard,
+)
 
 
 _MERGE_OPERATIONS: FrozenSet[str] = frozenset({"merge"})
@@ -283,37 +288,177 @@ def git_merge_no_ff(
     return 0, output.strip() or f"Merged {ref} with an explicit merge commit"
 
 
-@signal_safe_operation
-def git_merge_continue(*, cwd: Optional[Path] = None) -> Tuple[int, str]:
-    """Continue an active merge after conflicts have been resolved."""
-    repo_root, error = resolve_repo_root(cwd)
-    if error or repo_root is None:
-        return 1, error or "Not a git repository"
-    if _unfinished_git_operation(repo_root) not in _MERGE_OPERATIONS:
-        return 1, "No merge is in progress"
-    with _native_operation_guard(
-        repo_root, allowed_operations=_MERGE_OPERATIONS
-    ) as guard_error:
-        if guard_error:
-            return 1, guard_error
-        if _unfinished_git_operation(repo_root) not in _MERGE_OPERATIONS:
-            return 1, "Merge state changed before continuation"
-        args = [
-            *_NONINTERACTIVE_MERGE_ARGS,
-            "-c",
-            "core.editor=true",
-            "merge",
-            "--continue",
-        ]
-        code, output, merge_error = run_git(
-            args,
-            repo_root,
-            env={"GIT_EDITOR": "true", "GIT_MERGE_AUTOEDIT": "no"},
+def _continue_git(root: Path, args: list[str], **kwargs: Any) -> str:
+    code, output, error = run_git(args, root, **kwargs)
+    if code:
+        raise ValueError((error or output or "Git inspection failed").strip())
+    return output
+
+
+def _continue_snapshot(root: Path, index: Path) -> Dict[str, Any]:
+    active, error = resolve_active_index(root)
+    if error or active != index:
+        raise ValueError(error or "Active index changed during continuation")
+    if index.with_name(index.name + ".lock").is_symlink():
+        raise ValueError("Git index lock is a symlink; preserving it")
+    if _unfinished_git_operation(root) != "merge":
+        raise ValueError("No merge is in progress")
+    return _snapshot(root, index, [])
+
+
+def _prepare_continuation(
+    root: Path, index: Path, report: MergeContinueReport, *, show_diff: bool,
+) -> Dict[str, Any]:
+    before = _continue_snapshot(root, index)
+    report["starting_head"] = before["head"]
+    merge_head = Path(_continue_git(root, [
+        "rev-parse", "--path-format=absolute", "--git-path", "MERGE_HEAD",
+    ]).strip())
+    parents = merge_head.read_text(encoding="ascii").splitlines()
+    if not parents or any(not _FULL_OBJECT_ID.fullmatch(parent) for parent in parents):
+        raise ValueError("Invalid MERGE_HEAD parents")
+    for parent in parents:
+        if _continue_git(root, ["rev-parse", "--verify", f"{parent}^{{commit}}"]).strip() != parent:
+            raise ValueError("MERGE_HEAD does not name a commit")
+    report["expected_parents"] = [before["head"], *parents]
+    temporary, error = create_temp_index(index)
+    if error or temporary is None:
+        raise ValueError(error or "Cannot prepare continuation index")
+    try:
+        shutil.copyfile(index, temporary)
+        env = {**isolated_git_env(temporary), "GIT_OPTIONAL_LOCKS": "0"}
+        report["prepared_tree"] = _continue_git(root, ["write-tree"], env=env).strip()
+        if show_diff:
+            report["diff"] = _continue_git(root, [
+                "diff", "--no-ext-diff", "--no-textconv", "--binary",
+                before["head"], report["prepared_tree"], "--",
+            ])
+        if _continue_snapshot(root, index) != before:
+            raise ValueError("Merge state changed during preview; preview again")
+        report["expected_state"] = _digest({
+            "before": before, "tree": report["prepared_tree"],
+            "parents": report["expected_parents"],
+        })
+        return before
+    finally:
+        cleanup_error = cleanup_temp_index_checked(temporary)
+        if cleanup_error:
+            raise ValueError(cleanup_error)
+
+
+def git_merge_continue_report(
+    *, expected_tree: Optional[str] = None, expected_state: Optional[str] = None,
+    dry_run: bool = False, show_diff: bool = False, cwd: Optional[Path] = None,
+) -> Tuple[int, MergeContinueReport]:
+    """Preview or continue native Git, optionally bound to a reviewed tree and state.
+
+    Both expectations are required when either is supplied. Unpinned execution
+    remains available for existing callers. Native hooks still run; failed
+    verification after Git starts requires inspection, never automatic rollback.
+    """
+    root, error = resolve_repo_root(cwd)
+    report: MergeContinueReport = {
+        "schema_version": 2, "operation": "merge.continue", "outcome": "rejected",
+        "repository_root": str(root) if root else "", "starting_head": "",
+        "ending_head": "", "expected_parents": [], "prepared_tree": "",
+        "expected_state": "", "blockers": [], "cleanup_complete": False,
+        "unfinished_operation": "", "recovery_action": "", "message": "", "exit_code": 1,
+    }
+    native_started = False
+    try:
+        if error or root is None:
+            raise ValueError(error or "Not a Git repository")
+        if show_diff and not dry_run:
+            raise ValueError("--show-diff requires --dry-run")
+        if dry_run and (expected_tree is not None or expected_state is not None):
+            raise ValueError("--expect-tree and --expect-state are only valid during execution")
+        if expected_tree is not None or expected_state is not None:
+            if (expected_tree is None or not _FULL_OBJECT_ID.fullmatch(expected_tree)
+                    or expected_state is None or not re.fullmatch(r"[0-9a-f]{64}", expected_state)):
+                raise ValueError("Pinned continuation requires both --expect-tree and --expect-state from preview")
+        with transaction_signal_guard():
+            with _native_operation_guard(root, allowed_operations=_MERGE_OPERATIONS) as guard_error:
+                if guard_error:
+                    raise ValueError(guard_error)
+                index, error = resolve_active_index(root)
+                if error or index is None:
+                    raise ValueError(error or "Cannot resolve active index")
+                before = _prepare_continuation(root, index, report, show_diff=show_diff)
+                if expected_tree is not None and expected_tree != report["prepared_tree"]:
+                    raise ValueError("Merge tree changed after preview; preview again")
+                if expected_state is not None and expected_state != report["expected_state"]:
+                    raise ValueError("Merge state changed after preview; preview again")
+                if dry_run:
+                    report["outcome"] = "ready"
+                    report["message"] = f"Merge continuation ready: tree {report['prepared_tree']}"
+                else:
+                    if _continue_snapshot(root, index) != before:
+                        raise ValueError("Merge state changed before continuation; preview again")
+                    native_started = True
+                    code, output, native_error = run_git([
+                        *_NONINTERACTIVE_MERGE_ARGS, "-c", "core.editor=true", "merge", "--continue",
+                    ], root, env={"GIT_EDITOR": "true", "GIT_MERGE_AUTOEDIT": "no"})
+                    if code:
+                        # Check the bound state; hooks can also alter unbound working files.
+                        unchanged = _continue_snapshot(root, index) == before
+                        native_started = not unchanged
+                        raise ValueError(f"Merge continue failed: {(native_error or output).strip()}")
+                    report["ending_head"] = _continue_git(root, ["rev-parse", "HEAD"]).strip()
+                    actual_tree = _continue_git(root, ["rev-parse", "HEAD^{tree}"]).strip()
+                    actual_parents = _continue_git(root, ["show", "-s", "--format=%P", "HEAD"]).split()
+                    head_ref = run_git(["symbolic-ref", "-q", "HEAD"], root)
+                    metadata = _metadata(root)
+                    if (actual_tree != report["prepared_tree"]
+                            or actual_parents != report["expected_parents"]
+                            or head_ref[0] not in (0, 1) or head_ref[1].strip() != before["head_ref"]
+                            or _unfinished_git_operation(root) is not None
+                            or any(metadata[name] != {"kind": "missing"}
+                                   for name in ("MERGE_HEAD", "MERGE_MSG", "MERGE_MODE", "AUTO_MERGE"))):
+                        raise ValueError("Merge completed but tree, parents, HEAD ref, or native state did not match preview")
+                    if _continue_git(root, ["write-tree"]).strip() != report["prepared_tree"]:
+                        raise ValueError("Merge completed but the index did not match preview")
+                    report["outcome"] = "succeeded"
+                    report["message"] = output.strip() or "Merge continued"
+    except (OSError, ValueError, TransactionInterrupted) as exc:
+        report["blockers"].append(str(exc))
+        report["message"] = str(exc)
+        report["outcome"] = "attention_required" if native_started else "rejected"
+    if root is not None:
+        code, state = _mutation_preflight(root, allowed_unfinished_operations=_MERGE_OPERATIONS)
+        report["unfinished_operation"] = _unfinished_git_operation(root) or ""
+        dangling_lock = bool(state["active_index"] and Path(state["active_index"] + ".lock").is_symlink())
+        report["cleanup_complete"] = code == 0 and not dangling_lock and not any(
+            "clean preview index" in blocker for blocker in report["blockers"]
         )
-    if code != 0:
-        detail = (merge_error or output or "native Git merge failed").strip()
-        return 1, f"Merge continue failed: {detail}"
-    return 0, output.strip() or "Merge continued"
+        if not report["ending_head"]:
+            code, head, _error = run_git(["rev-parse", "HEAD"], root)
+            report["ending_head"] = head.strip() if code == 0 else ""
+        if report["outcome"] in ("ready", "succeeded") and not report["cleanup_complete"]:
+            report["outcome"] = "attention_required" if native_started else "rejected"
+            report["blockers"].append("Continuation cleanup is incomplete; inspect Git state")
+            report["message"] = report["blockers"][-1]
+    if report["outcome"] == "attention_required":
+        report["recovery_action"] = "inspect git status and reflog before continuing; do not automatically retry or roll back"
+    report["exit_code"] = (0 if report["outcome"] in ("ready", "succeeded")
+                           else 2 if report["outcome"] == "attention_required" else 1)
+    return report["exit_code"], report
+
+
+def git_merge_continue(
+    *, expected_tree: Optional[str] = None, expected_state: Optional[str] = None,
+    dry_run: bool = False, show_diff: bool = False, cwd: Optional[Path] = None,
+) -> Tuple[int, str]:
+    """Tuple adapter for previewing or continuing an active resolved merge."""
+    code, report = git_merge_continue_report(
+        expected_tree=expected_tree, expected_state=expected_state,
+        dry_run=dry_run, show_diff=show_diff, cwd=cwd,
+    )
+    message = report["message"]
+    if code == 0 and dry_run:
+        message += "\nExpected state: " + report["expected_state"]
+        if show_diff:
+            message += "\n" + report.get("diff", "")
+    return code, message
 
 
 @signal_safe_operation

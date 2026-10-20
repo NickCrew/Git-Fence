@@ -635,6 +635,14 @@
         },
         {
           "flags": [
+            "--show-diff"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
             "--json"
           ],
           "kind": "free-text",

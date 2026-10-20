@@ -273,7 +273,7 @@ git-fence resolve --files path/to/file --dry-run --json
 Fast-forward by default. With --no-ff, preview and run a guarded merge commit while leaving conflict resolution in native Git state. With --preserve-unrelated, allow disjoint local changes using a state-bound preview.
 
 ```text
-git fence merge [-h] [--ff-only | --no-ff] [--continue | --abort] [--confirm] [--expect-tree EXPECT_TREE] [--preserve-unrelated] [--expect-state EXPECT_STATE] [--dry-run] [--json] [ref]
+git fence merge [-h] [--ff-only | --no-ff] [--continue | --abort] [--confirm] [--expect-tree EXPECT_TREE] [--preserve-unrelated] [--expect-state EXPECT_STATE] [--dry-run] [--show-diff] [--json] [ref]
 ```
 
 | Argument or option | Meaning |
@@ -284,10 +284,11 @@ git fence merge [-h] [--ff-only | --no-ff] [--continue | --abort] [--confirm] [-
 | `--continue` | Continue an active merge after resolving conflicts |
 | `--abort` | Abort an active merge and restore its original state |
 | `--confirm` | Confirm merge --abort |
-| `--expect-tree EXPECT_TREE` | During --no-ff execution, require the tree ID returned by a conflict-free preview |
+| `--expect-tree EXPECT_TREE` | During --no-ff or --continue execution, require the preview's tree ID; --continue also requires --expect-state |
 | `--preserve-unrelated` | Allow disjoint local changes during a state-bound fast-forward |
-| `--expect-state EXPECT_STATE` | Require the --preserve-unrelated preview's state token during execution |
+| `--expect-state EXPECT_STATE` | Require the --continue or --preserve-unrelated preview's state token during execution |
 | `--dry-run` | Validate and preview without performing the mutation |
+| `--show-diff` | Include the exact staged diff; requires --continue --dry-run and may expose secrets |
 | `--json` | Emit a versioned JSON record |
 
 ```bash
