@@ -7,6 +7,14 @@ hand.
 
 <!-- version list -->
 
+## v0.12.0 (2026-10-20)
+
+### Features
+
+- **merge**: Preview and pin merge continuation
+  ([`382f1d6`](https://github.com/NickCrew/git-fence/-/commit/382f1d6de55dc995a65a639ae7fb199d2a7c965f))
+
+
 ## v0.11.0 (2026-10-15)
 
 ### Continuous Integration
