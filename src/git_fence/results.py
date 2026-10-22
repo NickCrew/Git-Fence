@@ -96,6 +96,38 @@ class BranchDeleteReport(TypedDict, total=False):
     exit_code: int
 
 
+class ReplayReport(TypedDict, total=False):
+    """Single-commit native replay preview, execution, and recovery guidance."""
+
+    schema_version: int
+    operation: str
+    action: str
+    outcome: str
+    repository_root: str
+    starting_head: str
+    ending_head: str
+    starting_ref: str
+    ending_ref: str
+    source_oid: str
+    source_parent: str
+    mainline: Optional[int]
+    parents: List[Dict[str, Any]]
+    patch_sha256: str
+    intended_paths: List[str]
+    predicted_conflicts: List[str]
+    prepared_tree: str
+    abort_head: str
+    auto_merge_tree: Optional[str]
+    expected_state: str
+    blockers: List[str]
+    cleanup_complete: bool
+    recovery_action: str
+    message: str
+    exit_code: int
+    diff: str
+    diff_kind: str
+
+
 class MutationPreflightState(TypedDict):
     """Structured result returned by :func:`mutation_preflight`."""
 

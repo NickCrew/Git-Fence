@@ -1,6 +1,7 @@
 # Implement guarded revert
 
-Status: proposed. Depends on the sequencing foundation in
+Status: implemented and locally verified with `mise run check` (697 tests,
+package smoke, generated documentation, and links). Depends on the sequencing foundation in
 [cherry-pick](cherry-pick.md) and follows the [shared contract](README.md).
 
 ## Outcome and scope

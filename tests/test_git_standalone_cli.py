@@ -143,6 +143,8 @@ class TestStandaloneParser:
             "merge",
             "resolve",
             "unstage",
+            "cherry-pick",
+            "revert",
             "sync",
             "rebase",
             "stash",

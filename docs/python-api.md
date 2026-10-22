@@ -426,7 +426,8 @@ git_resolve(
 ) -> tuple[int, ResolveReport]
 ```
 
-Previews or stages explicit currently unmerged files during a merge or rebase.
+Previews or stages explicit currently unmerged files during a merge, rebase,
+or validated single-commit cherry-pick or revert.
 Execution requires the preview's `expected_state`. The command preserves
 unselected index entries and leaves native operation state active. A `resolved`
 outcome can accompany a nonzero exit after publication; inspect the index and
@@ -1182,3 +1183,52 @@ Deletes one local branch only when its previewed tip is contained in the explici
 integration target and is not checked out in any registered worktree. Execution
 requires the preview token and confirmation. Preserves branch configuration and
 unrelated dirty files. Exit 2 requires inspection, with no automatic recreation.
+
+
+### `ReplayReport`
+
+<!-- api:ReplayReport -->
+
+A schema-version-1 `TypedDict` shared by single-commit cherry-pick and revert
+lifecycles. Includes resolved source/parent, prediction, full staged tree for
+continuation, native abort destination, state token, observed HEAD IDs, cleanup,
+blockers, recovery guidance, and opt-in diff. See
+[Single-commit replay reports](automation.md#single-commit-replay-reports).
+
+### `git_cherry_pick`
+
+<!-- api:git_cherry_pick -->
+
+```python
+git_cherry_pick(
+    commit: str | None = None, *, continue_operation: bool = False,
+    abort: bool = False, expected_state: str | None = None,
+    expected_tree: str | None = None, confirm: bool = False,
+    dry_run: bool = False, show_diff: bool = False, cwd: Path | None = None,
+) -> tuple[int, ReplayReport]
+```
+
+Replays one explicit non-root, non-merge commit or inspects/continues/aborts its
+matching native state. Start requires a clean index/worktree and attached HEAD.
+Execution requires state expectation and a complete predicted tree when available.
+Continuation binds the entire staged tree. Abort requires confirmation. No journal
+or automatic rollback is introduced. Exit 2 requires inspection of actual state.
+
+### `git_revert`
+
+<!-- api:git_revert -->
+
+```python
+git_revert(
+    commit: str | None = None, *, mainline: int | None = None,
+    continue_operation: bool = False, abort: bool = False,
+    expected_state: str | None = None, expected_tree: str | None = None,
+    confirm: bool = False, dry_run: bool = False,
+    show_diff: bool = False, cwd: Path | None = None,
+) -> tuple[int, ReplayReport]
+```
+
+Creates one inverse commit for an explicit non-root ancestor of HEAD. A merge
+requires valid explicit mainline selection; ordinary commits reject mainline.
+Shares the same state/tree expectations and matching-operation continuation and
+confirmed abort contracts as `git_cherry_pick`.

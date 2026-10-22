@@ -10,7 +10,7 @@ The executable name may be written as either `git fence` or `git-fence`.
 <!-- cli:global -->
 
 ```text
-git fence [-h] [-C REPO] [--version] {skill,doctor,self-test,completion,status,hunks,commit,patch,push,fetch,unstage,resolve,merge,sync,rebase,stash,branch,worktree,lock} ...
+git fence [-h] [-C REPO] [--version] {skill,doctor,self-test,completion,status,hunks,commit,patch,push,fetch,cherry-pick,revert,unstage,resolve,merge,sync,rebase,stash,branch,worktree,lock} ...
 ```
 
 | Argument or option | Meaning |
@@ -242,6 +242,59 @@ git fence fetch [-h] [--prune] [--dry-run] [--json] [remote] [refspec]
 
 ```bash
 git fence fetch origin --prune
+```
+
+## `git fence cherry-pick`
+
+<!-- cli:cherry-pick -->
+
+Predict a single-commit native cherry-pick. Require a preview state token and a complete predicted tree when available. Conflicts remain native Git state for explicit resolve, pinned continuation, or confirmed abort.
+
+```text
+git fence cherry-pick [-h] [--continue | --abort] [--expect-state EXPECTED_STATE] [--expect-tree EXPECTED_TREE] [--confirm] [--dry-run] [--show-diff] [--json] [commit]
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `[commit]` | One explicit non-root, non-merge commit; ranges and batches are rejected |
+| `--continue` | Continue only a validated matching single-commit cherry-pick |
+| `--abort` | Abort only matching native state; execution requires --confirm |
+| `--expect-state EXPECTED_STATE` | Require the full expected_state returned by the matching action preview |
+| `--expect-tree EXPECTED_TREE` | Require the complete prepared_tree when prediction is conflict-free or continuing |
+| `--confirm` | Confirm an operation that can discard or recover state |
+| `--dry-run` | Validate and preview without performing the mutation |
+| `--show-diff` | Emit the exact prepared diff; requires --dry-run and may expose secrets |
+| `--json` | Emit a versioned JSON record |
+
+```bash
+git-fence cherry-pick <commit> --dry-run --json
+```
+
+## `git fence revert`
+
+<!-- cli:revert -->
+
+Predict a single-commit inverse change. A merge requires explicit mainline selection. Require a preview state token and the predicted tree when available. Conflicts retain native state for resolve, continuation, or abort.
+
+```text
+git fence revert [-h] [--continue | --abort] [--mainline MAINLINE] [--expect-state EXPECTED_STATE] [--expect-tree EXPECTED_TREE] [--confirm] [--dry-run] [--show-diff] [--json] [commit]
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `[commit]` | One explicit ancestor commit; root commits and batches are rejected |
+| `--continue` | Continue only a validated matching single-commit revert |
+| `--abort` | Abort only matching native state; execution requires --confirm |
+| `--mainline MAINLINE` | Required parent number for a merge; rejected for ordinary commits |
+| `--expect-state EXPECTED_STATE` | Require the full expected_state returned by the matching action preview |
+| `--expect-tree EXPECTED_TREE` | Require the complete prepared_tree when prediction is conflict-free or continuing |
+| `--confirm` | Confirm an operation that can discard or recover state |
+| `--dry-run` | Validate and preview without performing the mutation |
+| `--show-diff` | Emit the exact prepared diff; requires --dry-run and may expose secrets |
+| `--json` | Emit a versioned JSON record |
+
+```bash
+git-fence revert <commit> --dry-run --json
 ```
 
 ## `git fence unstage`

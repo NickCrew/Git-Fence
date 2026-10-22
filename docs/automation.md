@@ -448,3 +448,26 @@ requiring inspection after execution starts returns exit 2 with `deleted` or
 `attention_required`. Do not equate a local remote-tracking target with current
 server state. Recovery command fields are intent for a new guarded preview,
 never an instruction to overwrite a reused branch name.
+
+
+## Single-commit replay reports
+
+`cherry-pick` and `revert` return `ReplayReport` at schema version 1. Every action
+returns one JSON record with `operation`, `action` (`start`, `continue`, or `abort`),
+`outcome`, `starting_head`, `ending_head`, `starting_ref`, `ending_ref`, `source_oid`,
+`source_parent`, `mainline`, `parents`, `patch_sha256`, `intended_paths`,
+`predicted_conflicts`, `prepared_tree`, `abort_head`, `auto_merge_tree`,
+`expected_state`, `blockers`, `cleanup_complete`, `recovery_action`, `message`,
+`exit_code`, and `repository_root`. Parent entries contain number, OID, and subject.
+`auto_merge_tree` is null until verified, empty when absent, or a qualified auxiliary
+tree OID. Diff content appears only with `--dry-run --show-diff`, together with
+`diff_kind` (`prepared_tree`, `source_patch`, or `discarded_working_changes`).
+
+A preview returns `ready` with exit 0. Execution requires the matching action's
+state token; clean starts and continuations also require `prepared_tree` through
+`--expect-tree`. Abort requires confirmation and a state token. Success returns
+`completed` or `aborted`. Rejection before native execution returns exit 1.
+`stopped` or `attention_required`, post-execution verification failure, and
+incomplete preparation cleanup return exit 2. Always inspect exit code and blockers
+alongside outcome. A stopped replay can mean conflicts, an empty change, or a native
+failure; use observed recovery guidance and never automatically skip or retry.

@@ -37,6 +37,8 @@ from .rebase import (
 )
 from .resolve import git_resolve
 from .unstage import git_unstage
+from .cherry_pick import git_cherry_pick
+from .revert import git_revert
 from .results import (
     GitCommandResult,
     HunkInventory,
@@ -53,6 +55,7 @@ from .results import (
     RebasePreview,
     ResolveReport,
     UnstageReport,
+    ReplayReport,
     BranchDeleteReport,
     StashEntry,
     TransactionPreview,
@@ -125,6 +128,7 @@ __all__ = [
     "RebasePreview",
     "ResolveReport",
     "UnstageReport",
+    "ReplayReport",
     "BranchDeleteReport",
     "TransactionPreview",
     "StashEntry",
@@ -153,6 +157,8 @@ __all__ = [
     "git_merge_abort",
     "git_resolve",
     "git_unstage",
+    "git_cherry_pick",
+    "git_revert",
     "git_sync",
     "git_rebase_preview",
     "git_rebase_start",

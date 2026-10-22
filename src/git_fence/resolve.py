@@ -11,6 +11,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .index_edit import _digest, _file_state, _entries
 from .results import ResolveReport
+from .sequencer import _metadata, single_commit_operation
 from .run import resolve_repo_root, run_git
 from .safety import _native_operation_guard, _mutation_preflight
 from .transaction import (
@@ -28,44 +29,12 @@ from .transaction import (
     transaction_signal_guard,
 )
 
-_OPERATIONS = frozenset({"merge", "rebase", "rebase (apply backend)"})
-_METADATA = (
-    "MERGE_HEAD", "MERGE_MSG", "MERGE_MODE", "AUTO_MERGE",
-    "CHERRY_PICK_HEAD", "REVERT_HEAD", "rebase-merge", "rebase-apply", "sequencer",
-)
-
-
+_OPERATIONS = frozenset({"merge", "rebase", "rebase (apply backend)", "cherry-pick", "revert"})
 def _git(args: List[str], root: Path, env: Optional[Dict[str, str]] = None) -> str:
     code, output, error = run_git(args, root, env=env)
     if code:
         raise ValueError((error or output or "Git inspection failed").strip())
     return output
-
-
-def _raise_walk_error(error: OSError) -> None:
-    raise error
-
-
-def _metadata(root: Path) -> Dict[str, Any]:
-    result: Dict[str, Any] = {}
-    for name in _METADATA:
-        raw = _git(["rev-parse", "--path-format=absolute", "--git-path", name], root).strip()
-        path = Path(raw)
-        if path.is_symlink():
-            raise ValueError(f"Native operation metadata is a symlink: {path}")
-        if path.is_dir():
-            files: Dict[str, Any] = {}
-            for directory, directories, filenames in os.walk(path, onerror=_raise_walk_error):
-                for entry in directories:
-                    if (Path(directory) / entry).is_symlink():
-                        raise ValueError("Native operation metadata contains a directory symlink")
-                for entry in filenames:
-                    item = Path(directory) / entry
-                    files[item.relative_to(path).as_posix()] = _file_state(item)
-            result[name] = files
-        else:
-            result[name] = _file_state(path)
-    return result
 
 
 def _snapshot(root: Path, index: Path, paths: List[str]) -> Dict[str, Any]:
@@ -110,6 +79,7 @@ def _prepare(
         env = isolated_git_env(temporary)
         env["GIT_OPTIONAL_LOCKS"] = "0"
         _git([
+            "-c", "core.hooksPath=" + os.devnull,
             "-c", "core.splitIndex=false", "-c", "core.fsmonitor=false",
             "add", "--all", "--", *[literal_pathspec(path) for path in paths],
         ], root, env)
@@ -217,7 +187,10 @@ def git_resolve(
         paths = sorted(set(paths))
         report["intended_paths"] = paths
         if _unfinished_git_operation(root) not in _OPERATIONS:
-            raise ValueError("Resolve requires an active merge or rebase")
+            raise ValueError("Resolve requires an active merge or rebase, or a validated single cherry-pick or revert")
+        if _unfinished_git_operation(root) in {"cherry-pick", "revert"}:
+            if single_commit_operation(root) is None:
+                raise ValueError("Replay identity cannot be proven")
         index, error = resolve_active_index(root)
         if error or index is None:
             raise ValueError(error or "Cannot resolve active index")
@@ -232,6 +205,9 @@ def git_resolve(
                     raise ValueError(guard_error)
                 if _unfinished_git_operation(root) not in _OPERATIONS:
                     raise ValueError("Native operation changed before resolution preparation")
+                if _unfinished_git_operation(root) in {"cherry-pick", "revert"}:
+                    if single_commit_operation(root) is None:
+                        raise ValueError("Replay identity changed before resolution")
                 _prepare(root, index, paths, report, dry_run=dry_run,
                          expected_state=expected_state, show_diff=show_diff)
     except (OSError, ValueError, TransactionInterrupted) as exc:

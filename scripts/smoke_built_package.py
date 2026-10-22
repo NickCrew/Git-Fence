@@ -388,6 +388,31 @@ def main() -> int:
         if deleted.get("outcome") != "deleted" or not deleted.get("cleanup_complete") or remaining.returncode != 1:
             raise RuntimeError("installed conditional branch deletion failed verification")
 
+        # Exercise both native replay commands from the installed wheel.
+        _run(["git", "switch", "-qc", "replay-source"], cwd=repo)
+        (repo / "replay.txt").write_text("replayed\n", encoding="utf-8")
+        _run(["git", "add", "replay.txt"], cwd=repo)
+        _run(["git", "commit", "-qm", "replay source"], cwd=repo)
+        replay_oid = _run(["git", "rev-parse", "HEAD"], cwd=repo)
+        _run(["git", "switch", "-q", "main"], cwd=repo)
+        for replay_command in ("cherry-pick", "revert"):
+            if replay_command == "revert":
+                replay_oid = _run(["git", "rev-parse", "HEAD"], cwd=repo)
+            before_replay = _run(["git", "rev-parse", "HEAD"], cwd=repo)
+            replay_plan = json.loads(_run(
+                [str(executable), replay_command, replay_oid, "--dry-run", "--json"],
+                env=environment, cwd=repo,
+            ))
+            replay_result = json.loads(_run(
+                [str(executable), replay_command, replay_oid, "--expect-state", replay_plan["expected_state"],
+                 "--expect-tree", replay_plan["prepared_tree"], "--json"], env=environment, cwd=repo,
+            ))
+            if (replay_result.get("outcome") != "completed" or not replay_result.get("cleanup_complete")
+                    or _run(["git", "show", "-s", "--format=%P", "HEAD"], cwd=repo) != before_replay):
+                raise RuntimeError("installed " + replay_command + " failed verification")
+        if (repo / "replay.txt").exists():
+            raise RuntimeError("installed revert did not undo the replayed file")
+
         # Run the preserving fast-forward from the installed distribution.
         _run(["git", "switch", "-qc", "preserve-target"], cwd=repo)
         (repo / "next.txt").write_text("next\n", encoding="utf-8")

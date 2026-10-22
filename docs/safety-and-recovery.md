@@ -32,7 +32,7 @@ commit without changing an index, which is guarded separately.
 
 ## Guarded native Git commands
 
-Push, fetch, sync, merge, rebase, stash, branch, and mutating worktree
+Push, fetch, sync, merge, rebase, cherry-pick, revert, stash, branch, and mutating worktree
 commands run the shared mutation preflight, acquire the same transaction lock,
 check the preflight again, and then call native Git. They do not use the commit
 transaction journal because they do not publish an isolated-index commit.
@@ -43,7 +43,7 @@ transaction journal because they do not publish an isolated-index commit.
 | `fetch` | Holds the active-index transaction lock while updating refs. | Network, remote configuration, pruning semantics, and other worktrees with separate indexes. |
 | `sync` | Holds one lock across a one-branch fetch, local-state recheck, fast-forward proof, and merge of the fetched commit ID. Requires the default index and a clean, attached branch. | Network failure and remote-tracking-ref updates. A rejected divergence leaves HEAD unchanged but may leave the tracking ref updated. |
 | `merge` | Defaults to a provable fast-forward. Explicit `--no-ff` pins both parents, recomputes the merge-tree preview under the lock, and can require the conflict-free preview tree with `--expect-tree`. | Git creates the merge commit or stops in native merge state. Continue and confirmed abort remain available under the shared lock. |
-| `resolve` | Requires an active merge or rebase and explicit unmerged file paths. Execution requires a preview token binding HEAD, native metadata, index, selected contents, and prepared entries. | Atomically replaces the index with a prepared copy, preserving unselected entries. Native operation state remains active; no commit or continuation occurs. |
+| `resolve` | Requires an active merge, rebase, or validated single cherry-pick/revert and explicit unmerged paths. Execution requires a preview token binding HEAD, native metadata, index, selected contents, and prepared entries. | Atomically replaces the index with a prepared copy, preserving unselected entries. Native operation state remains active; no commit or continuation occurs. |
 | `rebase` | Requires a clean, attached, non-protected branch; rejects merge commits; and requires confirmation when replayed commits are reachable from local remote-tracking refs. | Git rewrites commits and may stop with conflicts. Continue and confirmed abort remain available under the shared lock. |
 | `stash drop` | Requires `--confirm`. | The stash entry is deleted by Git. |
 | `branch switch` | Requires an empty porcelain status. | Git performs the switch. |
@@ -196,3 +196,36 @@ against worktree attachment. Detected post-deletion drift, interruption, or an
 unverifiable result returns exit 2. Preserve the recorded old tip and inspect
 actual refs and worktrees. Do not recreate automatically: another process may
 have reused the name. No Git Fence recovery journal is written for ref deletion.
+
+
+## Single-commit cherry-pick and revert
+
+These commands predict against an explicit merge base using Git's merge-tree
+engine. Preparation binds repository, default active index, full HEAD/ref,
+source and selected parent, source patch digest, affected paths, configuration,
+attributes, working-file fingerprints, and native metadata. State is rebuilt under
+the active-index transaction lock and compared immediately before native Git starts.
+A complete tree is required for clean starts and all continuations. No Git Fence
+journal is added. Native Git owns conflicts, empty-change stops, and abort state.
+
+Continuations require a matching single-commit marker. Optional sequencer metadata
+must agree on operation, source, original HEAD, abort safety, one todo entry, and
+supported options. Mixed merge/rebase/replay state and unknown sequencing reject.
+For a native single-commit marker without a sequencer directory, the native abort
+destination is the currently attached HEAD, displayed and bound by the abort token.
+Abort confirmation covers the previewed destination and discarded resolution paths.
+
+After execution starts, interruption, native failure, or an unverifiable result
+returns exit 2. Inspect the before/after HEAD IDs and actual native state. Resolve
+and continue or abort only when a matching operation remains. If no marker remains,
+inspect refs, index, and files instead of invoking an unavailable continuation.
+There is no automatic reset, retry, or rollback after possible publication.
+
+Execution disables signing, editors, rerere, and autostash. User commit hooks run
+only during execution; hook-induced parent/tree/content mismatches require
+inspection. Verified success checks a sole prior-HEAD parent, predicted tree, index,
+working state, attached ref, and cleared active markers. Git versions that retain
+an auxiliary `AUTO_MERGE` tree are qualified separately: it must match the committed
+tree or the bound prior auxiliary state, and is reported as `auto_merge_tree`.
+It does not authorize continuation. Raw Git and editors ignore Git Fence's lock;
+rechecks detect observable drift but cannot provide universal exclusion.

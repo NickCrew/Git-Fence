@@ -1,6 +1,7 @@
 # Implement guarded cherry-pick
 
-Status: proposed. Follow the [shared contract](README.md).
+Status: implemented and locally verified with `mise run check` (697 tests,
+package smoke, generated documentation, and links). Follow the [shared contract](README.md).
 
 ## Outcome and scope
 

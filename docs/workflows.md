@@ -401,3 +401,68 @@ its native ref transaction. The report records the old tip and a guarded branch
 creation command for deliberate recreation while the object remains available.
 This record does not retain unreachable objects against future garbage collection.
 A recreated name must never be overwritten during recovery.
+
+
+## Replay one commit
+
+Start from an attached branch with a born HEAD and clean index and working tree.
+Select one explicit non-root, non-merge commit and inspect the prediction:
+
+```bash
+git-fence cherry-pick <commit> --dry-run --show-diff --json
+git-fence cherry-pick <commit> --expect-state <expected-state-token> --expect-tree <prepared-tree> --json
+```
+
+The state token binds source selection, resolved source and parent, current
+HEAD/ref, index, working contents, native metadata, configuration, and predicted
+result. Conflict-free execution requires the complete predicted tree as well.
+A conflict-predicted start has no complete tree, so omit `--expect-tree`; execution
+can stop with native conflicts and exit 2. Empty changes also stop for inspection,
+with no automatic skip or successful no-op. A successful replay creates one commit
+whose sole parent is the prior HEAD. It never requests native fast-forward mode.
+
+Use the matching lifecycle for a real conflict:
+
+```bash
+git-fence resolve --files path/to/conflict --dry-run --json
+git-fence resolve --files path/to/conflict --expect-state <resolution-state-token> --json
+git-fence cherry-pick --continue --dry-run --show-diff --json
+git-fence cherry-pick --continue --expect-state <expected-state-token> --expect-tree <prepared-tree> --json
+```
+
+Continuation includes the entire staged tree, including manually staged additions.
+To discard resolutions, inspect the destination and affected paths, then confirm:
+
+```bash
+git-fence cherry-pick --abort --dry-run --json
+git-fence cherry-pick --abort --expect-state <expected-state-token> --confirm --json
+```
+
+The single-commit classifier rejects mixed, malformed, unknown, and multi-entry
+sequencer state. `resolve` stages explicit paths and never advances the operation.
+Linked worktrees use their own native state and index. Non-default active indexes
+and sparse or hidden entries are rejected before execution. The first version qualifies the files reference backend. Preview requires Git
+support for `merge-tree --write-tree --merge-base`; unsupported capability is a
+rejection. Configured external merge drivers, content filters, and unsupported
+content attributes are rejected. Preview runs no user hooks or filters.
+
+## Undo one ancestor commit
+
+`revert` adds one inverse commit while preserving history and later unrelated
+committed changes. It uses the same prediction and native recovery lifecycle:
+
+```bash
+git-fence revert <commit> --dry-run --show-diff --json
+git-fence revert <commit> --expect-state <expected-state-token> --expect-tree <prepared-tree> --json
+git-fence revert --continue --dry-run --show-diff --json
+git-fence revert --continue --expect-state <expected-state-token> --expect-tree <prepared-tree> --json
+git-fence revert --abort --dry-run --json
+git-fence revert --abort --expect-state <expected-state-token> --confirm --json
+```
+
+The target must be an ancestor of HEAD. A merge requires `--mainline <n>` on both
+start preview and execution. Inspect the numbered parent identities and subjects
+before choosing one. The inverse is relative to that parent, and the result is an
+ordinary single-parent commit. Reverting a merge affects what later merges consider
+already merged. Root commits, implicit mainline selection, and mainline on an
+ordinary commit are rejected. Repeated or empty reverts stop for inspection.

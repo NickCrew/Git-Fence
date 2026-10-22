@@ -45,6 +45,8 @@ from .rebase import (
 )
 from .resolve import git_resolve
 from .unstage import git_unstage
+from .cherry_pick import git_cherry_pick
+from .revert import git_revert
 from .results import OperationRecord
 from .run import resolve_repo_root
 from .self_test import self_test_report
@@ -82,6 +84,35 @@ _COMMON_ARGUMENT_HELP = {
 }
 
 _COMMAND_HELP = {
+    "cherry-pick": (
+        "Replay one explicit non-merge commit",
+        "Predict a single-commit native cherry-pick. Require a preview state token "
+        "and a complete predicted tree when available. Conflicts remain native Git "
+        "state for explicit resolve, pinned continuation, or confirmed abort.",
+        "git-fence cherry-pick <commit> --dry-run --json",
+        {
+            "commit": "One explicit non-root, non-merge commit; ranges and batches are rejected",
+            "continue_operation": "Continue only a validated matching single-commit cherry-pick",
+            "abort": "Abort only matching native state; execution requires --confirm",
+            "expected_state": "Require the full expected_state returned by the matching action preview",
+            "expected_tree": "Require the complete prepared_tree when prediction is conflict-free or continuing",
+        },
+    ),
+    "revert": (
+        "Undo one explicit ancestor commit through a new commit",
+        "Predict a single-commit inverse change. A merge requires explicit mainline "
+        "selection. Require a preview state token and the predicted tree when "
+        "available. Conflicts retain native state for resolve, continuation, or abort.",
+        "git-fence revert <commit> --dry-run --json",
+        {
+            "commit": "One explicit ancestor commit; root commits and batches are rejected",
+            "mainline": "Required parent number for a merge; rejected for ordinary commits",
+            "continue_operation": "Continue only a validated matching single-commit revert",
+            "abort": "Abort only matching native state; execution requires --confirm",
+            "expected_state": "Require the full expected_state returned by the matching action preview",
+            "expected_tree": "Require the complete prepared_tree when prediction is conflict-free or continuing",
+        },
+    ),
     "unstage": (
         "Reset explicit index entries to HEAD",
         "Prepare an index-only correction for literal files. Requires a preview state "
@@ -94,7 +125,7 @@ _COMMAND_HELP = {
         },
     ),
     "resolve": (
-        "Mark explicit merge or rebase conflicts resolved",
+        "Mark explicit native operation conflicts resolved",
         "Prepare current file contents or deletions in a copied index. Execution "
         "requires the preview state token and preserves unrelated index entries. "
         "The command does not commit or continue the native operation.",
@@ -524,6 +555,21 @@ def build_parser() -> argparse.ArgumentParser:
     fetch.add_argument("--prune", action="store_true")
     fetch.add_argument("--dry-run", action="store_true")
     fetch.add_argument("--json", action="store_true")
+
+    for command_name in ("cherry-pick", "revert"):
+        replay_parser = sub.add_parser(command_name)
+        replay_parser.add_argument("commit", nargs="?")
+        replay_mode = replay_parser.add_mutually_exclusive_group()
+        replay_mode.add_argument("--continue", dest="continue_operation", action="store_true")
+        replay_mode.add_argument("--abort", action="store_true")
+        if command_name == "revert":
+            replay_parser.add_argument("--mainline", type=int)
+        replay_parser.add_argument("--expect-state", dest="expected_state")
+        replay_parser.add_argument("--expect-tree", dest="expected_tree")
+        replay_parser.add_argument("--confirm", action="store_true")
+        replay_parser.add_argument("--dry-run", action="store_true")
+        replay_parser.add_argument("--show-diff", action="store_true")
+        replay_parser.add_argument("--json", action="store_true")
 
     unstage = sub.add_parser("unstage", help="Reset explicit index entries to HEAD")
     unstage.add_argument("--files", nargs="+", required=True)
@@ -955,6 +1001,25 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     command = args.command
     cwd = args.repo.resolve() if args.repo else Path.cwd()
+    if command in {"cherry-pick", "revert"}:
+        operation = git_cherry_pick if command == "cherry-pick" else git_revert
+        parameters = dict(continue_operation=args.continue_operation, abort=args.abort,
+                          expected_state=args.expected_state, expected_tree=args.expected_tree,
+                          confirm=args.confirm, dry_run=args.dry_run,
+                          show_diff=args.show_diff, cwd=cwd)
+        if command == "revert":
+            parameters["mainline"] = args.mainline
+        code, report = operation(args.commit, **parameters)
+        if args.json:
+            return _emit_json(code, report)
+        _emit(code, report["message"])
+        if code == 0 and args.dry_run:
+            sys.stdout.write(f"Expected state: {report['expected_state']}\n")
+            if report['prepared_tree']:
+                sys.stdout.write(f"Expected tree: {report['prepared_tree']}\n")
+            if args.show_diff:
+                sys.stdout.write(report.get("diff", ""))
+        return code
     if command in {"resolve", "unstage"}:
         operation = git_resolve if command == "resolve" else git_unstage
         code, report = operation(

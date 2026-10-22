@@ -68,3 +68,12 @@ refs, linked and missing worktree registrations, drift, packed refs, local
 remote-tracking proof, native ref-lock failures, interruption, explicit recreation,
 common-lock exclusion, and CLI JSON. Existing branch and worktree suites verify
 that attachment operations preserve their contracts under common-lock ordering.
+
+
+`test_git_replay.py` verifies real cherry-pick and revert predictions, text/binary,
+rename/delete/mode/Unicode changes, selected merge mainlines, ancestor admission,
+conflict identity, explicit resolution, complete staged continuation, confirmed
+abort, empty stops, drift, hooks, interruption at native publication and reset,
+foreign/dangling locks, linked worktrees, alternate-index rejection, unsupported
+Git capability, filter-free preview, and JSON. Existing resolve/merge/rebase tests
+retain their contracts under the shared native metadata classifier.

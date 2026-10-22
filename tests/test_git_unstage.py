@@ -405,3 +405,15 @@ release_transaction_lock(lock)
         stdout, stderr = process.communicate('\n', timeout=20)
         assert process.returncode == 0, stderr
     preview(repo, ['a.txt'])
+
+
+def test_unselected_intent_to_add_flags_survive_index_publication(repo):
+    (repo / 'intent').write_bytes(b'unstaged intention\n')
+    git(repo, 'add', '-N', 'intent')
+    (repo / 'a.txt').write_bytes(b'selected staging\n')
+    git(repo, 'add', 'a.txt')
+    before = git(repo, 'ls-files', '--debug', '--', 'intent')
+    execute(repo, ['a.txt'])
+    assert git(repo, 'ls-files', '--debug', '--', 'intent') == before
+    assert (repo / 'intent').read_bytes() == b'unstaged intention\n'
+    assert git(repo, 'diff', '--cached', '--name-only') == ''
