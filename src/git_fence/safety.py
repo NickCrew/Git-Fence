@@ -72,7 +72,7 @@ def _mutation_preflight(
     if unfinished and unfinished not in allowed_unfinished_operations:
         blockers.append(f"unfinished Git {unfinished}")
     code, output, error = run_git(
-        ["ls-files", "--unmerged"],
+        ["-c", "core.fsmonitor=false", "ls-files", "--unmerged"],
         repo_root,
         env=_READ_ONLY_GIT_ENV,
     )
@@ -86,7 +86,7 @@ def _mutation_preflight(
     dirty_paths: List[str] = []
     if require_clean:
         code, output, error = run_git(
-            ["status", "--porcelain", "--untracked-files=normal"],
+            ["-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=normal"],
             repo_root,
             env=_READ_ONLY_GIT_ENV,
         )

@@ -307,6 +307,26 @@ def main() -> int:
         ):
             raise RuntimeError("installed merge preview was not ready")
 
+        # Exercise the new index-only operation through the installed wheel.
+        (repo / "feature.txt").write_text("unstage smoke\n", encoding="utf-8")
+        _run(["git", "add", "--", "feature.txt"], cwd=repo)
+        index_path = Path(_run(["git", "rev-parse", "--path-format=absolute", "--git-path", "index"], cwd=repo))
+        index_before = index_path.read_bytes()
+        unstage = json.loads(_run(
+            [str(executable), "unstage", "--files", "feature.txt", "--dry-run", "--show-diff", "--json"],
+            env=environment, cwd=repo,
+        ))
+        if unstage.get("outcome") != "ready" or index_path.read_bytes() != index_before:
+            raise RuntimeError("installed unstage preview changed the index")
+        unstaged = json.loads(_run(
+            [str(executable), "unstage", "--files", "feature.txt", "--expect-state", unstage["expected_state"], "--json"],
+            env=environment, cwd=repo,
+        ))
+        if (unstaged.get("outcome") != "unstaged" or not unstaged.get("cleanup_complete")
+                or _run(["git", "diff", "--cached", "--name-only"], cwd=repo)
+                or (repo / "feature.txt").read_text(encoding="utf-8") != "unstage smoke\n"):
+            raise RuntimeError("installed unstage failed to preserve working content")
+
         # Exercise conflict staging from the installed wheel, outside the checkout.
         (repo / "feature.txt").write_text("main\n", encoding="utf-8")
         _run(["git", "add", "--", "feature.txt"], cwd=repo)

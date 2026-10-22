@@ -414,3 +414,19 @@ installation, even if cleanup needs attention. Inspect `cleanup_complete` after
 errors for leftover temporary files or a preserved link backup. Installation
 uses filesystem operations, without a Git transaction lock or recovery journal.
 An interruption can leave an incomplete copy or temporary file; inspect the reported destination before retrying.
+
+## Unstage reports
+
+`unstage` emits one `UnstageReport` JSON record at schema version 1. It includes
+`operation`, `action`, `outcome`, `intended_paths`, `starting_head`,
+`expected_state`, `old_index`, `prepared_index`, `new_index`, `entries`,
+`blockers`, `cleanup_complete`, `recovery_action`, `message`, and `exit_code`.
+Each entry describes its before/after stage entries and `becomes_untracked`.
+Content appears only with `--dry-run --show-diff`.
+
+Preview returns `ready`. Execution requires its `expected_state` and returns
+`unstaged` or `noop`. Rejection returns exit 1. Exit 2 means publication started
+or preparation cleanup failed and inspection is required. `publication_started`
+means replacement may have occurred; `unstaged` with exit 2 means publication
+occurred but verification or cleanup failed. Use the numeric exit code and
+blockers alongside outcome. Do not automatically retry an uncertain result.

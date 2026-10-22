@@ -44,6 +44,7 @@ from .rebase import (
     git_rebase_start,
 )
 from .resolve import git_resolve
+from .unstage import git_unstage
 from .results import OperationRecord
 from .run import resolve_repo_root
 from .self_test import self_test_report
@@ -81,6 +82,17 @@ _COMMON_ARGUMENT_HELP = {
 }
 
 _COMMAND_HELP = {
+    "unstage": (
+        "Reset explicit index entries to HEAD",
+        "Prepare an index-only correction for literal files. Requires a preview state "
+        "token; preserves working files and unrelated staged entries. Staged additions "
+        "become untracked. Unborn HEAD removes the selected entries.",
+        "git-fence unstage --files path/to/file --dry-run --json",
+        {
+            "files": "Explicit tracked or staged files; directories and submodules are rejected",
+            "expected_state": "Require the 64-character expected_state returned by preview",
+        },
+    ),
     "resolve": (
         "Mark explicit merge or rebase conflicts resolved",
         "Prepare current file contents or deletions in a copied index. Execution "
@@ -501,6 +513,13 @@ def build_parser() -> argparse.ArgumentParser:
     fetch.add_argument("--dry-run", action="store_true")
     fetch.add_argument("--json", action="store_true")
 
+    unstage = sub.add_parser("unstage", help="Reset explicit index entries to HEAD")
+    unstage.add_argument("--files", nargs="+", required=True)
+    unstage.add_argument("--expect-state", dest="expected_state")
+    unstage.add_argument("--dry-run", action="store_true")
+    unstage.add_argument("--show-diff", action="store_true")
+    unstage.add_argument("--json", action="store_true")
+
     resolve = sub.add_parser("resolve", help="Mark explicit conflict paths resolved")
     resolve.add_argument("--files", nargs="+", required=True)
     resolve.add_argument("--expect-state", dest="expected_state")
@@ -917,8 +936,9 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     command = args.command
     cwd = args.repo.resolve() if args.repo else Path.cwd()
-    if command == "resolve":
-        code, report = git_resolve(
+    if command in {"resolve", "unstage"}:
+        operation = git_resolve if command == "resolve" else git_unstage
+        code, report = operation(
             args.files, expected_state=args.expected_state, dry_run=args.dry_run,
             show_diff=args.show_diff, cwd=cwd,
         )

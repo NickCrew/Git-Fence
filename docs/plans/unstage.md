@@ -1,6 +1,8 @@
 # Implement explicit unstage
 
-Status: proposed. Independent of sequencing and restore. Follow the
+Status: implemented and locally verified with `mise run check` (603 tests,
+package smoke, generated documentation, and links). Independent of sequencing
+and restore. Follow the
 [shared contract](README.md).
 
 ## Outcome and scope

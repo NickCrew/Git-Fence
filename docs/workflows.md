@@ -359,3 +359,22 @@ Preview stale administrative records before pruning:
 git fence worktree prune --dry-run --verbose
 git fence worktree prune --verbose
 ```
+
+## Correct selected staging
+
+Use `unstage` to reset explicit index entries to HEAD while keeping working
+files, HEAD, and unrelated staging intact:
+
+```bash
+git-fence unstage --files path/to/file --dry-run --show-diff --json
+git-fence unstage --files path/to/file --expect-state <expected-state-token> --json
+```
+
+The optional diff describes the index correction. A staged addition becomes
+untracked; a staged deletion is restored to the index without recreating the
+working file. In an unborn repository, selected entries are removed from the
+index. A rename has two endpoints; list both to unstage both. An already correct
+selection returns `noop`. Paths are literal, including brackets in filenames.
+Directories, submodules, unmerged paths, active native operations, and sparse or
+hidden index entries are rejected. Linked worktrees and alternate indexes use
+their own active index.

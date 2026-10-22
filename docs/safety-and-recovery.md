@@ -150,3 +150,20 @@ leave locks or temporary indexes, so inspect their ownership before recovery.
 
 Merge and rebase are not journaled by git-fence. Git's native operation state is
 the recovery record until the operation finishes or is aborted.
+
+## Index-only correction
+
+`unstage` requires a preview token binding repository, active index bytes,
+HEAD/ref (including unborn HEAD), selected entries, prepared entries, index
+flags, and tracked/untracked working-file fingerprints. It prepares a complete
+index copy, verifies unselected entries and flags, then acquires Git's index
+lock and rechecks state before atomic replacement. Working files and refs are
+never intentionally written. Preview invokes no filters or commit hooks.
+
+There is no transaction journal for this single index publication. Before
+publication, failures leave the active index unchanged. Once replacement starts,
+interruption or unverifiable results return exit 2. Incomplete preparation
+cleanup also returns exit 2. Inspect status and index entries before preparing
+again; do not restore an old index over newer staging. Foreign index locks are
+never removed. Raw Git and editors do not honor the Git Fence lock. Rechecks
+detect observable drift but cannot exclude writes after the final check.

@@ -43,6 +43,10 @@
           "name": "fetch"
         },
         {
+          "help": "Prepare an index-only correction for literal files. Requires a preview state token; preserves working files and unrelated staged entries. Staged additions become untracked. Unborn HEAD removes the selected entries.",
+          "name": "unstage"
+        },
+        {
           "help": "Prepare current file contents or deletions in a copied index. Execution requires the preview state token and preserves unrelated index entries. The command does not commit or continue the native operation.",
           "name": "resolve"
         },
@@ -1294,6 +1298,61 @@
           "nargs": "?"
         }
       ]
+    },
+    "unstage": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--files"
+          ],
+          "kind": "path",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--expect-state"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--show-diff"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
     },
     "worktree": {
       "children": [

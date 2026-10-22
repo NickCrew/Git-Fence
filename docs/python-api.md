@@ -1127,3 +1127,30 @@ Runs Git while holding the shared transaction lock and returns
 `(return_code, stdout, stderr)`. A failed safety guard is returned in `stderr`. This
 primitive does not add command-specific validation, so prefer a high-level operation
 when one exists.
+
+### `UnstageReport`
+
+<!-- api:UnstageReport -->
+
+A schema-version-1 `TypedDict` describing state-bound index correction. Includes
+before/after entries, index fingerprints, expected state, blockers, cleanup,
+recovery guidance, and opt-in diff content. See
+[Unstage reports](automation.md#unstage-reports).
+
+### `git_unstage`
+
+<!-- api:git_unstage -->
+
+```python
+git_unstage(
+    files: list[str], *, expected_state: str | None = None,
+    dry_run: bool = False, show_diff: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, UnstageReport]
+```
+
+Previews or resets explicit literal index entries to HEAD while preserving
+working files, refs, and unrelated staging. An unborn HEAD removes selected
+entries. Execution requires the preview token. Returns `ready`, `unstaged`,
+`noop`, or failure with inspection guidance. Exit 2 requires inspection rather
+than automatic rollback or retry.

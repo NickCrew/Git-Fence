@@ -46,6 +46,29 @@ class ResolveReport(TypedDict, total=False):
     diff: str
 
 
+class UnstageReport(TypedDict, total=False):
+    """Versioned state-bound index correction report."""
+
+    schema_version: int
+    operation: str
+    action: str
+    outcome: str
+    repository_root: str
+    starting_head: str
+    intended_paths: List[str]
+    expected_state: str
+    old_index: str
+    prepared_index: str
+    new_index: str
+    entries: List[Dict[str, Any]]
+    blockers: List[str]
+    cleanup_complete: bool
+    recovery_action: str
+    message: str
+    exit_code: int
+    diff: str
+
+
 class MutationPreflightState(TypedDict):
     """Structured result returned by :func:`mutation_preflight`."""
 

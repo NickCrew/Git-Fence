@@ -54,3 +54,10 @@ Registry tests isolate all credential variables. Upload helpers require the
 read-write identity pair; published-package verification requires the read-only
 pair and keeps raw registry credentials out of installer subprocesses. The
 release preflight refuses either missing pair before release creation.
+
+`test_git_unstage.py` covers literal index corrections, modifications, additions,
+deletions, partial staging, binary and non-ASCII paths, modes, absent working
+files, unborn HEAD, no-op selection, one rename endpoint, unrelated staging,
+state drift, native conflicts, foreign locks, publication signals, copy/cleanup
+failures, linked worktrees, alternate indexes, and CLI JSON. Installed-package
+smoke exercises preview and pinned execution from the wheel.

@@ -36,6 +36,7 @@ from .rebase import (
     git_rebase_start,
 )
 from .resolve import git_resolve
+from .unstage import git_unstage
 from .results import (
     GitCommandResult,
     HunkInventory,
@@ -51,6 +52,7 @@ from .results import (
     RepositoryStatus,
     RebasePreview,
     ResolveReport,
+    UnstageReport,
     StashEntry,
     TransactionPreview,
     WorktreeRecord,
@@ -121,6 +123,7 @@ __all__ = [
     "RepositoryStatus",
     "RebasePreview",
     "ResolveReport",
+    "UnstageReport",
     "TransactionPreview",
     "StashEntry",
     "WorktreeRecord",
@@ -147,6 +150,7 @@ __all__ = [
     "git_merge_continue_report",
     "git_merge_abort",
     "git_resolve",
+    "git_unstage",
     "git_sync",
     "git_rebase_preview",
     "git_rebase_start",
