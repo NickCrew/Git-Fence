@@ -67,7 +67,7 @@
           "name": "stash"
         },
         {
-          "help": "Create or safely switch local branches.",
+          "help": "Create, switch, or conditionally delete local branches.",
           "name": "branch"
         },
         {
@@ -116,6 +116,10 @@
           "name": "create"
         },
         {
+          "help": "Require ancestry in an explicit integration target and a preview state token. Reject protected branches and branches attached to any registered worktree. Preserve branch configuration and report the old tip for deliberate recreation.",
+          "name": "delete"
+        },
+        {
           "help": "Switch to an existing branch only from a clean working tree.",
           "name": "switch"
         }
@@ -152,6 +156,68 @@
           "kind": "free-text",
           "repeatable": false,
           "takes_value": true
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "name",
+          "nargs": null
+        }
+      ]
+    },
+    "branch delete": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--merged-into"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--expect-state"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--confirm"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
         },
         {
           "flags": [

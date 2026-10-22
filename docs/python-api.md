@@ -978,11 +978,13 @@ run_git(
     cwd: Path | None = None,
     *,
     env: Mapping[str, str] | None = None,
+    input_text: str | None = None,
 ) -> tuple[int, str, str]
 ```
 
 Runs `git` with an argument list and returns `(return_code, stdout, stderr)`. The
-optional environment mapping overlays the current environment. The helper starts a
+optional environment mapping overlays the current environment. `input_text` supplies
+text to the Git process through standard input without invoking a shell. The helper starts a
 separate process group and terminates it if Python execution is interrupted. It
 does not apply mutation locks or policy checks by itself.
 
@@ -1154,3 +1156,29 @@ working files, refs, and unrelated staging. An unborn HEAD removes selected
 entries. Execution requires the preview token. Returns `ready`, `unstaged`,
 `noop`, or failure with inspection guidance. Exit 2 requires inspection rather
 than automatic rollback or retry.
+
+
+### `BranchDeleteReport`
+
+<!-- api:BranchDeleteReport -->
+
+A schema-version-1 `TypedDict` for conditional local-ref deletion, including the
+old tip, integration target, worktree inventory, state token, cleanup status,
+blockers, and deliberate recreation command intent. See
+[Branch deletion reports](automation.md#branch-deletion-reports).
+
+### `git_branch_delete`
+
+<!-- api:git_branch_delete -->
+
+```python
+git_branch_delete(
+    name: str, *, merged_into: str, expected_state: str | None = None,
+    confirm: bool = False, dry_run: bool = False, cwd: Path | None = None,
+) -> tuple[int, BranchDeleteReport]
+```
+
+Deletes one local branch only when its previewed tip is contained in the explicit
+integration target and is not checked out in any registered worktree. Execution
+requires the preview token and confirmation. Preserves branch configuration and
+unrelated dirty files. Exit 2 requires inspection, with no automatic recreation.

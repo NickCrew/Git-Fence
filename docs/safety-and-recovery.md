@@ -167,3 +167,32 @@ cleanup also returns exit 2. Inspect status and index entries before preparing
 again; do not restore an old index over newer staging. Foreign index locks are
 never removed. Raw Git and editors do not honor the Git Fence lock. Rechecks
 detect observable drift but cannot exclude writes after the final check.
+
+
+## Branch deletion and attachment coordination
+
+`branch delete` binds the local branch tip, integration target identity and OID,
+HEAD/ref, active-index fingerprint, protection configuration, branch configuration,
+and complete registered worktree inventory. Under the common-directory lock and
+then the active-index lock, it revalidates those observations. A native
+`update-ref` transaction verifies the integration ref when applicable and deletes
+the branch with its expected old OID. It verifies branch absence and unchanged
+HEAD, index, configuration, target, and worktree inventory afterward.
+
+The additional coordination lock is `branches.git-fence.lock` in the common Git
+directory. Current `branch create`, `branch switch`, and `worktree add` acquire
+it before any active-index lock, including when called from a linked worktree.
+The existing active-index lock and journal protocols are unchanged. Ownership
+metadata and release use the existing exclusive, ownership-checked lock mechanism.
+A stale common lock fails closed. Inspect its hostname, PID, process identity,
+and unchanged file identity before deliberate removal; never remove a live,
+foreign, changed, or unprovably stale lock. Existing active-index lock recovery
+commands do not silently remove this separate coordination lock.
+
+Raw Git and older clients do not participate. Worktree inventory is rechecked
+immediately before and after deletion, but an external checkout in the final
+window cannot be excluded portably. Conditional ref deletion does not protect
+against worktree attachment. Detected post-deletion drift, interruption, or an
+unverifiable result returns exit 2. Preserve the recorded old tip and inspect
+actual refs and worktrees. Do not recreate automatically: another process may
+have reused the name. No Git Fence recovery journal is written for ref deletion.

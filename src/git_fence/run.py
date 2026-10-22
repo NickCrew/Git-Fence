@@ -23,6 +23,7 @@ def run_git(
     cwd: Optional[Path] = None,
     *,
     env: Optional[Mapping[str, str]] = None,
+    input_text: Optional[str] = None,
 ) -> GitCommandResult:
     """Run a git command and return ``(returncode, stdout, stderr)``.
 
@@ -30,7 +31,8 @@ def run_git(
 
     *env* is an optional overlay merged onto the current process
     environment.  When omitted, the subprocess inherits the process
-    environment unchanged (the historical default).
+    environment unchanged (the historical default). ``input_text`` supplies text
+    on standard input without invoking a shell.
     """
     target = cwd or Path.cwd()
     run_env: Optional[Dict[str, str]]
@@ -50,6 +52,7 @@ def run_git(
         process = subprocess.Popen(
             ["git", *args],
             cwd=str(target),
+            stdin=subprocess.PIPE if input_text is not None else None,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
@@ -58,7 +61,7 @@ def run_git(
             **popen_options,
         )
         try:
-            stdout, stderr = process.communicate()
+            stdout, stderr = process.communicate(input_text)
         except BaseException:
             if os.name == "nt":
                 subprocess.call(

@@ -1,6 +1,7 @@
 # Implement guarded local branch deletion
 
-Status: proposed. Independent of the other commands. Follow the
+Status: implemented and locally verified with `mise run check` (633 tests,
+package smoke, generated documentation, and links). Independent of the other commands. Follow the
 [shared contract](README.md).
 
 ## Outcome and scope

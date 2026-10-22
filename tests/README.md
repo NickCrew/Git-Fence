@@ -61,3 +61,10 @@ files, unborn HEAD, no-op selection, one rename endpoint, unrelated staging,
 state drift, native conflicts, foreign locks, publication signals, copy/cleanup
 failures, linked worktrees, alternate indexes, and CLI JSON. Installed-package
 smoke exercises preview and pinned execution from the wheel.
+
+
+`test_git_branch_delete.py` covers local integration proof, protected/symbolic/current
+refs, linked and missing worktree registrations, drift, packed refs, local
+remote-tracking proof, native ref-lock failures, interruption, explicit recreation,
+common-lock exclusion, and CLI JSON. Existing branch and worktree suites verify
+that attachment operations preserve their contracts under common-lock ordering.

@@ -430,3 +430,21 @@ or preparation cleanup failed and inspection is required. `publication_started`
 means replacement may have occurred; `unstaged` with exit 2 means publication
 occurred but verification or cleanup failed. Use the numeric exit code and
 blockers alongside outcome. Do not automatically retry an uncertain result.
+
+
+## Branch deletion reports
+
+`branch delete` returns one schema-version-1 `BranchDeleteReport`. It includes
+`operation` (`branch.delete`), `action`, `outcome`, `branch_ref`, `old_tip`, `new_tip`,
+`target_ref`, `target_oid`, `starting_head`, `ending_head`, `expected_state`,
+`worktrees`, `ancestry_verified`, `local_observation_only`,
+`configuration_preserved`, `cleanup_complete`, `blockers`, `recovery_command`,
+`message`, and `exit_code`.
+
+`new_tip` is null until inspected and an empty string for verified absence.
+A ready preview returns `ready`; verified deletion returns `deleted`. Rejection
+before mutation or a verified unchanged native failure returns exit 1. A result
+requiring inspection after execution starts returns exit 2 with `deleted` or
+`attention_required`. Do not equate a local remote-tracking target with current
+server state. Recovery command fields are intent for a new guarded preview,
+never an instruction to overwrite a reused branch name.

@@ -1,7 +1,7 @@
 # Guarded mutation implementation plans
 
-Status: implementation in progress. Unstage is implemented locally; the other
-commands remain proposed. These plans cover the five requested workflow gaps. They do not authorize implementation,
+Status: implementation in progress. Unstage and branch deletion are implemented locally;
+the sequencing and restore commands remain proposed. These plans cover the five requested workflow gaps. They do not authorize implementation,
 pushing, or release. Current behavior is documented in the
 [command reference](../command-reference.md).
 

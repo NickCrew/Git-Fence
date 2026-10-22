@@ -378,3 +378,26 @@ selection returns `noop`. Paths are literal, including brackets in filenames.
 Directories, submodules, unmerged paths, active native operations, and sparse or
 hidden index entries are rejected. Linked worktrees and alternate indexes use
 their own active index.
+
+
+## Delete an integrated local branch
+
+Choose an integration target explicitly and inspect the local proof:
+
+```bash
+git-fence branch delete topic --merged-into main --dry-run --json
+git-fence branch delete topic --merged-into main --expect-state <expected-state-token> --confirm --json
+```
+
+Deletion requires the exact branch tip to be an ancestor of the target commit.
+Protected branches, symbolic branch refs, the current branch, and branches checked
+out in any registered worktree are rejected. Locked and missing worktree
+registrations are included in the inspection. No force, remote deletion, bulk
+selection, implicit fetch, or configuration cleanup is performed. A remote-tracking
+target proves only the locally observed ref, with no claim about the server.
+
+Branch-specific configuration remains. Git removes the ref and its reflog using
+its native ref transaction. The report records the old tip and a guarded branch
+creation command for deliberate recreation while the object remains available.
+This record does not retain unreachable objects against future garbage collection.
+A recreated name must never be overwritten during recovery.

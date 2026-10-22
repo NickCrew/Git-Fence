@@ -459,10 +459,10 @@ git fence stash drop 0 --confirm
 
 <!-- cli:branch -->
 
-Create or safely switch local branches.
+Create, switch, or conditionally delete local branches.
 
 ```text
-git fence branch [-h] {create,switch} ...
+git fence branch [-h] {create,delete,switch} ...
 ```
 
 ```bash
@@ -488,6 +488,29 @@ git fence branch create [-h] [--from FROM_REF] [--dry-run] [--json] name
 
 ```bash
 git fence branch create feature/example --from main
+```
+
+### `git fence branch delete`
+
+<!-- cli:branch delete -->
+
+Require ancestry in an explicit integration target and a preview state token. Reject protected branches and branches attached to any registered worktree. Preserve branch configuration and report the old tip for deliberate recreation.
+
+```text
+git fence branch delete [-h] --merged-into MERGED_INTO [--expect-state EXPECTED_STATE] [--confirm] [--dry-run] [--json] name
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `name` | One local branch name, with no force or bulk selection |
+| `--merged-into MERGED_INTO` | Explicit integration ref or commit; only local observation is verified |
+| `--expect-state EXPECTED_STATE` | Require the 64-character expected_state from preview |
+| `--confirm` | Confirm an operation that can discard or recover state |
+| `--dry-run` | Validate and preview without performing the mutation |
+| `--json` | Emit a versioned JSON record |
+
+```bash
+git-fence branch delete topic --merged-into main --dry-run --json
 ```
 
 ### `git fence branch switch`

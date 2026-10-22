@@ -24,8 +24,9 @@ _git_fence_children() {
     'stash apply') printf '%s' '' ;;
     'stash list') printf '%s' '' ;;
     'stash drop') printf '%s' '' ;;
-    'branch') printf '%s' 'create switch' ;;
+    'branch') printf '%s' 'create delete switch' ;;
     'branch create') printf '%s' '' ;;
+    'branch delete') printf '%s' '' ;;
     'branch switch') printf '%s' '' ;;
     'worktree') printf '%s' 'list add remove prune dir' ;;
     'worktree list') printf '%s' '' ;;
@@ -66,6 +67,7 @@ _git_fence_options() {
     'stash drop') printf '%s' '-h --help --confirm --dry-run --json' ;;
     'branch') printf '%s' '-h --help' ;;
     'branch create') printf '%s' '-h --help --from --dry-run --json' ;;
+    'branch delete') printf '%s' '-h --help --merged-into --expect-state --confirm --dry-run --json' ;;
     'branch switch') printf '%s' '-h --help --dry-run --json' ;;
     'worktree') printf '%s' '-h --help' ;;
     'worktree list') printf '%s' '-h --help --json' ;;
@@ -106,6 +108,7 @@ _git_fence_value_options() {
     'stash drop') printf '%s' '' ;;
     'branch') printf '%s' '' ;;
     'branch create') printf '%s' '--from' ;;
+    'branch delete') printf '%s' '--merged-into --expect-state' ;;
     'branch switch') printf '%s' '' ;;
     'worktree') printf '%s' '' ;;
     'worktree list') printf '%s' '' ;;
@@ -154,6 +157,7 @@ _git-fence() {
       'stash:list') context='stash list' ;;
       'stash:drop') context='stash drop' ;;
       'branch:create') context='branch create' ;;
+      'branch:delete') context='branch delete' ;;
       'branch:switch') context='branch switch' ;;
       'worktree:list') context='worktree list' ;;
       'worktree:add') context='worktree add' ;;

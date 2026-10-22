@@ -6,7 +6,7 @@ implementation details.
 
 from __future__ import annotations
 
-from .branch import git_branch_create, git_branch_switch
+from .branch import git_branch_create, git_branch_switch, git_branch_delete
 from .commit import git_commit
 from .diagnostics import (
     break_transaction_lock,
@@ -53,6 +53,7 @@ from .results import (
     RebasePreview,
     ResolveReport,
     UnstageReport,
+    BranchDeleteReport,
     StashEntry,
     TransactionPreview,
     WorktreeRecord,
@@ -124,6 +125,7 @@ __all__ = [
     "RebasePreview",
     "ResolveReport",
     "UnstageReport",
+    "BranchDeleteReport",
     "TransactionPreview",
     "StashEntry",
     "WorktreeRecord",
@@ -164,6 +166,7 @@ __all__ = [
     "git_stash_drop",
     # branch
     "git_branch_create",
+    "git_branch_delete",
     "git_branch_switch",
     # worktree
     "WorktreeInfo",

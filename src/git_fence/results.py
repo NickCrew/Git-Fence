@@ -69,6 +69,33 @@ class UnstageReport(TypedDict, total=False):
     diff: str
 
 
+class BranchDeleteReport(TypedDict, total=False):
+    """Versioned conditional local-ref deletion report."""
+
+    schema_version: int
+    operation: str
+    action: str
+    repository_root: str
+    outcome: str
+    branch_ref: str
+    old_tip: str
+    new_tip: Optional[str]
+    target_ref: str
+    target_oid: str
+    starting_head: str
+    ending_head: str
+    expected_state: str
+    worktrees: List[Dict[str, str]]
+    ancestry_verified: bool
+    local_observation_only: bool
+    configuration_preserved: bool
+    cleanup_complete: bool
+    blockers: List[str]
+    recovery_command: List[str]
+    message: str
+    exit_code: int
+
+
 class MutationPreflightState(TypedDict):
     """Structured result returned by :func:`mutation_preflight`."""
 

@@ -371,6 +371,23 @@ def main() -> int:
                 != [starting_head, target_head]):
             raise RuntimeError("installed resolution changed merge content or parents")
 
+        # Verify conditional local branch deletion from the installed wheel.
+        _run(["git", "branch", "delete-smoke"], cwd=repo)
+        deletion = json.loads(_run(
+            [str(executable), "branch", "delete", "delete-smoke", "--merged-into", "HEAD", "--dry-run", "--json"],
+            env=environment, cwd=repo,
+        ))
+        if deletion.get("outcome") != "ready" or not deletion.get("ancestry_verified"):
+            raise RuntimeError("installed branch deletion preview was not ready")
+        deleted = json.loads(_run(
+            [str(executable), "branch", "delete", "delete-smoke", "--merged-into", "HEAD",
+             "--expect-state", deletion["expected_state"], "--confirm", "--json"],
+            env=environment, cwd=repo,
+        ))
+        remaining = subprocess.run(["git", "show-ref", "--verify", "--quiet", "refs/heads/delete-smoke"], cwd=repo)
+        if deleted.get("outcome") != "deleted" or not deleted.get("cleanup_complete") or remaining.returncode != 1:
+            raise RuntimeError("installed conditional branch deletion failed verification")
+
         # Run the preserving fast-forward from the installed distribution.
         _run(["git", "switch", "-qc", "preserve-target"], cwd=repo)
         (repo / "next.txt").write_text("next\n", encoding="utf-8")

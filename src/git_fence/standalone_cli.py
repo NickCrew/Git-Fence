@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .branch import git_branch_create, git_branch_switch
+from .branch import git_branch_create, git_branch_switch, git_branch_delete
 from .commit import _git_commit_result, _validate_inputs, _verify_files_exist
 from .completion import completion_script
 from .diagnostics import (
@@ -301,9 +301,21 @@ _COMMAND_HELP = {
     ),
     "branch": (
         "Safe branch operations",
-        "Create or safely switch local branches.",
+        "Create, switch, or conditionally delete local branches.",
         "git fence branch create feature/example --from main",
         {},
+    ),
+    "branch delete": (
+        "Delete one integrated local branch conditionally",
+        "Require ancestry in an explicit integration target and a preview state token. "
+        "Reject protected branches and branches attached to any registered worktree. "
+        "Preserve branch configuration and report the old tip for deliberate recreation.",
+        "git-fence branch delete topic --merged-into main --dry-run --json",
+        {
+            "name": "One local branch name, with no force or bulk selection",
+            "merged_into": "Explicit integration ref or commit; only local observation is verified",
+            "expected_state": "Require the 64-character expected_state from preview",
+        },
     ),
     "branch create": (
         "Create a local branch",
@@ -590,6 +602,13 @@ def build_parser() -> argparse.ArgumentParser:
     branch_create.add_argument("--from", dest="from_ref")
     branch_create.add_argument("--dry-run", action="store_true")
     branch_create.add_argument("--json", action="store_true")
+    branch_delete = branch_sub.add_parser("delete")
+    branch_delete.add_argument("name")
+    branch_delete.add_argument("--merged-into", required=True)
+    branch_delete.add_argument("--expect-state", dest="expected_state")
+    branch_delete.add_argument("--confirm", action="store_true")
+    branch_delete.add_argument("--dry-run", action="store_true")
+    branch_delete.add_argument("--json", action="store_true")
     branch_switch = branch_sub.add_parser("switch")
     branch_switch.add_argument("name")
     branch_switch.add_argument("--dry-run", action="store_true")
@@ -1533,6 +1552,17 @@ def main(argv: Optional[List[str]] = None) -> int:
             dry_run=args.dry_run,
         )
     if command == "branch":
+        if args.branch_command == "delete":
+            code, report = git_branch_delete(
+                args.name, merged_into=args.merged_into, expected_state=args.expected_state,
+                confirm=args.confirm, dry_run=args.dry_run, cwd=cwd,
+            )
+            if args.json:
+                return _emit_json(code, report)
+            _emit(code, report["message"])
+            if code == 0 and args.dry_run:
+                sys.stdout.write(f"Expected state: {report['expected_state']}\n")
+            return code
         if args.branch_command == "create":
             result = git_branch_create(
                 args.name,
