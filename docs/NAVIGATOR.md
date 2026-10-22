@@ -24,6 +24,7 @@ operational and development contracts.
 | Understand the isolated index, publication, and journal | [Architecture](architecture.md) |
 | Run local checks, understand release verification, or use Stagehand for persistent checks | [Developer workflows](developer-workflows.md) |
 | Add or change a command | [Extending the CLI](extending-the-cli.md) |
+| Implement the five proposed guarded mutations | [Mutation implementation plans](plans/README.md) |
 | See planned enhancements and their order | [Roadmap](roadmap.md) |
 
 Return to the [repository README](../README.md) for the product overview,

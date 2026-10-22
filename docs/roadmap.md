@@ -9,6 +9,13 @@ This roadmap is ordered. Each item must preserve the current safety boundaries:
 explicit intent, fail-closed validation, native Git recovery, stable JSON, and no
 third-party runtime dependencies.
 
+## Proposed mutation coverage
+
+Implementation plans are available for [cherry-pick, revert, scoped restore,
+unstage, and branch deletion](plans/README.md). These are proposed contracts,
+not implemented or released commands. The plans define scope, state binding,
+recovery, code changes, and acceptance tests for each operation.
+
 ## 1. Qualify installation on target environments
 
 Status: complete for the current launch environments.
