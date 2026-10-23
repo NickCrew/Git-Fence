@@ -1,7 +1,9 @@
 # Implement scoped working-file restore
 
-Status: proposed. Follow the [shared contract](README.md). This command needs a
-new recovery operation before it can safely discard uncommitted content.
+Status: implemented and locally verified with `mise run check` (751 tests,
+installed-package smoke, generated docs/completions, links, and whitespace).
+Follow the [shared contract](README.md). The new schema-3 restore recovery operation is
+separate from commit/patch recovery and uses the existing journal path.
 
 ## Outcome and scope
 
@@ -80,3 +82,13 @@ that isolation would block this implementation until a stronger mechanism exists
 - Real concurrent operations serialize through the lock; linked worktree and
   alternate-index backup locations remain isolated. Windows replacement failures
   preserve original content or an inspectable backup without false success.
+
+## Local qualification
+
+The macOS check exercised real file/directory fsync and rename, child-process
+crash recovery, and the installed wheel. The schema-2 reader from commit
+`178ac99` rejected the schema-3 restore variant as unsupported before interpreting
+its fields. Python 3.9 syntax was checked locally; native Python 3.9, Linux, and
+Windows execution remains covered by the configured CI matrix rather than this
+local verification. Windows-style replacement permission errors were injected
+and retained the original content and recoverable backup.

@@ -244,14 +244,20 @@ def _update_transaction_journal(
 
 def load_transaction_journal(
     path: Path,
-) -> Tuple[Optional[TransactionJournal], Optional[str]]:
+) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
     """Load and validate a transaction recovery journal."""
+    if path.is_symlink():
+        return None, "Transaction recovery journal is a symlink; preserve it for inspection"
     try:
         raw: Any = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, json.JSONDecodeError) as exc:
         return None, f"Transaction recovery journal is unreadable: {exc}"
     if not isinstance(raw, dict):
         return None, "Transaction recovery journal must contain an object"
+
+    if raw.get("schema_version") == 3 and raw.get("operation") == "restore":
+        from .restore import validate_restore_journal
+        return validate_restore_journal(raw)
 
     string_fields = (
         "transaction_id",
@@ -2191,13 +2197,16 @@ def recover_transaction(
     repo_root: Path,
     *,
     confirm: bool = False,
+    action: Optional[str] = None,
+    expected_state: Optional[str] = None,
+    dry_run: bool = False,
 ) -> Tuple[int, str]:
     """Finish or clear one durable transaction journal without guessing."""
     active_index, index_err = resolve_active_index(repo_root)
     if index_err or active_index is None:
         return 1, index_err or "Failed to resolve git index"
     journal_path = transaction_journal_path(active_index)
-    if not journal_path.exists():
+    if not journal_path.exists() and not journal_path.is_symlink():
         return 0, "No transaction recovery journal is present"
     journal, journal_err = load_transaction_journal(journal_path)
     if journal_err or journal is None:
@@ -2206,6 +2215,15 @@ def recover_transaction(
         return 2, "Transaction recovery journal belongs to another repository"
     if not _same_resolved_path(journal["active_index"], active_index):
         return 2, "Transaction recovery journal belongs to another active index"
+    if journal.get("operation") == "restore":
+        if action is None:
+            return 2, "Restore recovery requires an explicit finish or rollback preview and state token"
+        from .restore import git_restore_recover
+        code, report = git_restore_recover(action=action or "", expected_state=expected_state,
+                                          confirm=confirm, dry_run=dry_run, cwd=repo_root)
+        return code, report["message"]
+    if action is not None or expected_state is not None or dry_run:
+        return 1, "Recovery action, state, and preview flags apply only to restore journals"
     if not confirm:
         return 2, (
             f"Recovery confirmation required for transaction "

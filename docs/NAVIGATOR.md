@@ -11,6 +11,7 @@ operational and development contracts.
 | Install an agent skill for Claude or Codex | [Agent skill](agent-skill.md) |
 | Install, upgrade, troubleshoot, enable completion, and make a first commit | [Getting started](getting-started.md) |
 | Follow a complete commit, patch, push, rebase, stash, branch, or worktree procedure | [Workflows](workflows.md) |
+| Restore one working file with a durable backup | [Restore workflow](workflows.md#restore-one-working-file) |
 | Correct selected staging while preserving working files | [Unstage workflow](workflows.md#correct-selected-staging) |
 | Remove an integrated local branch | [Branch deletion workflow](workflows.md#delete-an-integrated-local-branch) |
 | Replay one commit or undo an ancestor commit | [Replay workflow](workflows.md#replay-one-commit) and [Revert workflow](workflows.md#undo-one-ancestor-commit) |

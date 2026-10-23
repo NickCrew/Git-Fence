@@ -77,3 +77,14 @@ abort, empty stops, drift, hooks, interruption at native publication and reset,
 foreign/dangling locks, linked worktrees, alternate-index rejection, unsupported
 Git capability, filter-free preview, and JSON. Existing resolve/merge/rebase tests
 retain their contracts under the shared native metadata classifier.
+
+
+`test_git_restore.py` verifies index/commit checkout, deletion, binary/mode/CRLF
+conversion, source attributes, missing directories, literal Unicode names, state
+drift, unsafe inputs, filter rejection, backup/journal/replacement/verification/
+cleanup failures, explicit finish and rollback, corrupted/foreign journals,
+intervening edits, repeated recovery, a real process crash with a dead lock,
+concurrent lock ownership, linked worktrees, alternate indexes, and CLI/diagnostics
+variants. Replacement permission failure tests exercise the Windows-style error
+path; platform CI qualifies native behavior. Package smoke restores a file and
+recovers an interrupted restore using the installed wheel.

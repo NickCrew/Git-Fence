@@ -10,7 +10,7 @@ The executable name may be written as either `git fence` or `git-fence`.
 <!-- cli:global -->
 
 ```text
-git fence [-h] [-C REPO] [--version] {skill,doctor,self-test,completion,status,hunks,commit,patch,push,fetch,cherry-pick,revert,unstage,resolve,merge,sync,rebase,stash,branch,worktree,lock} ...
+git fence [-h] [-C REPO] [--version] {skill,doctor,self-test,completion,status,hunks,commit,patch,push,fetch,restore,cherry-pick,revert,unstage,resolve,merge,sync,rebase,stash,branch,worktree,lock} ...
 ```
 
 | Argument or option | Meaning |
@@ -242,6 +242,31 @@ git fence fetch [-h] [--prune] [--dry-run] [--json] [remote] [refspec]
 
 ```bash
 git fence fetch origin --prune
+```
+
+## `git fence restore`
+
+<!-- cli:restore -->
+
+Prepare one literal tracked file from the active index or an explicit commit. Require a state token and confirmation, preserve HEAD and index, and retain a versioned recovery journal after uncertain replacement.
+
+```text
+git fence restore [-h] --worktree --files FILES [FILES ...] [--source SOURCE] [--expect-state EXPECTED_STATE] [--confirm] [--dry-run] [--show-diff] [--json]
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `--worktree` | Replace only the working file; the index is preserved |
+| `--files FILES` | Exactly one literal tracked file; directories, symlinks, and submodules reject |
+| `--source SOURCE` | Explicit source commit; defaults to the pinned stage-zero index entry |
+| `--expect-state EXPECTED_STATE` | Require the 64-character expected_state returned by preview |
+| `--confirm` | Confirm an operation that can discard or recover state |
+| `--dry-run` | Validate and preview without performing the mutation |
+| `--show-diff` | Emit the exact prepared diff; requires --dry-run and may expose secrets |
+| `--json` | Emit a versioned JSON record |
+
+```bash
+git-fence restore --worktree --files path/to/file --dry-run --json
 ```
 
 ## `git fence cherry-pick`
@@ -763,17 +788,19 @@ git fence lock break --dry-run
 Verify and reconcile a durable transaction journal after interruption. Recovery validates repository, index, HEAD, and prepared state before mutation.
 
 ```text
-git fence lock recover [-h] [--confirm] [--dry-run] [--json]
+git fence lock recover [-h] [--action {finish,rollback}] [--expect-state EXPECTED_STATE] [--confirm] [--dry-run] [--json]
 ```
 
 | Argument or option | Meaning |
 | --- | --- |
+| `--action ACTION` | Explicit finish or rollback for a restore journal |
+| `--expect-state EXPECTED_STATE` | Require the matching restore recovery preview token |
 | `--confirm` | Confirm an operation that can discard or recover state |
 | `--dry-run` | Validate and preview without performing the mutation |
 | `--json` | Emit a versioned JSON record |
 
 ```bash
-git fence lock recover --dry-run --json
+git fence lock recover --action rollback --dry-run --json
 ```
 
 ## Exit codes

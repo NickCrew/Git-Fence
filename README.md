@@ -43,12 +43,14 @@ Git Fence turns those ambient assumptions into explicit checks:
 | Interruption | Commit and patch maintain a durable recovery journal around publication. | A later process can inspect and verify recovery rather than deleting artifacts blindly. |
 | Machine parsing | Automation-facing commands emit versioned JSON with outcomes, blockers, and cleanup state. | Agents can branch on structured evidence instead of scraping prose. |
 
-Git Fence uses two safety models:
+Git Fence applies different safety boundaries by operation:
 
 - `commit` and `patch` are isolated-index transactions with durable recovery.
-- Push, fetch, sync, merge, rebase, stash, branch, and worktree commands run
-  native Git behind a shared preflight and transaction lock. Native conflict
-  state remains the recovery path for merge and rebase.
+- `restore` keeps a durable backup and a distinct working-file recovery journal.
+- `resolve` and `unstage` publish a copied index atomically without a journal.
+- Push, fetch, sync, merge, rebase, cherry-pick, revert, stash, branch, and worktree
+  commands run native Git behind shared preflight and locks. Native conflict state
+  remains the recovery path for merge, rebase, cherry-pick, and revert.
 
 ### Guarded mutation flow
 
@@ -188,6 +190,10 @@ separate worktree for each agent. Each layer solves a different problem.
 | Fetch without integrating | `git-fence fetch` |
 | Merge or rebase deliberately | `git-fence merge` or `git-fence rebase` |
 | Stage explicit conflict resolutions | `git-fence resolve` |
+| Replay one commit or undo an ancestor | `git-fence cherry-pick` or `git-fence revert` |
+| Correct selected staging | `git-fence unstage --files` |
+| Restore one working file with a backup | `git-fence restore --worktree --files` |
+| Delete an integrated local branch | `git-fence branch delete --merged-into` |
 | Publish a branch | `git-fence push` |
 | Create isolated agent checkouts | `git-fence worktree` |
 | Inspect installation and transaction state | `git-fence doctor`, `git-fence self-test`, and `git-fence status` |

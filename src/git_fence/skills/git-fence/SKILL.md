@@ -56,13 +56,13 @@ published commit with incomplete cleanup still needs recovery.
 
 ## Other mutations and recovery
 
-After editing merge or rebase conflicts, preview explicit unmerged files with
+After editing merge, rebase, or validated single-commit cherry-pick/revert conflicts, preview explicit unmerged files with
 `git-fence resolve --files path/to/file --dry-run --show-diff --json`. Inspect the
 diff, then execute with the same files and `--expect-state <expected_state>` from
 that preview. A stale token requires a fresh preview. Resolve stages chosen
 contents or deletions; it does not validate the resolution, commit, or continue.
 Verify `outcome`, `cleanup_complete`, and remaining conflicts before using
-merge or rebase continuation.
+the appropriate operation continuation.
 
 Use `commit` and `patch` for ordinary commits. To finish an existing merge,
 preview the complete staged index and its expected parents:
@@ -79,6 +79,24 @@ tree, HEAD/ref, active index, or merge metadata requires a fresh preview. Hooks
 run only during execution. Exit 2 means native execution began and verification
 could not prove the result: inspect status and reflog before retrying, with no
 automatic rollback. Rebase continuation remains `git-fence rebase --continue`.
+
+For single-commit `cherry-pick` or `revert`, preview the exact source and pass
+`expected_state`, plus `prepared_tree` when available, to execution. A revert
+of a merge requires an explicit mainline. Conflicts retain native state for
+`resolve`, pinned continuation, or confirmed abort. Never skip an empty stop
+or widen a single operation into a sequence.
+
+`unstage --files` changes only selected index entries. Preview and pass its state
+token. `restore --worktree --files` replaces exactly one working file and requires
+a preview token plus confirmation. Inspect discarded bytes first. Restore keeps
+a durable raw backup beside the active index; an interrupted operation requires
+explicit `lock recover --action finish|rollback` preview and confirmed pinned
+execution. Preserve journal and backup when intervening edits block recovery.
+
+`branch delete <name> --merged-into <ref>` requires a preview token and confirmation.
+It deletes only a locally proven integrated tip that is unattached in all known
+worktrees. Record the old tip for deliberate recreation; do not claim remote
+retention or protection against raw Git attachment races.
 
 Use `git-fence <command> --help` for installed options and JSON contracts. Commit
 and patch use isolated indexes with durable recovery; merge and rebase leave

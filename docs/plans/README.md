@@ -1,8 +1,8 @@
 # Guarded mutation implementation plans
 
-Status: implementation in progress. Cherry-pick, revert, unstage, and branch
-deletion are implemented locally. Scoped restore remains proposed. These plans
-cover the five requested workflow gaps; they do not authorize pushing or release.
+Status: all five plans are implemented and locally verified with `mise run check`
+(751 tests, installed-package smoke, generated docs/completions, links, and
+whitespace checks). These plans cover the five requested workflow gaps; they do not authorize pushing or release.
 Current behavior is documented in the [command reference](../command-reference.md).
 
 ## Delivery order

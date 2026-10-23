@@ -413,6 +413,44 @@ def main() -> int:
         if (repo / "replay.txt").exists():
             raise RuntimeError("installed revert did not undo the replayed file")
 
+        # Restore and crash recovery must work from the installed distribution.
+        restore_file = repo / "feature.txt"
+        restore_original = restore_file.read_bytes()
+        restore_file.write_bytes(b"discarded smoke contents\n")
+        restore_args = [str(executable), "restore", "--worktree", "--files", "feature.txt"]
+        restore_plan = json.loads(_run([*restore_args, "--dry-run", "--json"], env=environment, cwd=repo))
+        restore_result = json.loads(_run(
+            [*restore_args, "--expect-state", restore_plan["expected_state"], "--confirm", "--json"],
+            env=environment, cwd=repo,
+        ))
+        if restore_result.get("outcome") != "restored" or restore_file.read_bytes() != restore_original:
+            raise RuntimeError("installed restore did not reproduce the index source")
+        restore_file.write_bytes(b"captured before process crash\n")
+        restore_plan = json.loads(_run([*restore_args, "--dry-run", "--json"], env=environment, cwd=repo))
+        crash_script = (
+            "import os,sys; from pathlib import Path; import git_fence.restore as m; "
+            "saved=m._save\n"
+            "def crash(path,journal,**kwargs):\n"
+            " saved(path,journal,**kwargs)\n"
+            " if kwargs.get('exclusive'): os._exit(77)\n"
+            "m._save=crash\n"
+            "m.git_restore(['feature.txt'],expected_state=sys.argv[1],confirm=True,cwd=Path.cwd())\n"
+        )
+        crash = subprocess.run([str(python), "-c", crash_script, restore_plan["expected_state"]], env=environment, cwd=repo, capture_output=True)
+        if crash.returncode != 77:
+            raise RuntimeError("installed restore crash probe did not reach the durable journal")
+        recovery_args = [str(executable), "lock", "recover", "--action", "rollback"]
+        recovery_plan = json.loads(_run([*recovery_args, "--dry-run", "--json"], env=environment, cwd=repo))
+        recovery_result = json.loads(_run(
+            [*recovery_args, "--expect-state", recovery_plan["expected_state"], "--confirm", "--json"],
+            env=environment, cwd=repo,
+        ))
+        if (recovery_result.get("outcome") != "rolled_back" or not recovery_result.get("cleanup_complete")
+                or restore_file.read_bytes() != b"captured before process crash\n"):
+            raise RuntimeError("installed restore rollback failed verification")
+        restore_plan = json.loads(_run([*restore_args, "--dry-run", "--json"], env=environment, cwd=repo))
+        _run([*restore_args, "--expect-state", restore_plan["expected_state"], "--confirm", "--json"], env=environment, cwd=repo)
+
         # Run the preserving fast-forward from the installed distribution.
         _run(["git", "switch", "-qc", "preserve-target"], cwd=repo)
         (repo / "next.txt").write_text("next\n", encoding="utf-8")

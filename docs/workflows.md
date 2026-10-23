@@ -466,3 +466,32 @@ before choosing one. The inverse is relative to that parent, and the result is a
 ordinary single-parent commit. Reverting a merge affects what later merges consider
 already merged. Root commits, implicit mainline selection, and mainline on an
 ordinary commit are rejected. Repeated or empty reverts stop for inspection.
+
+## Restore one working file
+
+Preview exactly one literal tracked regular file from its stage-zero index entry:
+
+```bash
+git-fence restore --worktree --files src/parser.py --dry-run --show-diff --json
+git-fence restore --worktree --files src/parser.py --expect-state "$expected_state" --confirm --json
+```
+
+Inspect the source, discarded bytes, deletion status and optional diff, then pass
+the preview's `expected_state` to execution. Add `--source <commit>` to both calls
+to select that commit's entry, including a previewed deletion when absent there.
+HEAD, the complete active index and unrelated working files remain unchanged.
+Built-in EOL conversion applies; custom filters and encodings reject. Symlinks,
+directories, submodules, sparse/hidden paths and untracked collisions reject.
+Use [unstage](#correct-selected-staging) to correct staging instead.
+
+If exit 2 leaves a journal, inspect the destination and backup before choosing:
+
+```bash
+git-fence lock recover --action rollback --dry-run --json
+git-fence lock recover --action rollback --expect-state "$expected_state" --confirm --json
+```
+
+`finish` installs the prepared state. `rollback` restores the captured original.
+Each action requires its own fresh preview. An edited destination blocks either
+action and retains the backup. Follow [restore recovery](safety-and-recovery.md#working-file-restore-recovery)
+for artifact locations, concurrency limits and platform evidence.

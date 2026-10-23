@@ -43,6 +43,10 @@
           "name": "fetch"
         },
         {
+          "help": "Prepare one literal tracked file from the active index or an explicit commit. Require a state token and confirmation, preserve HEAD and index, and retain a versioned recovery journal after uncertain replacement.",
+          "name": "restore"
+        },
+        {
           "help": "Predict a single-commit native cherry-pick. Require a preview state token and a complete predicted tree when available. Conflicts remain native Git state for explicit resolve, pinned continuation, or confirmed abort.",
           "name": "cherry-pick"
         },
@@ -665,6 +669,22 @@
         },
         {
           "flags": [
+            "--action"
+          ],
+          "kind": "choice",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--expect-state"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
             "--confirm"
           ],
           "kind": "free-text",
@@ -1081,6 +1101,85 @@
           "kind": "free-text",
           "repeatable": false,
           "takes_value": true
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--show-diff"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "restore": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--worktree"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--files"
+          ],
+          "kind": "path",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--source"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--expect-state"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--confirm"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
         },
         {
           "flags": [

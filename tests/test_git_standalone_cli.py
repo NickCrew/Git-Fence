@@ -145,6 +145,7 @@ class TestStandaloneParser:
             "unstage",
             "cherry-pick",
             "revert",
+            "restore",
             "sync",
             "rebase",
             "stash",
@@ -274,7 +275,7 @@ class TestStandaloneParser:
 
         assert code == 0
         result = json.loads(capsys.readouterr().out)
-        assert result["schema_version"] == 1
+        assert result["schema_version"] == 2
         assert result["repository_root"] == str(tmp_path)
         assert result["cleanup_complete"] is True
 

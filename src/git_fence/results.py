@@ -128,6 +128,47 @@ class ReplayReport(TypedDict, total=False):
     diff_kind: str
 
 
+class RestoreReport(TypedDict, total=False):
+    """One-file working restoration and explicit journal recovery report."""
+
+    schema_version: int
+    operation: str
+    action: str
+    outcome: str
+    repository_root: str
+    intended_paths: List[str]
+    source: str
+    source_oid: str
+    blob_oid: str
+    blob_mode: str
+    old_exists: bool
+    new_exists: bool
+    old_content_sha256: str
+    new_content_sha256: str
+    discarded_byte_count: int
+    old_mode: int
+    intended_mode: int
+    new_byte_count: int
+    deletion: bool
+    expected_state: str
+    backup_path: Optional[str]
+    journal_path: str
+    starting_head: str
+    ending_head: str
+    old_index: str
+    new_index: str
+    recovery_pending: bool
+    context_drift: bool
+    lock_recovery: str
+    created_directories: List[str]
+    blockers: List[str]
+    cleanup_complete: bool
+    recovery_action: str
+    message: str
+    exit_code: int
+    diff: str
+
+
 class MutationPreflightState(TypedDict):
     """Structured result returned by :func:`mutation_preflight`."""
 

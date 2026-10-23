@@ -1232,3 +1232,49 @@ Creates one inverse commit for an explicit non-root ancestor of HEAD. A merge
 requires valid explicit mainline selection; ordinary commits reject mainline.
 Shares the same state/tree expectations and matching-operation continuation and
 confirmed abort contracts as `git_cherry_pick`.
+
+### `RestoreReport`
+
+<!-- api:RestoreReport -->
+
+A schema-version-1 `TypedDict` for `restore` and `restore.recover`. Carries action,
+outcome, intended path, source/blob IDs and mode, old/new byte digests and sizes,
+discarded bytes, deletion status, state token, before/after HEAD and index,
+backup/journal paths, created directories, context drift, recovery lock state,
+blockers, cleanup status, recovery guidance, message and exit code. `diff` is
+present only when requested in a restore preview.
+
+### `git_restore`
+
+<!-- api:git_restore -->
+
+```python
+git_restore(
+    files: List[str], *, worktree: bool = True, source: Optional[str] = None,
+    expected_state: Optional[str] = None, confirm: bool = False,
+    dry_run: bool = False, show_diff: bool = False, cwd: Optional[Path] = None,
+) -> Tuple[int, RestoreReport]
+```
+
+Prepare one literal tracked regular working file using a complete copied source
+index and controlled checkout. Execution requires a preview token and confirmation,
+a durable backup, and unchanged bound state. Preserves HEAD, index and unrelated
+files. See [restore recovery](safety-and-recovery.md#working-file-restore-recovery)
+for the retained journal and the concurrent-editor limitation.
+
+### `git_restore_recover`
+
+<!-- api:git_restore_recover -->
+
+```python
+git_restore_recover(
+    *, action: str, expected_state: Optional[str] = None,
+    confirm: bool = False, dry_run: bool = False, cwd: Optional[Path] = None,
+) -> Tuple[int, RestoreReport]
+```
+
+Choose `finish` or `rollback`, preview, then execute with the token and confirmation.
+Rejects edited destinations and unsafe evidence. Repeated completed recovery is a
+no-op. This typed API exposes restore-specific recovery independently of the
+legacy `recover_transaction(repo_root, confirm=False)` text adapter, which refuses
+a restore journal without an explicit action.

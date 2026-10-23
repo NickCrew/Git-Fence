@@ -47,6 +47,7 @@ from .resolve import git_resolve
 from .unstage import git_unstage
 from .cherry_pick import git_cherry_pick
 from .revert import git_revert
+from .restore import git_restore, git_restore_recover
 from .results import OperationRecord
 from .run import resolve_repo_root
 from .self_test import self_test_report
@@ -84,6 +85,19 @@ _COMMON_ARGUMENT_HELP = {
 }
 
 _COMMAND_HELP = {
+    "restore": (
+        "Restore one working file with a durable backup",
+        "Prepare one literal tracked file from the active index or an explicit commit. "
+        "Require a state token and confirmation, preserve HEAD and index, and retain "
+        "a versioned recovery journal after uncertain replacement.",
+        "git-fence restore --worktree --files path/to/file --dry-run --json",
+        {
+            "worktree": "Replace only the working file; the index is preserved",
+            "files": "Exactly one literal tracked file; directories, symlinks, and submodules reject",
+            "source": "Explicit source commit; defaults to the pinned stage-zero index entry",
+            "expected_state": "Require the 64-character expected_state returned by preview",
+        },
+    ),
     "cherry-pick": (
         "Replay one explicit non-merge commit",
         "Predict a single-commit native cherry-pick. Require a preview state token "
@@ -432,8 +446,9 @@ _COMMAND_HELP = {
         "Verify and reconcile a durable transaction journal after interruption. "
         "Recovery validates repository, index, HEAD, and prepared state before "
         "mutation.",
-        "git fence lock recover --dry-run --json",
-        {},
+        "git fence lock recover --action rollback --dry-run --json",
+        {"action": "Explicit finish or rollback for a restore journal",
+         "expected_state": "Require the matching restore recovery preview token"},
     ),
 }
 
@@ -555,6 +570,16 @@ def build_parser() -> argparse.ArgumentParser:
     fetch.add_argument("--prune", action="store_true")
     fetch.add_argument("--dry-run", action="store_true")
     fetch.add_argument("--json", action="store_true")
+
+    restore = sub.add_parser("restore")
+    restore.add_argument("--worktree", action="store_true", required=True)
+    restore.add_argument("--files", nargs="+", required=True)
+    restore.add_argument("--source")
+    restore.add_argument("--expect-state", dest="expected_state")
+    restore.add_argument("--confirm", action="store_true")
+    restore.add_argument("--dry-run", action="store_true")
+    restore.add_argument("--show-diff", action="store_true")
+    restore.add_argument("--json", action="store_true")
 
     for command_name in ("cherry-pick", "revert"):
         replay_parser = sub.add_parser(command_name)
@@ -702,6 +727,8 @@ def build_parser() -> argparse.ArgumentParser:
     lock_break.add_argument("--dry-run", action="store_true")
     lock_break.add_argument("--json", action="store_true")
     lock_recover = lock_sub.add_parser("recover")
+    lock_recover.add_argument("--action", choices=("finish", "rollback"))
+    lock_recover.add_argument("--expect-state", dest="expected_state")
     lock_recover.add_argument("--confirm", action="store_true")
     lock_recover.add_argument("--dry-run", action="store_true")
     lock_recover.add_argument("--json", action="store_true")
@@ -1001,6 +1028,18 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     command = args.command
     cwd = args.repo.resolve() if args.repo else Path.cwd()
+    if command == "restore":
+        code, report = git_restore(args.files, worktree=args.worktree, source=args.source,
+                                   expected_state=args.expected_state, confirm=args.confirm,
+                                   dry_run=args.dry_run, show_diff=args.show_diff, cwd=cwd)
+        if args.json:
+            return _emit_json(code, report)
+        _emit(code, report["message"])
+        if code == 0 and args.dry_run:
+            sys.stdout.write(f"Expected state: {report['expected_state']}\n")
+            if args.show_diff:
+                sys.stdout.write(report.get("diff", ""))
+        return code
     if command in {"cherry-pick", "revert"}:
         operation = git_cherry_pick if command == "cherry-pick" else git_revert
         parameters = dict(continue_operation=args.continue_operation, abort=args.abort,
@@ -1771,6 +1810,17 @@ def main(argv: Optional[List[str]] = None) -> int:
             as_json=args.json,
             dry_run=args.dry_run,
         )
+    status_code, recovery_status = lock_status(repo)
+    is_restore = recovery_status.get("recovery", {}).get("operation") == "restore" if status_code == 0 else False
+    if is_restore or args.action is not None or args.expected_state is not None:
+        code, report = git_restore_recover(action=args.action or "", expected_state=args.expected_state,
+                                           confirm=args.confirm, dry_run=args.dry_run, cwd=repo)
+        if args.json:
+            return _emit_json(code, report)
+        _emit(code, report["message"])
+        if code == 0 and args.dry_run:
+            sys.stdout.write(f"Expected state: {report['expected_state']}\n")
+        return code
     if args.dry_run:
         code, message = recover_transaction(repo, confirm=False)
         if code == 2 and "confirmation required" in message.lower():

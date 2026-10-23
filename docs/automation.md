@@ -109,7 +109,7 @@ Representative shape:
   },
   "repository_root": "/repo",
   "recommended_action": "none",
-  "schema_version": 1,
+  "schema_version": 2,
   "staged_change_count": 0,
   "unfinished_operation": "",
   "unmerged_paths": [],
@@ -471,3 +471,36 @@ state token; clean starts and continuations also require `prepared_tree` through
 incomplete preparation cleanup return exit 2. Always inspect exit code and blockers
 alongside outcome. A stopped replay can mean conflicts, an empty change, or a native
 failure; use observed recovery guidance and never automatically skip or retry.
+
+## Working-file restore and recovery
+
+`restore --worktree --files <path>` emits `RestoreReport` at schema version 1.
+`--dry-run` requires neither confirmation nor an expectation. Execution requires
+its `expected_state` and `--confirm`. Only `--show-diff` adds content. Metadata
+includes source commit/blob/mode, old/new content SHA-256, existence, byte counts,
+deletions, starting/ending HEAD and index fingerprints, cleanup and recovery state.
+`discarded_byte_count` is the captured original size when bytes or mode change.
+The state token binds destination identity, parents, attributes, source and context.
+
+`lock status` and `status` now use diagnostics schema version 2. A present valid
+journal has `recovery.operation` equal to `restore` or `commit-or-patch`.
+The restore variant exposes transaction ID, phase, intent, intended path, backup
+and prepared paths without inventing commit or reconciliation-index fields.
+Commit/patch journals retain their existing schema version 2 on disk. Restore
+journals use schema version 3 in the same protocol path. Older schema-2 readers
+reject that version before interpreting recovery fields.
+
+For restore journals, `lock recover --action finish|rollback --dry-run --json`
+emits a schema-version-1 `RestoreReport` with operation `restore.recover`. Execute
+with that preview's `--expect-state` and `--confirm`. A confirmed-dead same-host
+lock is reported by `lock_recovery`; execution revalidates before reclaiming it.
+A recovery preview can return 0 while `recovery_pending` is true and a dead lock
+makes `cleanup_complete` false. No lock is broken by preview. An absent journal
+returns an idempotent `noop` without altering files.
+
+Recovery pins current context. Freshly previewed unrelated staging or HEAD drift
+is acknowledged by `context_drift` and preserved. Destination edits outside the
+captured old/prepared states, corrupt artifacts, foreign paths, and unsupported
+journals return 2 and preserve evidence. Exit 2 also covers an interrupted write
+or incomplete cleanup. Inspect the report and retained backup before another
+explicit recovery preview.

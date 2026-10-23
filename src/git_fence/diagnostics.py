@@ -30,13 +30,14 @@ from .transaction import (
     load_transaction_lock_payload,
     load_transaction_journal,
     prepare_isolated_tree,
-    recover_transaction,
+    recover_transaction as _recover_transaction,
     release_transaction_lock,
     resolve_active_index,
     transaction_journal_path,
 )
 
-DIAGNOSTICS_SCHEMA_VERSION = 1
+DIAGNOSTICS_SCHEMA_VERSION = 2
+TRANSACTION_PREVIEW_SCHEMA_VERSION = 1
 PREVIEW_DIFF_LIMIT_BYTES = 1024 * 1024
 _READ_ONLY_GIT_ENV = {"GIT_OPTIONAL_LOCKS": "0"}
 
@@ -132,8 +133,8 @@ def lock_status(repo_root: Path) -> Tuple[int, LockStatus]:
     lock_path = transaction_lock_path(active_index)
     journal_path = transaction_journal_path(active_index)
     git_lock_path = active_index.with_name(active_index.name + ".lock")
-    lock: Dict[str, Any] = {"path": str(lock_path), "present": lock_path.exists()}
-    if lock_path.exists():
+    lock: Dict[str, Any] = {"path": str(lock_path), "present": (lock_path.exists() or lock_path.is_symlink())}
+    if (lock_path.exists() or lock_path.is_symlink()):
         payload, payload_err = load_transaction_lock_payload(lock_path)
         lock["valid"] = payload_err is None
         if payload is not None:
@@ -154,23 +155,27 @@ def lock_status(repo_root: Path) -> Tuple[int, LockStatus]:
 
     recovery: Dict[str, Any] = {
         "path": str(journal_path),
-        "present": journal_path.exists(),
+        "present": (journal_path.exists() or journal_path.is_symlink()),
     }
-    if journal_path.exists():
+    if (journal_path.exists() or journal_path.is_symlink()):
         journal, journal_err = load_transaction_journal(journal_path)
         recovery["valid"] = journal_err is None
         if journal is not None:
-            recovery.update(
-                {
-                    "transaction_id": journal["transaction_id"],
-                    "phase": journal["phase"],
-                    "commit_oid": journal["commit_oid"],
-                    "starting_ref": journal["starting_ref"],
-                    "prepared_index": journal["prepared_index"],
+            if journal.get("operation") == "restore":
+                recovery.update({
+                    "operation": "restore", "transaction_id": journal["transaction_id"],
+                    "phase": journal["phase"], "intent": journal["intent"],
+                    "intended_paths": [journal["path"]], "backup_path": journal["backup"],
+                    "prepared_path": journal["prepared"],
+                })
+            else:
+                recovery.update({
+                    "operation": "commit-or-patch", "transaction_id": journal["transaction_id"],
+                    "phase": journal["phase"], "commit_oid": journal["commit_oid"],
+                    "starting_ref": journal["starting_ref"], "prepared_index": journal["prepared_index"],
                     "reconcile_index": journal["reconcile_index"],
                     "reconcile_fingerprint": journal["reconcile_fingerprint"],
-                }
-            )
+                })
         if journal_err:
             recovery["error"] = journal_err
 
@@ -180,7 +185,7 @@ def lock_status(repo_root: Path) -> Tuple[int, LockStatus]:
         "active_index": str(active_index),
         "git_index_lock": {
             "path": str(git_lock_path),
-            "present": git_lock_path.exists(),
+            "present": (git_lock_path.exists() or git_lock_path.is_symlink()),
         },
         "lock": lock,
         "recovery": recovery,
@@ -197,7 +202,11 @@ def repository_status(repo_root: Path) -> Tuple[int, RepositoryStatus]:
     unfinished = _unfinished_git_operation(repo_root)
     upstream, ahead, behind = _upstream_divergence(repo_root)
     if status["recovery"]["present"]:
-        recommended_action = "run git fence lock recover --confirm"
+        recommended_action = (
+            "preview git fence lock recover --action finish or --action rollback"
+            if status["recovery"].get("operation") == "restore"
+            else "run git fence lock recover --confirm"
+        )
     elif status["lock"]["present"]:
         recommended_action = "inspect with git fence lock status"
     elif status["git_index_lock"]["present"]:
@@ -439,7 +448,7 @@ def _transaction_preview(
     """Prepare an isolated tree and optional diff without publishing state."""
     if operation not in {"commit", "patch"}:
         return 1, {
-            "schema_version": DIAGNOSTICS_SCHEMA_VERSION,
+            "schema_version": TRANSACTION_PREVIEW_SCHEMA_VERSION,
             "operation": operation,
             "outcome": "rejected",
             "error": f"Unsupported transaction operation: {operation}",
@@ -448,7 +457,7 @@ def _transaction_preview(
     paths, path_err = canonicalize_repo_paths(files, cwd=cwd, repo_root=repo_root)
     if err or active_index is None or path_err or paths is None:
         return 1, {
-            "schema_version": DIAGNOSTICS_SCHEMA_VERSION,
+            "schema_version": TRANSACTION_PREVIEW_SCHEMA_VERSION,
             "operation": operation,
             "outcome": "rejected",
             "error": err or path_err or "Failed to inspect transaction",
@@ -460,11 +469,11 @@ def _transaction_preview(
     blockers: List[str] = []
     if unfinished:
         blockers.append(f"unfinished Git {unfinished}")
-    if lock_path.exists():
+    if (lock_path.exists() or lock_path.is_symlink()):
         blockers.append("transaction lock is present")
     if active_index.with_name(active_index.name + ".lock").exists():
         blockers.append("Git index lock is present")
-    if journal_path.exists():
+    if (journal_path.exists() or journal_path.is_symlink()):
         blockers.append("transaction recovery journal is present")
     specs = [literal_pathspec(path) for path in paths]
     if operation == "commit":
@@ -490,7 +499,7 @@ def _transaction_preview(
             blockers.append("patch content was not supplied for validation")
 
     result: TransactionPreview = {
-        "schema_version": DIAGNOSTICS_SCHEMA_VERSION,
+        "schema_version": TRANSACTION_PREVIEW_SCHEMA_VERSION,
         "operation": operation,
         "outcome": "rejected",
         "repository_root": str(repo_root),
@@ -647,9 +656,10 @@ def break_transaction_lock(
     if err or active_index is None:
         return 1, err or "Failed to resolve git index"
     lock_path = transaction_lock_path(active_index)
-    if not lock_path.exists():
+    if not (lock_path.exists() or lock_path.is_symlink()):
         return 0, "No transaction lock is present"
-    if transaction_journal_path(active_index).exists():
+    journal = transaction_journal_path(active_index)
+    if journal.exists() or journal.is_symlink():
         return 2, "A recovery journal is present; run lock recover instead"
     if not confirm:
         return 1, "Lock break requires --confirm"
@@ -670,4 +680,4 @@ def recover_transaction(
     confirm: bool = False,
 ) -> Tuple[int, str]:
     """Public diagnostic adapter for durable transaction recovery."""
-    return recover_transaction(repo_root, confirm=confirm)
+    return _recover_transaction(repo_root, confirm=confirm)

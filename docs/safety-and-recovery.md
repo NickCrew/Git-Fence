@@ -1,7 +1,8 @@
 # Safety and recovery
 
-`git-fence` has two kinds of commands. The distinction determines what can be
-recovered after interruption.
+`git-fence` uses operation-specific transaction boundaries. Commit/patch journals,
+working-file restore backups, copied-index edits, and native Git conflict state
+have different recovery paths after interruption.
 
 ## Transactional commands
 
@@ -229,3 +230,45 @@ an auxiliary `AUTO_MERGE` tree are qualified separately: it must match the commi
 tree or the bound prior auxiliary state, and is reported as `auto_merge_tree`.
 It does not authorize continuation. Raw Git and editors ignore Git Fence's lock;
 rechecks detect observable drift but cannot provide universal exclusion.
+
+## Working-file restore recovery
+
+Restore writes a private raw backup and prepared contents next to the active index,
+using `<index>.git-fence-restore-backup-<transaction>-<random>` and the corresponding
+`prepared` name. These files can contain sensitive discarded content. Recovery
+uses the existing `<index>.git-fence-transaction.json` journal path, with schema 3
+and operation `restore`. Backups and the journal remain until verified cleanup.
+Linked worktrees and alternate indexes keep their own backup locations.
+
+Before publication, failures clean owned temporary artifacts and preserve the
+working file. After the durable journal, interruptions or uncertain postconditions
+return 2 and retain recovery evidence. Phases are `prepared`,
+`replacement_started`, and `verified`; a verified journal can remain after partial
+cleanup. No automatic rollback runs. Inspect `status --json` and explicitly preview
+`lock recover --action finish` or `--action rollback`, then confirm with the matching
+state token. Rollback restores captured bytes and mode only when the destination
+still matches the original or prepared state. Intervening edits block recovery.
+A recorded rollback intent survives a second interruption. Repeating completed
+recovery is a no-op; interrupted verified cleanup can finish without rewriting.
+
+Recovery rejects corrupt backups, unsafe paths, unknown versions, active/unknown
+lock owners and every foreign Git index lock. A proven-dead same-host transaction
+lock can be reclaimed only during pinned recovery execution. Current unrelated
+staging, HEAD and files are preserved under a fresh recovery preview. The legacy
+commit/patch recovery flow continues to use its own fields and schema 2.
+
+The implementation fsyncs backup/prepared files and the journal before replacing
+the destination, creates its replacement beside the destination, then uses atomic
+rename and verifies bytes/mode and repository context. POSIX directory fsyncs are
+also attempted. Local macOS tests exercise real rename/fsync and process-crash
+recovery. Injected Windows-style permission failures preserve original content
+and inspectable backup; native Windows and Linux qualification remains CI work.
+This is process-crash recovery, with no universal power-loss durability claim.
+
+Editors and raw Git do not honor the shared lock. The last identity/content check
+and filesystem replacement cannot form a portable compare-and-swap. A concurrent
+edit in that final window can still be overwritten; the captured backup protects
+only the original bytes observed by this operation. Restore does not guarantee
+concurrent-editor isolation. Missing tracked parent directories can be created
+and are reported; empty directories may remain after rollback because recovery
+does not delete directories whose ownership it cannot prove.
