@@ -2,6 +2,11 @@
 
 # Git Fence
 
+[![Maturity: Stable](https://img.shields.io/badge/Maturity-Stable-15803d)](https://example.invalid)
+[![Support: Maintainer Support](https://img.shields.io/badge/Support-Maintainer_Support-0369a1)](https://example.invalid)
+[![Delivery: Independent](https://img.shields.io/badge/Delivery-Independent-475569)](https://example.invalid)
+[![Lifecycle: Maintenance](https://img.shields.io/badge/Lifecycle-Maintenance-a16207)](https://example.invalid)
+
 Git Fence is a guarded mutation layer for ordinary Git. It lets developers,
 scripts, and coding agents preview and execute narrowly scoped commits, patches,
 pushes, merges, and rebases without replacing Git or taking over the repository
