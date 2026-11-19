@@ -200,7 +200,7 @@ git fence patch "fix(parser): reject empty input" src/parser.py --diff change.di
 
 <!-- cli:push -->
 
-Push a branch or refspec under the shared lock. Deletion and wildcard refspecs are rejected. Unconditional force is rejected, and lease force is blocked for protected destinations. Native push is guarded, not an isolated-index transaction; dry-run may contact the remote.
+Push a branch or refspec under the shared lock. Without a refspec, the current branch goes to the same-named remote branch, and a differently named upstream is rejected. Deletion and wildcard refspecs are rejected. Unconditional force is rejected, and lease force is blocked for protected destinations. Native push is guarded, not an isolated-index transaction; dry-run may contact the remote.
 
 ```text
 git fence push [-h] [--force] [--force-with-lease] [-u] [--expect-source EXPECTED_SOURCE] [--expect-remote EXPECTED_REMOTE] [--dry-run] [--json] [remote] [branch]

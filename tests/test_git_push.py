@@ -14,6 +14,7 @@ import pytest
 from git_fence.push import git_push, git_push_preview
 from git_fence.transaction import resolve_active_index, transaction_journal_path
 from git_fence.transaction import transaction_lock_path
+from git_fence.worktree import worktree_add
 
 
 def _git(*args: str, cwd: Path) -> str:
@@ -312,10 +313,12 @@ class TestGitPush:
         assert code == 1
         assert "No tracking remote" in message
 
-    def test_tracking_destination_is_honored(
-        self, repository: tuple[Path, Path]
+    @pytest.mark.parametrize("mode", ["simple", "upstream", "tracking"])
+    def test_bare_push_refuses_differently_named_upstream(
+        self, repository: tuple[Path, Path], mode: str
     ) -> None:
         repo, remote = repository
+        _git("push", "-q", "origin", "main:remote-name", cwd=repo)
         _git("switch", "-c", "local-name", cwd=repo)
         _git("config", "branch.local-name.remote", "origin", cwd=repo)
         _git(
@@ -324,11 +327,129 @@ class TestGitPush:
             "refs/heads/remote-name",
             cwd=repo,
         )
-        code, _message = git_push(cwd=repo)
+        _git("config", "push.default", mode, cwd=repo)
+        (repo / "file.txt").write_text("two\n", encoding="utf-8")
+        _git("commit", "-qam", "task", cwd=repo)
+        before = _git("rev-parse", "remote-name", cwd=remote)
+
+        preview_code, preview = git_push_preview(cwd=repo)
+        code, message = git_push(cwd=repo)
+
+        assert preview_code == 1
+        assert preview["outcome"] == "rejected"
+        assert "different name" in preview["blockers"][0]
+        assert code == 1
+        assert "--set-upstream origin local-name" in message
+        assert _git("rev-parse", "remote-name", cwd=remote) == before
+        assert _git("for-each-ref", "refs/heads/local-name", cwd=remote) == ""
+
+    def test_bare_push_with_current_mode_uses_branch_name(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, remote = repository
+        _git("push", "-q", "origin", "main:remote-name", cwd=repo)
+        _git("switch", "-c", "local-name", cwd=repo)
+        _git("config", "branch.local-name.remote", "origin", cwd=repo)
+        _git("config", "branch.local-name.merge", "refs/heads/remote-name", cwd=repo)
+        _git("config", "push.default", "current", cwd=repo)
+        (repo / "file.txt").write_text("two\n", encoding="utf-8")
+        _git("commit", "-qam", "task", cwd=repo)
+        before = _git("rev-parse", "remote-name", cwd=remote)
+
+        code, preview = git_push_preview(cwd=repo)
+        assert code == 0
+        assert preview["destination_ref"] == "refs/heads/local-name"
+        assert git_push(cwd=repo)[0] == 0
+        assert _git("rev-parse", "local-name", cwd=remote) == _git(
+            "rev-parse", "HEAD", cwd=repo
+        )
+        assert _git("rev-parse", "remote-name", cwd=remote) == before
+
+    @pytest.mark.parametrize("mode", ["nothing", "matching"])
+    def test_bare_push_rejects_unsupported_push_default(
+        self, repository: tuple[Path, Path], mode: str
+    ) -> None:
+        repo, remote = repository
+        _git("push", "-q", "--set-upstream", "origin", "main", cwd=repo)
+        _git("config", "push.default", mode, cwd=repo)
+        (repo / "file.txt").write_text("two\n", encoding="utf-8")
+        _git("commit", "-qam", "next", cwd=repo)
+        before = _git("rev-parse", "main", cwd=remote)
+
+        code, message = git_push(cwd=repo)
+
+        assert code == 1
+        assert f"push.default={mode} is not supported" in message
+        assert _git("rev-parse", "main", cwd=remote) == before
+
+    def test_bare_push_to_same_named_upstream_succeeds(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, remote = repository
+        _git("push", "-q", "--set-upstream", "origin", "main", cwd=repo)
+        _git("config", "push.default", "simple", cwd=repo)
+        (repo / "file.txt").write_text("two\n", encoding="utf-8")
+        _git("commit", "-qam", "next", cwd=repo)
+
+        assert git_push(cwd=repo)[0] == 0
+        assert _git("rev-parse", "main", cwd=remote) == _git(
+            "rev-parse", "HEAD", cwd=repo
+        )
+
+    def test_explicit_refspec_still_updates_differently_named_branch(
+        self, repository: tuple[Path, Path]
+    ) -> None:
+        repo, remote = repository
+        _git("push", "-q", "origin", "main:remote-name", cwd=repo)
+        _git("switch", "-c", "local-name", cwd=repo)
+        (repo / "file.txt").write_text("two\n", encoding="utf-8")
+        _git("commit", "-qam", "task", cwd=repo)
+
+        code, _message = git_push(
+            "origin", "local-name:refs/heads/remote-name", cwd=repo
+        )
+
         assert code == 0
         assert _git("rev-parse", "remote-name", cwd=remote) == _git(
             "rev-parse", "HEAD", cwd=repo
         )
+
+    def test_worktree_from_remote_base_does_not_push_to_base(
+        self, repository: tuple[Path, Path], tmp_path: Path
+    ) -> None:
+        repo, remote = repository
+        _git("switch", "-qc", "develop", cwd=repo)
+        _git("push", "-q", "origin", "develop", cwd=repo)
+        _git("fetch", "-q", "origin", cwd=repo)
+        _git("config", "push.default", "simple", cwd=repo)
+        code, message = worktree_add(
+            "ticket/X-1",
+            base="origin/develop",
+            path=str(tmp_path / "x1"),
+            ensure_gitignore=False,
+            cwd=repo,
+        )
+        assert code == 0, message
+        task = tmp_path / "x1"
+        (task / "b.txt").write_text("b\n", encoding="utf-8")
+        _git("add", "b.txt", cwd=task)
+        _git("commit", "-qm", "feat: b", cwd=task)
+        before = _git("rev-parse", "develop", cwd=remote)
+
+        code, preview = git_push_preview(cwd=task)
+        assert code == 1
+        assert preview["destination_ref"] == ""
+        assert git_push(cwd=task)[0] == 1
+        assert _git("rev-parse", "develop", cwd=remote) == before
+
+        assert git_push("origin", "ticket/X-1", set_upstream=True, cwd=task)[0] == 0
+        assert _git("config", "branch.ticket/X-1.merge", cwd=repo) == (
+            "refs/heads/ticket/X-1"
+        )
+        assert _git("rev-parse", "ticket/X-1", cwd=remote) == _git(
+            "rev-parse", "HEAD", cwd=task
+        )
+        assert _git("rev-parse", "develop", cwd=remote) == before
 
     def test_stale_force_with_lease_is_rejected(
         self, repository: tuple[Path, Path], tmp_path: Path

@@ -36,7 +36,9 @@ lock cleanup, including real POSIX signal delivery.
 stale-ID rejection, selector ordering, binary-file reporting, and selected-hunk
 commits through the isolated-index transaction. `test_git_push.py` covers exact
 source and destination pinning, explicit leased force, remote drift, upstream
-configuration, and protected destinations against real bare remotes.
+configuration, `push.default` handling for refspec-less pushes (including a
+worktree branch created from a remote base), and protected destinations against
+real bare remotes.
 
 `test_git_skill.py` covers default and custom destinations, copy and link
 installation, repeated installs, overwrite protection, failure cleanup, and

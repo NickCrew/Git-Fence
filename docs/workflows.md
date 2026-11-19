@@ -117,6 +117,13 @@ For a new branch, configure its upstream through the wrapper:
 git fence push --set-upstream origin feature/example
 ```
 
+A branch created from a remote base, such as
+`git fence worktree add feature/example --base origin/develop`, starts out
+tracking that base. A push without a refspec never publishes to a differently
+named branch: it is rejected unless `push.default` is `current`, which pushes
+to `feature/example`. Push once with `--set-upstream` as shown above to make the
+upstream match the branch name.
+
 `--force` is rejected. `--force-with-lease` is available for non-protected
 destinations only when both preview expectations are supplied. Git Fence uses
 the explicit expected remote object rather than a mutable remote-tracking ref.
