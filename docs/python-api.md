@@ -269,8 +269,12 @@ git_push(
 ) -> tuple[int, str]
 ```
 
-Pushes a branch or refspec under the shared mutation lock. An omitted remote and
-destination are derived from current-branch tracking configuration. Unconditional
+Pushes a branch or refspec under the shared mutation lock. An omitted remote is the
+current branch's tracking remote. An omitted refspec pushes the current branch to
+the same-named remote branch. With `push.default` unset, `simple`, `upstream`, or
+`tracking`, it is rejected when the branch tracks a differently named branch on that
+remote; `current` ignores the upstream name, and `nothing` and `matching` are
+rejected. Name the refspec to update a differently named branch. Unconditional
 force, deletion refspecs, wildcard refspecs, and lease force to configured protected
 branches are rejected. `force=True` always returns an error; use
 `force_with_lease=True` where policy permits it. Leased force requires
