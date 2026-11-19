@@ -7,6 +7,19 @@ hand.
 
 <!-- version list -->
 
+## v0.12.1 (2026-11-19)
+
+### Bug Fixes
+
+- **push**: Refuse refspec-less pushes to differently named upstreams
+  ([`33c0797`](https://github.com/NickCrew/git-fence/-/commit/33c0797dd6ea74cb6fff882051108f4fc56f771a))
+
+### Documentation
+
+- **readme**: Add project status badges
+  ([`57573c4`](https://github.com/NickCrew/git-fence/-/commit/57573c44f249a2a3ad962806d8822e388a037c9d))
+
+
 ## v0.12.0 (2026-10-20)
 
 ### Features
