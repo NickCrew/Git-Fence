@@ -237,8 +237,9 @@ _COMMAND_HELP = {
     ),
     "push": (
         "Push with protected-branch checks",
-        "Push a branch or refspec under the shared lock. Deletion and wildcard "
-        "refspecs are rejected. Unconditional force is rejected, and lease force is "
+        "Push a branch or refspec under the shared lock. Without a refspec, the "
+        "current branch goes to the same-named remote branch, and a differently "
+        "named upstream is rejected. Deletion and wildcard refspecs are rejected. Unconditional force is rejected, and lease force is "
         "blocked for protected destinations. Native push is guarded, not an "
         "isolated-index transaction; dry-run may contact the remote.",
         "git fence push --set-upstream origin feature/example",

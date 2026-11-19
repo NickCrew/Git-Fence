@@ -12,7 +12,7 @@ state, and fail closed when that state moves.
 
 This checkout's directory name may not match the project. The package,
 executable, and GitLab project are all `git-fence`
-(`example.invalid/example/git-fence`), and
+(`example.invalid/example/agentic-engineering/development-environment/git-fence`), and
 `test_repository_contains_only_git_fence_identity` fails if a pre-rename
 spelling appears in any tracked file, including this one.
 

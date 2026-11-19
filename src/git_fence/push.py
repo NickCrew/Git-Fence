@@ -52,6 +52,47 @@ def _tracking_target(
     return remote, merge
 
 
+_SAME_NAME_PUSH_MODES = {"simple", "upstream", "tracking"}
+
+
+def _implicit_refspec(
+    current: str,
+    remote: str,
+    tracking_remote: Optional[str],
+    tracking_branch: Optional[str],
+    repo_root: Path,
+) -> Tuple[Optional[str], Optional[str]]:
+    """Resolve a refspec-less push the way native Git would, failing closed.
+
+    A refspec-less push never publishes to a branch whose name differs from the
+    current branch. Native ``simple`` refuses that case and ``current`` ignores
+    the upstream name; ``upstream`` would follow it, which is how a task branch
+    cut with ``--base origin/develop`` ends up on ``develop``.
+    """
+    modes = _config_values("push.default", repo_root)
+    mode = modes[-1].lower() if modes else "simple"
+    if mode == "current":
+        return current, None
+    if mode not in _SAME_NAME_PUSH_MODES:
+        return None, (
+            f"push.default={mode} is not supported for a push without a refspec; "
+            f"name the branch explicitly: git fence push {remote} {current}"
+        )
+    if (
+        tracking_branch
+        and tracking_branch != current
+        and tracking_remote == remote
+    ):
+        return None, (
+            f"Branch '{current}' tracks '{remote}/{tracking_branch}', which has a "
+            "different name; refusing to push without an explicit refspec. To "
+            f"publish '{current}': git fence push --set-upstream {remote} {current}. "
+            "To update the upstream: git fence push "
+            f"{remote} {current}:refs/heads/{tracking_branch}"
+        )
+    return current, None
+
+
 def _refspec_parts(refspec: str) -> Tuple[str, str]:
     value = refspec[1:] if refspec.startswith("+") else refspec
     if ":" in value:
@@ -138,16 +179,13 @@ def _resolve_push_target(
 
     if branch:
         refspec = branch
-    elif remote:
-        refspec = current
-    elif tracking_branch:
-        refspec = (
-            current
-            if tracking_branch == current
-            else f"{current}:refs/heads/{tracking_branch}"
-        )
     else:
-        refspec = current
+        implicit, implicit_error = _implicit_refspec(
+            current, push_remote, tracking_remote, tracking_branch, repo_root
+        )
+        if implicit_error or implicit is None:
+            return None, implicit_error or "Cannot resolve push refspec"
+        refspec = implicit
     if refspec.startswith("+"):
         return None, "Unconditional force refspecs are not supported; use --force-with-lease"
 
