@@ -126,13 +126,18 @@ the detailed transaction contract.
 Trunk-based on `master`. Short-lived branch, merge request, green pipeline,
 squash merge with a Conventional Commit title. That squash title is canonical:
 `python-semantic-release` derives the version from it, bumps
-`pyproject.toml`, regenerates `CHANGELOG.md`, tags, and publishes to the GitLab
-project PyPI registry. Never hand-edit the version or the changelog. Pre-1.0
+`pyproject.toml`, regenerates `CHANGELOG.md`, and tags. The release job comes
+from the shared `python-semantic-release` component in
+`example/dev-tools/ci-components`; its `publish` steps in `.gitlab-ci.yml`
+then upload to JFrog `pypi-local` and create the GitLab Release. Never
+hand-edit the version or the changelog. Pre-1.0
 rules are in effect (`major_on_zero = false`), so a breaking change bumps the
 minor.
 
 CI runs on `k8s` runners: commit-title check, tests on Python 3.13 and 3.9 and
-Ubuntu 24.04 and a Windows runner, package smoke test, and a version preview.
+Ubuntu 24.04 and a Windows runner, package smoke test, and a version preview
+that squashes the merge request onto `master` and reports the version it would
+release.
 `[skip ci]` in the commit *title* (not body) disables the pipeline.
 
 Documentation lives in `docs/` and is indexed by `docs/NAVIGATOR.md`. Update
