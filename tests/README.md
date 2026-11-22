@@ -55,4 +55,7 @@ index, without publishing artifacts or using registry credentials.
 Registry tests isolate all credential variables. Upload helpers require the
 read-write identity pair; published-package verification requires the read-only
 pair and keeps raw registry credentials out of installer subprocesses. The
-release preflight refuses either missing pair before release creation.
+release preflight, the `preflight` input to the shared `python-semantic-release`
+component in `.gitlab-ci.yml`, refuses either missing pair before release
+creation. The version decision and retry checks now live in that component and
+are tested in `example/dev-tools/ci-components`.
