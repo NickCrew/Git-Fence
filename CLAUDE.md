@@ -134,7 +134,7 @@ hand-edit the version or the changelog. Pre-1.0
 rules are in effect (`major_on_zero = false`), so a breaking change bumps the
 minor.
 
-CI runs on `k8s` runners: commit-title check, tests on Python 3.13 and 3.9 and
+CI runs on `k8s` runners: merge request title check, tests on Python 3.13 and 3.9 and
 Ubuntu 24.04 and a Windows runner, package smoke test, and a version preview
 that squashes the merge request onto `master` and reports the version it would
 release.
