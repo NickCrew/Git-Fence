@@ -2,11 +2,6 @@
 
 # Git Fence
 
-[![Maturity: Stable](https://img.shields.io/badge/Maturity-Stable-15803d)](https://example.invalid)
-[![Support: Maintainer Support](https://img.shields.io/badge/Support-Maintainer_Support-0369a1)](https://example.invalid)
-[![Delivery: Independent](https://img.shields.io/badge/Delivery-Independent-475569)](https://example.invalid)
-[![Lifecycle: Maintenance](https://img.shields.io/badge/Lifecycle-Maintenance-a16207)](https://example.invalid)
-
 Git Fence is a guarded mutation layer for ordinary Git. It lets developers,
 scripts, and coding agents preview and execute narrowly scoped commits, patches,
 pushes, merges, and rebases without replacing Git or taking over the repository
@@ -127,59 +122,14 @@ mutation explicit and inspectable.
 
 ## Install
 
-Release pipelines publish Git Fence to the company JFrog Artifactory PyPI
-repository. Installs use `JFROG_CI_RO_USERNAME` and
-`JFROG_CI_RO_IDENTITY_TOKEN`, as described in
-[Configure Artifactory credentials](docs/getting-started.md#configure-artifactory-credentials).
-
-[Getting started](docs/getting-started.md#install-by-platform) carries the
-platform prerequisites and the per-shell procedures that keep credentials out of
-your command line, shell history, and configuration files. Read it before
-running either install below.
-
-With `uv`, export the credential as `UV_INDEX_GIT_FENCE_USERNAME` and
-`UV_INDEX_GIT_FENCE_PASSWORD` first, as shown in
-[Install with uv](docs/getting-started.md#install-from-the-private-registry-with-uv):
+Requires Git, Python 3.9 or newer, and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-export UV_INDEX_GIT_FENCE_USERNAME="$JFROG_CI_RO_USERNAME"
-export UV_INDEX_GIT_FENCE_PASSWORD="$JFROG_CI_RO_IDENTITY_TOKEN"
-uv tool install git-fence \
-  --default-index "git-fence=https://example.invalid"
-unset UV_INDEX_GIT_FENCE_USERNAME UV_INDEX_GIT_FENCE_PASSWORD
-```
-
-The `git-fence=` prefix names the default index, which lets `uv` match those two
-variables to it. Keep the name in place or uv cannot associate the credential
-variables with the repository.
-
-`pip` has no equivalent named-index lookup, so the credential has to reach the
-index URL itself. Follow
-[Install with pip](docs/getting-started.md#install-from-the-private-registry-with-pip),
-which URL-encodes the JFrog credential and gives `PIP_INDEX_URL` to the install
-subprocess only.
-
-Other supported installation contexts are:
-
-| Situation | Use |
-| --- | --- |
-| A pinned artifact from a release | [A downloaded wheel](docs/getting-started.md#install-from-a-downloaded-wheel) |
-| A checkout, including for development | [A clone](docs/getting-started.md#install-from-a-clone) |
-| A GitLab pipeline | [Protected JFrog variables](docs/getting-started.md#install-in-a-gitlab-ci-job) |
-
-Git Fence requires Python 3.9 or newer and a `git` binary on `PATH`. It has no
-third-party Python runtime dependencies.
-
-Verify the installed tool without touching the current repository:
-
-```bash
+uv tool install git+https://github.com/NickCrew/Git-Fence.git
 git-fence --version
-git-fence doctor --json
-git-fence self-test --json
 ```
 
-`self-test` creates and removes a disposable repository. It does not run network
-commands or inspect the repository where it was started.
+See [Getting started](docs/getting-started.md) for other installation methods and shell completions.
 
 ## Use Git Fence in an agent workflow
 

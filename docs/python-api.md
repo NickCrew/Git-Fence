@@ -14,10 +14,11 @@ recorded in the changelog.
 
 ## Install for Python use
 
-Install the same package the command-line interface uses. The project registry
-requires a GitLab credential, so follow
-[Install with pip](getting-started.md#install-from-the-private-registry-with-pip)
-rather than passing a bare `--index-url`, which returns `401 Unauthorized`.
+Install the package into your project's virtual environment:
+
+```bash
+python -m pip install 'git+https://github.com/NickCrew/Git-Fence.git'
+```
 
 The API requires Python 3.9 or newer and an installed `git` executable.
 Signatures below use `X | None` and built-in collection types as compact notation;

@@ -10,9 +10,7 @@ mutate a Git repository. It replaces unbounded `git add` / `commit` / `merge` /
 `push` calls with operations that declare intent up front, check repository
 state, and fail closed when that state moves.
 
-This checkout's directory name may not match the project. The package,
-executable, and GitLab project are all `git-fence`
-(`example.invalid/example/agentic-engineering/development-environment/git-fence`), and
+The package, executable, and GitHub repository use the Git Fence name.
 `test_repository_contains_only_git_fence_identity` fails if a pre-rename
 spelling appears in any tracked file, including this one.
 
@@ -123,22 +121,6 @@ the detailed transaction contract.
 
 ## Change workflow
 
-Trunk-based on `master`. Short-lived branch, merge request, green pipeline,
-squash merge with a Conventional Commit title. That squash title is canonical:
-`python-semantic-release` derives the version from it, bumps
-`pyproject.toml`, regenerates `CHANGELOG.md`, and tags. The release job comes
-from the shared `python-semantic-release` component in
-`example/dev-tools/ci-components`; its `publish` steps in `.gitlab-ci.yml`
-then upload to JFrog `pypi-local` and create the GitLab Release. Never
-hand-edit the version or the changelog. Pre-1.0
-rules are in effect (`major_on_zero = false`), so a breaking change bumps the
-minor.
-
-CI runs on `k8s` runners: merge request title check, tests on Python 3.13 and 3.9 and
-Ubuntu 24.04 and a Windows runner, package smoke test, and a version preview
-that squashes the merge request onto `master` and reports the version it would
-release.
-`[skip ci]` in the commit *title* (not body) disables the pipeline.
-
-Documentation lives in `docs/` and is indexed by `docs/NAVIGATOR.md`. Update
-`tests/README.md` when test structure changes.
+Run `mise run check` before opening a pull request. See `docs/NAVIGATOR.md`
+for the product and development documentation, and update `tests/README.md`
+when the test structure changes.

@@ -79,9 +79,6 @@ Status: released in v0.6.0; published wheel verified on all three launch environ
 
 Release evidence from 2026-09-15:
 
-- [Pipeline 410619](https://github.com/NickCrew/git-fence/-/pipelines/410619)
-  passed at `3fdd37a`, including standard Python, Python 3.9, Ubuntu 24.04,
-  native Windows, and release jobs.
 - Registry package `5013` contains v0.6.0. Release tag `v0.6.0` points to
   `1e7a1f6`. The published wheel SHA-256 is
   `f15cf1cba6f214b1a52515cdb72846339ec3b365373b0e8cb14d7fbaec9d1229`.

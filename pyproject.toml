@@ -59,30 +59,3 @@ markers = [
   "slow: Tests that take longer to run",
   "fast: Tests that run quickly (< 1 second)",
 ]
-
-[tool.semantic_release]
-version_toml = ["pyproject.toml:project.version"]
-tag_format = "v{version}"
-commit_parser = "conventional"
-commit_message = "chore(release): {version} [skip ci]"
-# uv.lock records the project's own version, so it goes stale on every
-# release unless it is regenerated and committed with the bump.
-build_command = "python -m pip install --quiet build uv && uv lock --quiet && python -m build"
-assets = ["uv.lock"]
-# Pre-1.0: a breaking change bumps the minor rather than declaring 1.0 by accident.
-major_on_zero = false
-allow_zero_version = true
-
-[tool.semantic_release.branches.master]
-match = "master"
-prerelease = false
-
-[tool.semantic_release.changelog]
-exclude_commit_patterns = ["^chore\\(release\\):"]
-
-[tool.semantic_release.changelog.default_templates]
-changelog_file = "CHANGELOG.md"
-
-[tool.semantic_release.remote]
-type = "gitlab"
-domain = "example.invalid"

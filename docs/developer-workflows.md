@@ -21,31 +21,17 @@ run:
 GIT_FENCE_REQUIRED_COMPLETION_SHELLS=bash,zsh,powershell uv run --locked python -m pytest tests/test_shell_completions.py -q
 ```
 
-The dedicated CI `completions` job installs all three shells and requires their
-checks to pass. Its PowerShell package is pinned by version and SHA-256 digest.
+## Build and package verification
 
-## Build and release verification
-
-`mise run package-smoke` builds the wheel and source archive, then installs the
-wheel in a disposable environment. The CLI and distribution metadata must both
-match the version in `pyproject.toml`. The source archive must contain the
-changelog, and both archives must contain the bundled skill. Installed skill
-setup, completions, diagnostics, Git dispatch, rebase and merge previews, and the
-behavioral self-test run before the check succeeds.
-
-The release job runs this same smoke suite against the versioned artifacts
-before publication. After upload, `scripts/verify_published_package.py` installs
-the exact version from the documented Artifactory consumer index with a fresh
-cache and refreshed index metadata on each attempt. Artifactory credentials are passed only to the install subprocess. CLI and metadata
-must match the requested version exactly. The helper retries visibility failures
-up to five times, then fails the release if the version cannot be verified.
+Run `mise run package-smoke` to build the wheel and source distribution,
+install the wheel outside the source checkout, and exercise the CLI and bundled skill.
 
 ## Persistent checks with Stagehand
 
 [Stagehand](https://github.com/NickCrew/stagehand) is an optional companion
 for checks that should survive an agent tool call or terminal interruption.
-Git Fence runs without Stagehand or tmux. Install Stagehand using its documented
-private index and verify `stagehand --version` and `tmux -V` first.
+Git Fence runs without Stagehand or tmux. Follow Stagehand's installation guide
+and verify `stagehand --version` and `tmux -V` first.
 
 Run from the intended Git Fence worktree. Replace `your-token` with a fresh
 identifier and reuse that exact session name in every invocation. Choose another
