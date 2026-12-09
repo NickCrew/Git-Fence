@@ -307,6 +307,26 @@ def main() -> int:
         ):
             raise RuntimeError("installed merge preview was not ready")
 
+        # Exercise the new index-only operation through the installed wheel.
+        (repo / "feature.txt").write_text("unstage smoke\n", encoding="utf-8")
+        _run(["git", "add", "--", "feature.txt"], cwd=repo)
+        index_path = Path(_run(["git", "rev-parse", "--path-format=absolute", "--git-path", "index"], cwd=repo))
+        index_before = index_path.read_bytes()
+        unstage = json.loads(_run(
+            [str(executable), "unstage", "--files", "feature.txt", "--dry-run", "--show-diff", "--json"],
+            env=environment, cwd=repo,
+        ))
+        if unstage.get("outcome") != "ready" or index_path.read_bytes() != index_before:
+            raise RuntimeError("installed unstage preview changed the index")
+        unstaged = json.loads(_run(
+            [str(executable), "unstage", "--files", "feature.txt", "--expect-state", unstage["expected_state"], "--json"],
+            env=environment, cwd=repo,
+        ))
+        if (unstaged.get("outcome") != "unstaged" or not unstaged.get("cleanup_complete")
+                or _run(["git", "diff", "--cached", "--name-only"], cwd=repo)
+                or (repo / "feature.txt").read_text(encoding="utf-8") != "unstage smoke\n"):
+            raise RuntimeError("installed unstage failed to preserve working content")
+
         # Exercise conflict staging from the installed wheel, outside the checkout.
         (repo / "feature.txt").write_text("main\n", encoding="utf-8")
         _run(["git", "add", "--", "feature.txt"], cwd=repo)
@@ -350,6 +370,86 @@ def main() -> int:
                 or _run(["git", "show", "-s", "--format=%P", "HEAD"], cwd=repo).split()
                 != [starting_head, target_head]):
             raise RuntimeError("installed resolution changed merge content or parents")
+
+        # Verify conditional local branch deletion from the installed wheel.
+        _run(["git", "branch", "delete-smoke"], cwd=repo)
+        deletion = json.loads(_run(
+            [str(executable), "branch", "delete", "delete-smoke", "--merged-into", "HEAD", "--dry-run", "--json"],
+            env=environment, cwd=repo,
+        ))
+        if deletion.get("outcome") != "ready" or not deletion.get("ancestry_verified"):
+            raise RuntimeError("installed branch deletion preview was not ready")
+        deleted = json.loads(_run(
+            [str(executable), "branch", "delete", "delete-smoke", "--merged-into", "HEAD",
+             "--expect-state", deletion["expected_state"], "--confirm", "--json"],
+            env=environment, cwd=repo,
+        ))
+        remaining = subprocess.run(["git", "show-ref", "--verify", "--quiet", "refs/heads/delete-smoke"], cwd=repo)
+        if deleted.get("outcome") != "deleted" or not deleted.get("cleanup_complete") or remaining.returncode != 1:
+            raise RuntimeError("installed conditional branch deletion failed verification")
+
+        # Exercise both native replay commands from the installed wheel.
+        _run(["git", "switch", "-qc", "replay-source"], cwd=repo)
+        (repo / "replay.txt").write_text("replayed\n", encoding="utf-8")
+        _run(["git", "add", "replay.txt"], cwd=repo)
+        _run(["git", "commit", "-qm", "replay source"], cwd=repo)
+        replay_oid = _run(["git", "rev-parse", "HEAD"], cwd=repo)
+        _run(["git", "switch", "-q", "main"], cwd=repo)
+        for replay_command in ("cherry-pick", "revert"):
+            if replay_command == "revert":
+                replay_oid = _run(["git", "rev-parse", "HEAD"], cwd=repo)
+            before_replay = _run(["git", "rev-parse", "HEAD"], cwd=repo)
+            replay_plan = json.loads(_run(
+                [str(executable), replay_command, replay_oid, "--dry-run", "--json"],
+                env=environment, cwd=repo,
+            ))
+            replay_result = json.loads(_run(
+                [str(executable), replay_command, replay_oid, "--expect-state", replay_plan["expected_state"],
+                 "--expect-tree", replay_plan["prepared_tree"], "--json"], env=environment, cwd=repo,
+            ))
+            if (replay_result.get("outcome") != "completed" or not replay_result.get("cleanup_complete")
+                    or _run(["git", "show", "-s", "--format=%P", "HEAD"], cwd=repo) != before_replay):
+                raise RuntimeError("installed " + replay_command + " failed verification")
+        if (repo / "replay.txt").exists():
+            raise RuntimeError("installed revert did not undo the replayed file")
+
+        # Restore and crash recovery must work from the installed distribution.
+        restore_file = repo / "feature.txt"
+        restore_original = restore_file.read_bytes()
+        restore_file.write_bytes(b"discarded smoke contents\n")
+        restore_args = [str(executable), "restore", "--worktree", "--files", "feature.txt"]
+        restore_plan = json.loads(_run([*restore_args, "--dry-run", "--json"], env=environment, cwd=repo))
+        restore_result = json.loads(_run(
+            [*restore_args, "--expect-state", restore_plan["expected_state"], "--confirm", "--json"],
+            env=environment, cwd=repo,
+        ))
+        if restore_result.get("outcome") != "restored" or restore_file.read_bytes() != restore_original:
+            raise RuntimeError("installed restore did not reproduce the index source")
+        restore_file.write_bytes(b"captured before process crash\n")
+        restore_plan = json.loads(_run([*restore_args, "--dry-run", "--json"], env=environment, cwd=repo))
+        crash_script = (
+            "import os,sys; from pathlib import Path; import git_fence.restore as m; "
+            "saved=m._save\n"
+            "def crash(path,journal,**kwargs):\n"
+            " saved(path,journal,**kwargs)\n"
+            " if kwargs.get('exclusive'): os._exit(77)\n"
+            "m._save=crash\n"
+            "m.git_restore(['feature.txt'],expected_state=sys.argv[1],confirm=True,cwd=Path.cwd())\n"
+        )
+        crash = subprocess.run([str(python), "-c", crash_script, restore_plan["expected_state"]], env=environment, cwd=repo, capture_output=True)
+        if crash.returncode != 77:
+            raise RuntimeError("installed restore crash probe did not reach the durable journal")
+        recovery_args = [str(executable), "lock", "recover", "--action", "rollback"]
+        recovery_plan = json.loads(_run([*recovery_args, "--dry-run", "--json"], env=environment, cwd=repo))
+        recovery_result = json.loads(_run(
+            [*recovery_args, "--expect-state", recovery_plan["expected_state"], "--confirm", "--json"],
+            env=environment, cwd=repo,
+        ))
+        if (recovery_result.get("outcome") != "rolled_back" or not recovery_result.get("cleanup_complete")
+                or restore_file.read_bytes() != b"captured before process crash\n"):
+            raise RuntimeError("installed restore rollback failed verification")
+        restore_plan = json.loads(_run([*restore_args, "--dry-run", "--json"], env=environment, cwd=repo))
+        _run([*restore_args, "--expect-state", restore_plan["expected_state"], "--confirm", "--json"], env=environment, cwd=repo)
 
         # Run the preserving fast-forward from the installed distribution.
         _run(["git", "switch", "-qc", "preserve-target"], cwd=repo)

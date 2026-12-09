@@ -430,7 +430,8 @@ git_resolve(
 ) -> tuple[int, ResolveReport]
 ```
 
-Previews or stages explicit currently unmerged files during a merge or rebase.
+Previews or stages explicit currently unmerged files during a merge, rebase,
+or validated single-commit cherry-pick or revert.
 Execution requires the preview's `expected_state`. The command preserves
 unselected index entries and leaves native operation state active. A `resolved`
 outcome can accompany a nonzero exit after publication; inspect the index and
@@ -982,11 +983,13 @@ run_git(
     cwd: Path | None = None,
     *,
     env: Mapping[str, str] | None = None,
+    input_text: str | None = None,
 ) -> tuple[int, str, str]
 ```
 
 Runs `git` with an argument list and returns `(return_code, stdout, stderr)`. The
-optional environment mapping overlays the current environment. The helper starts a
+optional environment mapping overlays the current environment. `input_text` supplies
+text to the Git process through standard input without invoking a shell. The helper starts a
 separate process group and terminates it if Python execution is interrupted. It
 does not apply mutation locks or policy checks by itself.
 
@@ -1131,3 +1134,151 @@ Runs Git while holding the shared transaction lock and returns
 `(return_code, stdout, stderr)`. A failed safety guard is returned in `stderr`. This
 primitive does not add command-specific validation, so prefer a high-level operation
 when one exists.
+
+### `UnstageReport`
+
+<!-- api:UnstageReport -->
+
+A schema-version-1 `TypedDict` describing state-bound index correction. Includes
+before/after entries, index fingerprints, expected state, blockers, cleanup,
+recovery guidance, and opt-in diff content. See
+[Unstage reports](automation.md#unstage-reports).
+
+### `git_unstage`
+
+<!-- api:git_unstage -->
+
+```python
+git_unstage(
+    files: list[str], *, expected_state: str | None = None,
+    dry_run: bool = False, show_diff: bool = False,
+    cwd: Path | None = None,
+) -> tuple[int, UnstageReport]
+```
+
+Previews or resets explicit literal index entries to HEAD while preserving
+working files, refs, and unrelated staging. An unborn HEAD removes selected
+entries. Execution requires the preview token. Returns `ready`, `unstaged`,
+`noop`, or failure with inspection guidance. Exit 2 requires inspection rather
+than automatic rollback or retry.
+
+
+### `BranchDeleteReport`
+
+<!-- api:BranchDeleteReport -->
+
+A schema-version-1 `TypedDict` for conditional local-ref deletion, including the
+old tip, integration target, worktree inventory, state token, cleanup status,
+blockers, and deliberate recreation command intent. See
+[Branch deletion reports](automation.md#branch-deletion-reports).
+
+### `git_branch_delete`
+
+<!-- api:git_branch_delete -->
+
+```python
+git_branch_delete(
+    name: str, *, merged_into: str, expected_state: str | None = None,
+    confirm: bool = False, dry_run: bool = False, cwd: Path | None = None,
+) -> tuple[int, BranchDeleteReport]
+```
+
+Deletes one local branch only when its previewed tip is contained in the explicit
+integration target and is not checked out in any registered worktree. Execution
+requires the preview token and confirmation. Preserves branch configuration and
+unrelated dirty files. Exit 2 requires inspection, with no automatic recreation.
+
+
+### `ReplayReport`
+
+<!-- api:ReplayReport -->
+
+A schema-version-1 `TypedDict` shared by single-commit cherry-pick and revert
+lifecycles. Includes resolved source/parent, prediction, full staged tree for
+continuation, native abort destination, state token, observed HEAD IDs, cleanup,
+blockers, recovery guidance, and opt-in diff. See
+[Single-commit replay reports](automation.md#single-commit-replay-reports).
+
+### `git_cherry_pick`
+
+<!-- api:git_cherry_pick -->
+
+```python
+git_cherry_pick(
+    commit: str | None = None, *, continue_operation: bool = False,
+    abort: bool = False, expected_state: str | None = None,
+    expected_tree: str | None = None, confirm: bool = False,
+    dry_run: bool = False, show_diff: bool = False, cwd: Path | None = None,
+) -> tuple[int, ReplayReport]
+```
+
+Replays one explicit non-root, non-merge commit or inspects/continues/aborts its
+matching native state. Start requires a clean index/worktree and attached HEAD.
+Execution requires state expectation and a complete predicted tree when available.
+Continuation binds the entire staged tree. Abort requires confirmation. No journal
+or automatic rollback is introduced. Exit 2 requires inspection of actual state.
+
+### `git_revert`
+
+<!-- api:git_revert -->
+
+```python
+git_revert(
+    commit: str | None = None, *, mainline: int | None = None,
+    continue_operation: bool = False, abort: bool = False,
+    expected_state: str | None = None, expected_tree: str | None = None,
+    confirm: bool = False, dry_run: bool = False,
+    show_diff: bool = False, cwd: Path | None = None,
+) -> tuple[int, ReplayReport]
+```
+
+Creates one inverse commit for an explicit non-root ancestor of HEAD. A merge
+requires valid explicit mainline selection; ordinary commits reject mainline.
+Shares the same state/tree expectations and matching-operation continuation and
+confirmed abort contracts as `git_cherry_pick`.
+
+### `RestoreReport`
+
+<!-- api:RestoreReport -->
+
+A schema-version-1 `TypedDict` for `restore` and `restore.recover`. Carries action,
+outcome, intended path, source/blob IDs and mode, old/new byte digests and sizes,
+discarded bytes, deletion status, state token, before/after HEAD and index,
+backup/journal paths, created directories, context drift, recovery lock state,
+blockers, cleanup status, recovery guidance, message and exit code. `diff` is
+present only when requested in a restore preview.
+
+### `git_restore`
+
+<!-- api:git_restore -->
+
+```python
+git_restore(
+    files: List[str], *, worktree: bool = True, source: Optional[str] = None,
+    expected_state: Optional[str] = None, confirm: bool = False,
+    dry_run: bool = False, show_diff: bool = False, cwd: Optional[Path] = None,
+) -> Tuple[int, RestoreReport]
+```
+
+Prepare one literal tracked regular working file using a complete copied source
+index and controlled checkout. Execution requires a preview token and confirmation,
+a durable backup, and unchanged bound state. Preserves HEAD, index and unrelated
+files. See [restore recovery](safety-and-recovery.md#working-file-restore-recovery)
+for the retained journal and the concurrent-editor limitation.
+
+### `git_restore_recover`
+
+<!-- api:git_restore_recover -->
+
+```python
+git_restore_recover(
+    *, action: str, expected_state: Optional[str] = None,
+    confirm: bool = False, dry_run: bool = False, cwd: Optional[Path] = None,
+) -> Tuple[int, RestoreReport]
+```
+
+Choose `finish` or `rollback`, preview, then execute with the token and confirmation.
+Rejects edited destinations and unsafe evidence. Repeated completed recovery is a
+no-op. This typed API exposes restore-specific recovery independently of the
+legacy `recover_transaction(repo_root, confirm=False)` text adapter, which refuses
+a restore journal without an explicit action.

@@ -1,7 +1,8 @@
 # Safety and recovery
 
-`git-fence` has two kinds of commands. The distinction determines what can be
-recovered after interruption.
+`git-fence` uses operation-specific transaction boundaries. Commit/patch journals,
+working-file restore backups, copied-index edits, and native Git conflict state
+have different recovery paths after interruption.
 
 ## Transactional commands
 
@@ -32,7 +33,7 @@ commit without changing an index, which is guarded separately.
 
 ## Guarded native Git commands
 
-Push, fetch, sync, merge, rebase, stash, branch, and mutating worktree
+Push, fetch, sync, merge, rebase, cherry-pick, revert, stash, branch, and mutating worktree
 commands run the shared mutation preflight, acquire the same transaction lock,
 check the preflight again, and then call native Git. They do not use the commit
 transaction journal because they do not publish an isolated-index commit.
@@ -43,7 +44,7 @@ transaction journal because they do not publish an isolated-index commit.
 | `fetch` | Holds the active-index transaction lock while updating refs. | Network, remote configuration, pruning semantics, and other worktrees with separate indexes. |
 | `sync` | Holds one lock across a one-branch fetch, local-state recheck, fast-forward proof, and merge of the fetched commit ID. Requires the default index and a clean, attached branch. | Network failure and remote-tracking-ref updates. A rejected divergence leaves HEAD unchanged but may leave the tracking ref updated. |
 | `merge` | Defaults to a provable fast-forward. Explicit `--no-ff` pins both parents, recomputes the merge-tree preview under the lock, and can require the conflict-free preview tree with `--expect-tree`. | Git creates the merge commit or stops in native merge state. Continue and confirmed abort remain available under the shared lock. |
-| `resolve` | Requires an active merge or rebase and explicit unmerged file paths. Execution requires a preview token binding HEAD, native metadata, index, selected contents, and prepared entries. | Atomically replaces the index with a prepared copy, preserving unselected entries. Native operation state remains active; no commit or continuation occurs. |
+| `resolve` | Requires an active merge, rebase, or validated single cherry-pick/revert and explicit unmerged paths. Execution requires a preview token binding HEAD, native metadata, index, selected contents, and prepared entries. | Atomically replaces the index with a prepared copy, preserving unselected entries. Native operation state remains active; no commit or continuation occurs. |
 | `rebase` | Requires a clean, attached, non-protected branch; rejects merge commits; and requires confirmation when replayed commits are reachable from local remote-tracking refs. | Git rewrites commits and may stop with conflicts. Continue and confirmed abort remain available under the shared lock. |
 | `stash drop` | Requires `--confirm`. | The stash entry is deleted by Git. |
 | `branch switch` | Requires an empty porcelain status. | Git performs the switch. |
@@ -150,3 +151,124 @@ leave locks or temporary indexes, so inspect their ownership before recovery.
 
 Merge and rebase are not journaled by git-fence. Git's native operation state is
 the recovery record until the operation finishes or is aborted.
+
+## Index-only correction
+
+`unstage` requires a preview token binding repository, active index bytes,
+HEAD/ref (including unborn HEAD), selected entries, prepared entries, index
+flags, and tracked/untracked working-file fingerprints. It prepares a complete
+index copy, verifies unselected entries and flags, then acquires Git's index
+lock and rechecks state before atomic replacement. Working files and refs are
+never intentionally written. Preview invokes no filters or commit hooks.
+
+There is no transaction journal for this single index publication. Before
+publication, failures leave the active index unchanged. Once replacement starts,
+interruption or unverifiable results return exit 2. Incomplete preparation
+cleanup also returns exit 2. Inspect status and index entries before preparing
+again; do not restore an old index over newer staging. Foreign index locks are
+never removed. Raw Git and editors do not honor the Git Fence lock. Rechecks
+detect observable drift but cannot exclude writes after the final check.
+
+
+## Branch deletion and attachment coordination
+
+`branch delete` binds the local branch tip, integration target identity and OID,
+HEAD/ref, active-index fingerprint, protection configuration, branch configuration,
+and complete registered worktree inventory. Under the common-directory lock and
+then the active-index lock, it revalidates those observations. A native
+`update-ref` transaction verifies the integration ref when applicable and deletes
+the branch with its expected old OID. It verifies branch absence and unchanged
+HEAD, index, configuration, target, and worktree inventory afterward.
+
+The additional coordination lock is `branches.git-fence.lock` in the common Git
+directory. Current `branch create`, `branch switch`, and `worktree add` acquire
+it before any active-index lock, including when called from a linked worktree.
+The existing active-index lock and journal protocols are unchanged. Ownership
+metadata and release use the existing exclusive, ownership-checked lock mechanism.
+A stale common lock fails closed. Inspect its hostname, PID, process identity,
+and unchanged file identity before deliberate removal; never remove a live,
+foreign, changed, or unprovably stale lock. Existing active-index lock recovery
+commands do not silently remove this separate coordination lock.
+
+Raw Git and older clients do not participate. Worktree inventory is rechecked
+immediately before and after deletion, but an external checkout in the final
+window cannot be excluded portably. Conditional ref deletion does not protect
+against worktree attachment. Detected post-deletion drift, interruption, or an
+unverifiable result returns exit 2. Preserve the recorded old tip and inspect
+actual refs and worktrees. Do not recreate automatically: another process may
+have reused the name. No Git Fence recovery journal is written for ref deletion.
+
+
+## Single-commit cherry-pick and revert
+
+These commands predict against an explicit merge base using Git's merge-tree
+engine. Preparation binds repository, default active index, full HEAD/ref,
+source and selected parent, source patch digest, affected paths, configuration,
+attributes, working-file fingerprints, and native metadata. State is rebuilt under
+the active-index transaction lock and compared immediately before native Git starts.
+A complete tree is required for clean starts and all continuations. No Git Fence
+journal is added. Native Git owns conflicts, empty-change stops, and abort state.
+
+Continuations require a matching single-commit marker. Optional sequencer metadata
+must agree on operation, source, original HEAD, abort safety, one todo entry, and
+supported options. Mixed merge/rebase/replay state and unknown sequencing reject.
+For a native single-commit marker without a sequencer directory, the native abort
+destination is the currently attached HEAD, displayed and bound by the abort token.
+Abort confirmation covers the previewed destination and discarded resolution paths.
+
+After execution starts, interruption, native failure, or an unverifiable result
+returns exit 2. Inspect the before/after HEAD IDs and actual native state. Resolve
+and continue or abort only when a matching operation remains. If no marker remains,
+inspect refs, index, and files instead of invoking an unavailable continuation.
+There is no automatic reset, retry, or rollback after possible publication.
+
+Execution disables signing, editors, rerere, and autostash. User commit hooks run
+only during execution; hook-induced parent/tree/content mismatches require
+inspection. Verified success checks a sole prior-HEAD parent, predicted tree, index,
+working state, attached ref, and cleared active markers. Git versions that retain
+an auxiliary `AUTO_MERGE` tree are qualified separately: it must match the committed
+tree or the bound prior auxiliary state, and is reported as `auto_merge_tree`.
+It does not authorize continuation. Raw Git and editors ignore Git Fence's lock;
+rechecks detect observable drift but cannot provide universal exclusion.
+
+## Working-file restore recovery
+
+Restore writes a private raw backup and prepared contents next to the active index,
+using `<index>.git-fence-restore-backup-<transaction>-<random>` and the corresponding
+`prepared` name. These files can contain sensitive discarded content. Recovery
+uses the existing `<index>.git-fence-transaction.json` journal path, with schema 3
+and operation `restore`. Backups and the journal remain until verified cleanup.
+Linked worktrees and alternate indexes keep their own backup locations.
+
+Before publication, failures clean owned temporary artifacts and preserve the
+working file. After the durable journal, interruptions or uncertain postconditions
+return 2 and retain recovery evidence. Phases are `prepared`,
+`replacement_started`, and `verified`; a verified journal can remain after partial
+cleanup. No automatic rollback runs. Inspect `status --json` and explicitly preview
+`lock recover --action finish` or `--action rollback`, then confirm with the matching
+state token. Rollback restores captured bytes and mode only when the destination
+still matches the original or prepared state. Intervening edits block recovery.
+A recorded rollback intent survives a second interruption. Repeating completed
+recovery is a no-op; interrupted verified cleanup can finish without rewriting.
+
+Recovery rejects corrupt backups, unsafe paths, unknown versions, active/unknown
+lock owners and every foreign Git index lock. A proven-dead same-host transaction
+lock can be reclaimed only during pinned recovery execution. Current unrelated
+staging, HEAD and files are preserved under a fresh recovery preview. The legacy
+commit/patch recovery flow continues to use its own fields and schema 2.
+
+The implementation fsyncs backup/prepared files and the journal before replacing
+the destination, creates its replacement beside the destination, then uses atomic
+rename and verifies bytes/mode and repository context. POSIX directory fsyncs are
+also attempted. Local macOS tests exercise real rename/fsync and process-crash
+recovery. Injected Windows-style permission failures preserve original content
+and inspectable backup; native Windows and Linux qualification remains CI work.
+This is process-crash recovery, with no universal power-loss durability claim.
+
+Editors and raw Git do not honor the shared lock. The last identity/content check
+and filesystem replacement cannot form a portable compare-and-swap. A concurrent
+edit in that final window can still be overwritten; the captured backup protects
+only the original bytes observed by this operation. Restore does not guarantee
+concurrent-editor isolation. Missing tracked parent directories can be created
+and are reported; empty directories may remain after rollback because recovery
+does not delete directories whose ownership it cannot prove.

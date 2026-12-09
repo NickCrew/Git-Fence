@@ -15,6 +15,10 @@ if HEAD still has the value observed at the start.
 | `patch.py` | Patch input handling and transaction dispatch. |
 | `hunks.py` | Content-bound unstaged-hunk discovery and selected-patch construction. |
 | `transaction.py` | Locks, isolated indexes, commit creation, compare-and-swap publication, cleanup, and recovery. |
+| `restore.py` | One-file checkout preparation, durable raw backup, schema-3 journal, and explicit finish/rollback. |
+| `resolve.py`, `unstage.py`, `index_edit.py` | State-bound copied-index edits without commit publication. |
+| `sequencer.py`, `cherry_pick.py`, `revert.py` | Validated single-commit native identity, prediction, resolution, continuation, and abort. |
+| `branch_lock.py` | Common-directory exclusion for branch deletion and branch attachment operations. |
 | `diagnostics.py` | Status, divergence, dry-run inspection, stale-lock handling, and recovery adapters. |
 | `results.py` | Public tuple aliases and structured-result typing contracts. |
 | `safety.py` | Shared mutation preflight and lock wrapper for ordinary Git mutations. |
@@ -145,3 +149,15 @@ Every Git subprocess runs in a process group. If Python is interrupted while
 waiting for Git, the runner terminates the group before returning control. This
 prevents a child Git or hook process from continuing to mutate repository state
 after the caller believes the transaction has stopped.
+
+## Working-file restore transaction
+
+`restore.py` shares active-index exclusion and signal handling, but has a distinct
+journal schema 3. A raw original backup and prepared checkout are fsynced next to
+the active index before journal publication. Phases delimit preparation, possible
+destination replacement, and verified cleanup. No commit, ref or index publication
+occurs. Recovery uses explicit finish/rollback previews bound to the journal,
+artifacts and current destination/context. Older journal readers reject schema 3.
+The destination replacement uses an adjacent file and atomic rename. See
+[restore recovery](safety-and-recovery.md#working-file-restore-recovery) for platform
+limits and the unavoidable final-window editor race.

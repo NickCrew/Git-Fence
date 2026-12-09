@@ -46,6 +46,129 @@ class ResolveReport(TypedDict, total=False):
     diff: str
 
 
+class UnstageReport(TypedDict, total=False):
+    """Versioned state-bound index correction report."""
+
+    schema_version: int
+    operation: str
+    action: str
+    outcome: str
+    repository_root: str
+    starting_head: str
+    intended_paths: List[str]
+    expected_state: str
+    old_index: str
+    prepared_index: str
+    new_index: str
+    entries: List[Dict[str, Any]]
+    blockers: List[str]
+    cleanup_complete: bool
+    recovery_action: str
+    message: str
+    exit_code: int
+    diff: str
+
+
+class BranchDeleteReport(TypedDict, total=False):
+    """Versioned conditional local-ref deletion report."""
+
+    schema_version: int
+    operation: str
+    action: str
+    repository_root: str
+    outcome: str
+    branch_ref: str
+    old_tip: str
+    new_tip: Optional[str]
+    target_ref: str
+    target_oid: str
+    starting_head: str
+    ending_head: str
+    expected_state: str
+    worktrees: List[Dict[str, str]]
+    ancestry_verified: bool
+    local_observation_only: bool
+    configuration_preserved: bool
+    cleanup_complete: bool
+    blockers: List[str]
+    recovery_command: List[str]
+    message: str
+    exit_code: int
+
+
+class ReplayReport(TypedDict, total=False):
+    """Single-commit native replay preview, execution, and recovery guidance."""
+
+    schema_version: int
+    operation: str
+    action: str
+    outcome: str
+    repository_root: str
+    starting_head: str
+    ending_head: str
+    starting_ref: str
+    ending_ref: str
+    source_oid: str
+    source_parent: str
+    mainline: Optional[int]
+    parents: List[Dict[str, Any]]
+    patch_sha256: str
+    intended_paths: List[str]
+    predicted_conflicts: List[str]
+    prepared_tree: str
+    abort_head: str
+    auto_merge_tree: Optional[str]
+    expected_state: str
+    blockers: List[str]
+    cleanup_complete: bool
+    recovery_action: str
+    message: str
+    exit_code: int
+    diff: str
+    diff_kind: str
+
+
+class RestoreReport(TypedDict, total=False):
+    """One-file working restoration and explicit journal recovery report."""
+
+    schema_version: int
+    operation: str
+    action: str
+    outcome: str
+    repository_root: str
+    intended_paths: List[str]
+    source: str
+    source_oid: str
+    blob_oid: str
+    blob_mode: str
+    old_exists: bool
+    new_exists: bool
+    old_content_sha256: str
+    new_content_sha256: str
+    discarded_byte_count: int
+    old_mode: int
+    intended_mode: int
+    new_byte_count: int
+    deletion: bool
+    expected_state: str
+    backup_path: Optional[str]
+    journal_path: str
+    starting_head: str
+    ending_head: str
+    old_index: str
+    new_index: str
+    recovery_pending: bool
+    context_drift: bool
+    lock_recovery: str
+    created_directories: List[str]
+    blockers: List[str]
+    cleanup_complete: bool
+    recovery_action: str
+    message: str
+    exit_code: int
+    diff: str
+
+
 class MutationPreflightState(TypedDict):
     """Structured result returned by :func:`mutation_preflight`."""
 

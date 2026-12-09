@@ -52,10 +52,36 @@ unavailable interpreters. Package verification tests cover exact version
 rejection and consumer installation against an authenticated local package
 index, without publishing artifacts or using registry credentials.
 
-Registry tests isolate all credential variables. Upload helpers require the
-read-write identity pair; published-package verification requires the read-only
-pair and keeps raw registry credentials out of installer subprocesses. The
-release preflight, the `preflight` input to the shared `python-semantic-release`
-component in `.gitlab-ci.yml`, refuses either missing pair before release
-creation. The version decision and retry checks now live in that component and
-are tested in `example/dev-tools/ci-components`.
+`test_git_unstage.py` covers literal index corrections, modifications, additions,
+deletions, partial staging, binary and non-ASCII paths, modes, absent working
+files, unborn HEAD, no-op selection, one rename endpoint, unrelated staging,
+state drift, native conflicts, foreign locks, publication signals, copy/cleanup
+failures, linked worktrees, alternate indexes, and CLI JSON. Installed-package
+smoke exercises preview and pinned execution from the wheel.
+
+
+`test_git_branch_delete.py` covers local integration proof, protected/symbolic/current
+refs, linked and missing worktree registrations, drift, packed refs, local
+remote-tracking proof, native ref-lock failures, interruption, explicit recreation,
+common-lock exclusion, and CLI JSON. Existing branch and worktree suites verify
+that attachment operations preserve their contracts under common-lock ordering.
+
+
+`test_git_replay.py` verifies real cherry-pick and revert predictions, text/binary,
+rename/delete/mode/Unicode changes, selected merge mainlines, ancestor admission,
+conflict identity, explicit resolution, complete staged continuation, confirmed
+abort, empty stops, drift, hooks, interruption at native publication and reset,
+foreign/dangling locks, linked worktrees, alternate-index rejection, unsupported
+Git capability, filter-free preview, and JSON. Existing resolve/merge/rebase tests
+retain their contracts under the shared native metadata classifier.
+
+
+`test_git_restore.py` verifies index/commit checkout, deletion, binary/mode/CRLF
+conversion, source attributes, missing directories, literal Unicode names, state
+drift, unsafe inputs, filter rejection, backup/journal/replacement/verification/
+cleanup failures, explicit finish and rollback, corrupted/foreign journals,
+intervening edits, repeated recovery, a real process crash with a dead lock,
+concurrent lock ownership, linked worktrees, alternate indexes, and CLI/diagnostics
+variants. Replacement permission failure tests exercise the Windows-style error
+path; platform CI qualifies native behavior. Package smoke restores a file and
+recovers an interrupted restore using the installed wheel.

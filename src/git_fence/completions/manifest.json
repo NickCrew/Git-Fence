@@ -43,6 +43,22 @@
           "name": "fetch"
         },
         {
+          "help": "Prepare one literal tracked file from the active index or an explicit commit. Require a state token and confirmation, preserve HEAD and index, and retain a versioned recovery journal after uncertain replacement.",
+          "name": "restore"
+        },
+        {
+          "help": "Predict a single-commit native cherry-pick. Require a preview state token and a complete predicted tree when available. Conflicts remain native Git state for explicit resolve, pinned continuation, or confirmed abort.",
+          "name": "cherry-pick"
+        },
+        {
+          "help": "Predict a single-commit inverse change. A merge requires explicit mainline selection. Require a preview state token and the predicted tree when available. Conflicts retain native state for resolve, continuation, or abort.",
+          "name": "revert"
+        },
+        {
+          "help": "Prepare an index-only correction for literal files. Requires a preview state token; preserves working files and unrelated staged entries. Staged additions become untracked. Unborn HEAD removes the selected entries.",
+          "name": "unstage"
+        },
+        {
           "help": "Prepare current file contents or deletions in a copied index. Execution requires the preview state token and preserves unrelated index entries. The command does not commit or continue the native operation.",
           "name": "resolve"
         },
@@ -63,7 +79,7 @@
           "name": "stash"
         },
         {
-          "help": "Create or safely switch local branches.",
+          "help": "Create, switch, or conditionally delete local branches.",
           "name": "branch"
         },
         {
@@ -110,6 +126,10 @@
         {
           "help": "Create a local branch without switching worktrees.",
           "name": "create"
+        },
+        {
+          "help": "Require ancestry in an explicit integration target and a preview state token. Reject protected branches and branches attached to any registered worktree. Preserve branch configuration and report the old tip for deliberate recreation.",
+          "name": "delete"
         },
         {
           "help": "Switch to an existing branch only from a clean working tree.",
@@ -175,6 +195,68 @@
         }
       ]
     },
+    "branch delete": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--merged-into"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--expect-state"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--confirm"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "name",
+          "nargs": null
+        }
+      ]
+    },
     "branch switch": {
       "children": [],
       "options": [
@@ -210,6 +292,92 @@
           "kind": "free-text",
           "name": "name",
           "nargs": null
+        }
+      ]
+    },
+    "cherry-pick": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--continue"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--abort"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--expect-state"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--expect-tree"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--confirm"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--show-diff"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "commit",
+          "nargs": "?"
         }
       ]
     },
@@ -498,6 +666,22 @@
           "kind": "free-text",
           "repeatable": false,
           "takes_value": false
+        },
+        {
+          "flags": [
+            "--action"
+          ],
+          "kind": "choice",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--expect-state"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
         },
         {
           "flags": [
@@ -945,6 +1129,179 @@
       ],
       "positionals": []
     },
+    "restore": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--worktree"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--files"
+          ],
+          "kind": "path",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--source"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--expect-state"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--confirm"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--show-diff"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
+    },
+    "revert": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--continue"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--abort"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--mainline"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--expect-state"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--expect-tree"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--confirm"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--show-diff"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": [
+        {
+          "choices": [],
+          "kind": "free-text",
+          "name": "commit",
+          "nargs": "?"
+        }
+      ]
+    },
     "self-test": {
       "children": [],
       "options": [
@@ -1294,6 +1651,61 @@
           "nargs": "?"
         }
       ]
+    },
+    "unstage": {
+      "children": [],
+      "options": [
+        {
+          "flags": [
+            "-h",
+            "--help"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--files"
+          ],
+          "kind": "path",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--expect-state"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": true
+        },
+        {
+          "flags": [
+            "--dry-run"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--show-diff"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        },
+        {
+          "flags": [
+            "--json"
+          ],
+          "kind": "free-text",
+          "repeatable": false,
+          "takes_value": false
+        }
+      ],
+      "positionals": []
     },
     "worktree": {
       "children": [

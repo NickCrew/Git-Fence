@@ -6,7 +6,7 @@ implementation details.
 
 from __future__ import annotations
 
-from .branch import git_branch_create, git_branch_switch
+from .branch import git_branch_create, git_branch_switch, git_branch_delete
 from .commit import git_commit
 from .diagnostics import (
     break_transaction_lock,
@@ -36,6 +36,10 @@ from .rebase import (
     git_rebase_start,
 )
 from .resolve import git_resolve
+from .unstage import git_unstage
+from .cherry_pick import git_cherry_pick
+from .revert import git_revert
+from .restore import git_restore, git_restore_recover
 from .results import (
     GitCommandResult,
     HunkInventory,
@@ -51,6 +55,10 @@ from .results import (
     RepositoryStatus,
     RebasePreview,
     ResolveReport,
+    UnstageReport,
+    ReplayReport,
+    RestoreReport,
+    BranchDeleteReport,
     StashEntry,
     TransactionPreview,
     WorktreeRecord,
@@ -121,6 +129,10 @@ __all__ = [
     "RepositoryStatus",
     "RebasePreview",
     "ResolveReport",
+    "UnstageReport",
+    "ReplayReport",
+    "RestoreReport",
+    "BranchDeleteReport",
     "TransactionPreview",
     "StashEntry",
     "WorktreeRecord",
@@ -147,6 +159,11 @@ __all__ = [
     "git_merge_continue_report",
     "git_merge_abort",
     "git_resolve",
+    "git_unstage",
+    "git_cherry_pick",
+    "git_revert",
+    "git_restore",
+    "git_restore_recover",
     "git_sync",
     "git_rebase_preview",
     "git_rebase_start",
@@ -160,6 +177,7 @@ __all__ = [
     "git_stash_drop",
     # branch
     "git_branch_create",
+    "git_branch_delete",
     "git_branch_switch",
     # worktree
     "WorktreeInfo",

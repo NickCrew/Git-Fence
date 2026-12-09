@@ -61,18 +61,21 @@ def _mutation_preflight(
     if index_error or active_index is None:
         blockers.append(index_error or "failed to resolve Git index")
     else:
-        if not ignore_transaction_lock and transaction_lock_path(active_index).exists():
+        if not ignore_transaction_lock and (transaction_lock_path(active_index).exists()
+                                            or transaction_lock_path(active_index).is_symlink()):
             blockers.append("transaction lock is present")
-        if transaction_journal_path(active_index).exists():
+        if (transaction_journal_path(active_index).exists()
+                or transaction_journal_path(active_index).is_symlink()):
             blockers.append("transaction recovery journal is present")
-        if active_index.with_name(active_index.name + ".lock").exists():
+        if (active_index.with_name(active_index.name + ".lock").exists()
+                or active_index.with_name(active_index.name + ".lock").is_symlink()):
             blockers.append("Git index lock is present")
 
     unfinished = _unfinished_git_operation(repo_root)
     if unfinished and unfinished not in allowed_unfinished_operations:
         blockers.append(f"unfinished Git {unfinished}")
     code, output, error = run_git(
-        ["ls-files", "--unmerged"],
+        ["-c", "core.fsmonitor=false", "ls-files", "--unmerged"],
         repo_root,
         env=_READ_ONLY_GIT_ENV,
     )
@@ -86,7 +89,7 @@ def _mutation_preflight(
     dirty_paths: List[str] = []
     if require_clean:
         code, output, error = run_git(
-            ["status", "--porcelain", "--untracked-files=normal"],
+            ["-c", "core.fsmonitor=false", "status", "--porcelain", "--untracked-files=normal"],
             repo_root,
             env=_READ_ONLY_GIT_ENV,
         )

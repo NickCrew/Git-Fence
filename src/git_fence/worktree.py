@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 from .run import resolve_repo_root, run_git
+from .branch_lock import branch_attachment_operation
 from .safety import (
     guarded_git_mutation,
     mutation_guard,
@@ -381,6 +382,7 @@ def _ensure_gitignore_entry(
 
 
 @signal_safe_operation
+@branch_attachment_operation
 def worktree_add(
     branch: str,
     *,

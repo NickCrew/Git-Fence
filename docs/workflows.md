@@ -366,3 +366,139 @@ Preview stale administrative records before pruning:
 git fence worktree prune --dry-run --verbose
 git fence worktree prune --verbose
 ```
+
+## Correct selected staging
+
+Use `unstage` to reset explicit index entries to HEAD while keeping working
+files, HEAD, and unrelated staging intact:
+
+```bash
+git-fence unstage --files path/to/file --dry-run --show-diff --json
+git-fence unstage --files path/to/file --expect-state <expected-state-token> --json
+```
+
+The optional diff describes the index correction. A staged addition becomes
+untracked; a staged deletion is restored to the index without recreating the
+working file. In an unborn repository, selected entries are removed from the
+index. A rename has two endpoints; list both to unstage both. An already correct
+selection returns `noop`. Paths are literal, including brackets in filenames.
+Directories, submodules, unmerged paths, active native operations, and sparse or
+hidden index entries are rejected. Linked worktrees and alternate indexes use
+their own active index.
+
+
+## Delete an integrated local branch
+
+Choose an integration target explicitly and inspect the local proof:
+
+```bash
+git-fence branch delete topic --merged-into main --dry-run --json
+git-fence branch delete topic --merged-into main --expect-state <expected-state-token> --confirm --json
+```
+
+Deletion requires the exact branch tip to be an ancestor of the target commit.
+Protected branches, symbolic branch refs, the current branch, and branches checked
+out in any registered worktree are rejected. Locked and missing worktree
+registrations are included in the inspection. No force, remote deletion, bulk
+selection, implicit fetch, or configuration cleanup is performed. A remote-tracking
+target proves only the locally observed ref, with no claim about the server.
+
+Branch-specific configuration remains. Git removes the ref and its reflog using
+its native ref transaction. The report records the old tip and a guarded branch
+creation command for deliberate recreation while the object remains available.
+This record does not retain unreachable objects against future garbage collection.
+A recreated name must never be overwritten during recovery.
+
+
+## Replay one commit
+
+Start from an attached branch with a born HEAD and clean index and working tree.
+Select one explicit non-root, non-merge commit and inspect the prediction:
+
+```bash
+git-fence cherry-pick <commit> --dry-run --show-diff --json
+git-fence cherry-pick <commit> --expect-state <expected-state-token> --expect-tree <prepared-tree> --json
+```
+
+The state token binds source selection, resolved source and parent, current
+HEAD/ref, index, working contents, native metadata, configuration, and predicted
+result. Conflict-free execution requires the complete predicted tree as well.
+A conflict-predicted start has no complete tree, so omit `--expect-tree`; execution
+can stop with native conflicts and exit 2. Empty changes also stop for inspection,
+with no automatic skip or successful no-op. A successful replay creates one commit
+whose sole parent is the prior HEAD. It never requests native fast-forward mode.
+
+Use the matching lifecycle for a real conflict:
+
+```bash
+git-fence resolve --files path/to/conflict --dry-run --json
+git-fence resolve --files path/to/conflict --expect-state <resolution-state-token> --json
+git-fence cherry-pick --continue --dry-run --show-diff --json
+git-fence cherry-pick --continue --expect-state <expected-state-token> --expect-tree <prepared-tree> --json
+```
+
+Continuation includes the entire staged tree, including manually staged additions.
+To discard resolutions, inspect the destination and affected paths, then confirm:
+
+```bash
+git-fence cherry-pick --abort --dry-run --json
+git-fence cherry-pick --abort --expect-state <expected-state-token> --confirm --json
+```
+
+The single-commit classifier rejects mixed, malformed, unknown, and multi-entry
+sequencer state. `resolve` stages explicit paths and never advances the operation.
+Linked worktrees use their own native state and index. Non-default active indexes
+and sparse or hidden entries are rejected before execution. The first version qualifies the files reference backend. Preview requires Git
+support for `merge-tree --write-tree --merge-base`; unsupported capability is a
+rejection. Configured external merge drivers, content filters, and unsupported
+content attributes are rejected. Preview runs no user hooks or filters.
+
+## Undo one ancestor commit
+
+`revert` adds one inverse commit while preserving history and later unrelated
+committed changes. It uses the same prediction and native recovery lifecycle:
+
+```bash
+git-fence revert <commit> --dry-run --show-diff --json
+git-fence revert <commit> --expect-state <expected-state-token> --expect-tree <prepared-tree> --json
+git-fence revert --continue --dry-run --show-diff --json
+git-fence revert --continue --expect-state <expected-state-token> --expect-tree <prepared-tree> --json
+git-fence revert --abort --dry-run --json
+git-fence revert --abort --expect-state <expected-state-token> --confirm --json
+```
+
+The target must be an ancestor of HEAD. A merge requires `--mainline <n>` on both
+start preview and execution. Inspect the numbered parent identities and subjects
+before choosing one. The inverse is relative to that parent, and the result is an
+ordinary single-parent commit. Reverting a merge affects what later merges consider
+already merged. Root commits, implicit mainline selection, and mainline on an
+ordinary commit are rejected. Repeated or empty reverts stop for inspection.
+
+## Restore one working file
+
+Preview exactly one literal tracked regular file from its stage-zero index entry:
+
+```bash
+git-fence restore --worktree --files src/parser.py --dry-run --show-diff --json
+git-fence restore --worktree --files src/parser.py --expect-state "$expected_state" --confirm --json
+```
+
+Inspect the source, discarded bytes, deletion status and optional diff, then pass
+the preview's `expected_state` to execution. Add `--source <commit>` to both calls
+to select that commit's entry, including a previewed deletion when absent there.
+HEAD, the complete active index and unrelated working files remain unchanged.
+Built-in EOL conversion applies; custom filters and encodings reject. Symlinks,
+directories, submodules, sparse/hidden paths and untracked collisions reject.
+Use [unstage](#correct-selected-staging) to correct staging instead.
+
+If exit 2 leaves a journal, inspect the destination and backup before choosing:
+
+```bash
+git-fence lock recover --action rollback --dry-run --json
+git-fence lock recover --action rollback --expect-state "$expected_state" --confirm --json
+```
+
+`finish` installs the prepared state. `rollback` restores the captured original.
+Each action requires its own fresh preview. An edited destination blocks either
+action and retains the backup. Follow [restore recovery](safety-and-recovery.md#working-file-restore-recovery)
+for artifact locations, concurrency limits and platform evidence.

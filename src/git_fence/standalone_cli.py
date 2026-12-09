@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
-from .branch import git_branch_create, git_branch_switch
+from .branch import git_branch_create, git_branch_switch, git_branch_delete
 from .commit import _git_commit_result, _validate_inputs, _verify_files_exist
 from .completion import completion_script
 from .diagnostics import (
@@ -44,6 +44,10 @@ from .rebase import (
     git_rebase_start,
 )
 from .resolve import git_resolve
+from .unstage import git_unstage
+from .cherry_pick import git_cherry_pick
+from .revert import git_revert
+from .restore import git_restore, git_restore_recover
 from .results import OperationRecord
 from .run import resolve_repo_root
 from .self_test import self_test_report
@@ -81,8 +85,61 @@ _COMMON_ARGUMENT_HELP = {
 }
 
 _COMMAND_HELP = {
+    "restore": (
+        "Restore one working file with a durable backup",
+        "Prepare one literal tracked file from the active index or an explicit commit. "
+        "Require a state token and confirmation, preserve HEAD and index, and retain "
+        "a versioned recovery journal after uncertain replacement.",
+        "git-fence restore --worktree --files path/to/file --dry-run --json",
+        {
+            "worktree": "Replace only the working file; the index is preserved",
+            "files": "Exactly one literal tracked file; directories, symlinks, and submodules reject",
+            "source": "Explicit source commit; defaults to the pinned stage-zero index entry",
+            "expected_state": "Require the 64-character expected_state returned by preview",
+        },
+    ),
+    "cherry-pick": (
+        "Replay one explicit non-merge commit",
+        "Predict a single-commit native cherry-pick. Require a preview state token "
+        "and a complete predicted tree when available. Conflicts remain native Git "
+        "state for explicit resolve, pinned continuation, or confirmed abort.",
+        "git-fence cherry-pick <commit> --dry-run --json",
+        {
+            "commit": "One explicit non-root, non-merge commit; ranges and batches are rejected",
+            "continue_operation": "Continue only a validated matching single-commit cherry-pick",
+            "abort": "Abort only matching native state; execution requires --confirm",
+            "expected_state": "Require the full expected_state returned by the matching action preview",
+            "expected_tree": "Require the complete prepared_tree when prediction is conflict-free or continuing",
+        },
+    ),
+    "revert": (
+        "Undo one explicit ancestor commit through a new commit",
+        "Predict a single-commit inverse change. A merge requires explicit mainline "
+        "selection. Require a preview state token and the predicted tree when "
+        "available. Conflicts retain native state for resolve, continuation, or abort.",
+        "git-fence revert <commit> --dry-run --json",
+        {
+            "commit": "One explicit ancestor commit; root commits and batches are rejected",
+            "mainline": "Required parent number for a merge; rejected for ordinary commits",
+            "continue_operation": "Continue only a validated matching single-commit revert",
+            "abort": "Abort only matching native state; execution requires --confirm",
+            "expected_state": "Require the full expected_state returned by the matching action preview",
+            "expected_tree": "Require the complete prepared_tree when prediction is conflict-free or continuing",
+        },
+    ),
+    "unstage": (
+        "Reset explicit index entries to HEAD",
+        "Prepare an index-only correction for literal files. Requires a preview state "
+        "token; preserves working files and unrelated staged entries. Staged additions "
+        "become untracked. Unborn HEAD removes the selected entries.",
+        "git-fence unstage --files path/to/file --dry-run --json",
+        {
+            "files": "Explicit tracked or staged files; directories and submodules are rejected",
+            "expected_state": "Require the 64-character expected_state returned by preview",
+        },
+    ),
     "resolve": (
-        "Mark explicit merge or rebase conflicts resolved",
+        "Mark explicit native operation conflicts resolved",
         "Prepare current file contents or deletions in a copied index. Execution "
         "requires the preview state token and preserves unrelated index entries. "
         "The command does not commit or continue the native operation.",
@@ -290,9 +347,21 @@ _COMMAND_HELP = {
     ),
     "branch": (
         "Safe branch operations",
-        "Create or safely switch local branches.",
+        "Create, switch, or conditionally delete local branches.",
         "git fence branch create feature/example --from main",
         {},
+    ),
+    "branch delete": (
+        "Delete one integrated local branch conditionally",
+        "Require ancestry in an explicit integration target and a preview state token. "
+        "Reject protected branches and branches attached to any registered worktree. "
+        "Preserve branch configuration and report the old tip for deliberate recreation.",
+        "git-fence branch delete topic --merged-into main --dry-run --json",
+        {
+            "name": "One local branch name, with no force or bulk selection",
+            "merged_into": "Explicit integration ref or commit; only local observation is verified",
+            "expected_state": "Require the 64-character expected_state from preview",
+        },
     ),
     "branch create": (
         "Create a local branch",
@@ -378,8 +447,9 @@ _COMMAND_HELP = {
         "Verify and reconcile a durable transaction journal after interruption. "
         "Recovery validates repository, index, HEAD, and prepared state before "
         "mutation.",
-        "git fence lock recover --dry-run --json",
-        {},
+        "git fence lock recover --action rollback --dry-run --json",
+        {"action": "Explicit finish or rollback for a restore journal",
+         "expected_state": "Require the matching restore recovery preview token"},
     ),
 }
 
@@ -502,6 +572,38 @@ def build_parser() -> argparse.ArgumentParser:
     fetch.add_argument("--dry-run", action="store_true")
     fetch.add_argument("--json", action="store_true")
 
+    restore = sub.add_parser("restore")
+    restore.add_argument("--worktree", action="store_true", required=True)
+    restore.add_argument("--files", nargs="+", required=True)
+    restore.add_argument("--source")
+    restore.add_argument("--expect-state", dest="expected_state")
+    restore.add_argument("--confirm", action="store_true")
+    restore.add_argument("--dry-run", action="store_true")
+    restore.add_argument("--show-diff", action="store_true")
+    restore.add_argument("--json", action="store_true")
+
+    for command_name in ("cherry-pick", "revert"):
+        replay_parser = sub.add_parser(command_name)
+        replay_parser.add_argument("commit", nargs="?")
+        replay_mode = replay_parser.add_mutually_exclusive_group()
+        replay_mode.add_argument("--continue", dest="continue_operation", action="store_true")
+        replay_mode.add_argument("--abort", action="store_true")
+        if command_name == "revert":
+            replay_parser.add_argument("--mainline", type=int)
+        replay_parser.add_argument("--expect-state", dest="expected_state")
+        replay_parser.add_argument("--expect-tree", dest="expected_tree")
+        replay_parser.add_argument("--confirm", action="store_true")
+        replay_parser.add_argument("--dry-run", action="store_true")
+        replay_parser.add_argument("--show-diff", action="store_true")
+        replay_parser.add_argument("--json", action="store_true")
+
+    unstage = sub.add_parser("unstage", help="Reset explicit index entries to HEAD")
+    unstage.add_argument("--files", nargs="+", required=True)
+    unstage.add_argument("--expect-state", dest="expected_state")
+    unstage.add_argument("--dry-run", action="store_true")
+    unstage.add_argument("--show-diff", action="store_true")
+    unstage.add_argument("--json", action="store_true")
+
     resolve = sub.add_parser("resolve", help="Mark explicit conflict paths resolved")
     resolve.add_argument("--files", nargs="+", required=True)
     resolve.add_argument("--expect-state", dest="expected_state")
@@ -572,6 +674,13 @@ def build_parser() -> argparse.ArgumentParser:
     branch_create.add_argument("--from", dest="from_ref")
     branch_create.add_argument("--dry-run", action="store_true")
     branch_create.add_argument("--json", action="store_true")
+    branch_delete = branch_sub.add_parser("delete")
+    branch_delete.add_argument("name")
+    branch_delete.add_argument("--merged-into", required=True)
+    branch_delete.add_argument("--expect-state", dest="expected_state")
+    branch_delete.add_argument("--confirm", action="store_true")
+    branch_delete.add_argument("--dry-run", action="store_true")
+    branch_delete.add_argument("--json", action="store_true")
     branch_switch = branch_sub.add_parser("switch")
     branch_switch.add_argument("name")
     branch_switch.add_argument("--dry-run", action="store_true")
@@ -619,6 +728,8 @@ def build_parser() -> argparse.ArgumentParser:
     lock_break.add_argument("--dry-run", action="store_true")
     lock_break.add_argument("--json", action="store_true")
     lock_recover = lock_sub.add_parser("recover")
+    lock_recover.add_argument("--action", choices=("finish", "rollback"))
+    lock_recover.add_argument("--expect-state", dest="expected_state")
     lock_recover.add_argument("--confirm", action="store_true")
     lock_recover.add_argument("--dry-run", action="store_true")
     lock_recover.add_argument("--json", action="store_true")
@@ -918,8 +1029,40 @@ def main(argv: Optional[List[str]] = None) -> int:
     args = build_parser().parse_args(argv)
     command = args.command
     cwd = args.repo.resolve() if args.repo else Path.cwd()
-    if command == "resolve":
-        code, report = git_resolve(
+    if command == "restore":
+        code, report = git_restore(args.files, worktree=args.worktree, source=args.source,
+                                   expected_state=args.expected_state, confirm=args.confirm,
+                                   dry_run=args.dry_run, show_diff=args.show_diff, cwd=cwd)
+        if args.json:
+            return _emit_json(code, report)
+        _emit(code, report["message"])
+        if code == 0 and args.dry_run:
+            sys.stdout.write(f"Expected state: {report['expected_state']}\n")
+            if args.show_diff:
+                sys.stdout.write(report.get("diff", ""))
+        return code
+    if command in {"cherry-pick", "revert"}:
+        operation = git_cherry_pick if command == "cherry-pick" else git_revert
+        parameters = dict(continue_operation=args.continue_operation, abort=args.abort,
+                          expected_state=args.expected_state, expected_tree=args.expected_tree,
+                          confirm=args.confirm, dry_run=args.dry_run,
+                          show_diff=args.show_diff, cwd=cwd)
+        if command == "revert":
+            parameters["mainline"] = args.mainline
+        code, report = operation(args.commit, **parameters)
+        if args.json:
+            return _emit_json(code, report)
+        _emit(code, report["message"])
+        if code == 0 and args.dry_run:
+            sys.stdout.write(f"Expected state: {report['expected_state']}\n")
+            if report['prepared_tree']:
+                sys.stdout.write(f"Expected tree: {report['prepared_tree']}\n")
+            if args.show_diff:
+                sys.stdout.write(report.get("diff", ""))
+        return code
+    if command in {"resolve", "unstage"}:
+        operation = git_resolve if command == "resolve" else git_unstage
+        code, report = operation(
             args.files, expected_state=args.expected_state, dry_run=args.dry_run,
             show_diff=args.show_diff, cwd=cwd,
         )
@@ -1514,6 +1657,17 @@ def main(argv: Optional[List[str]] = None) -> int:
             dry_run=args.dry_run,
         )
     if command == "branch":
+        if args.branch_command == "delete":
+            code, report = git_branch_delete(
+                args.name, merged_into=args.merged_into, expected_state=args.expected_state,
+                confirm=args.confirm, dry_run=args.dry_run, cwd=cwd,
+            )
+            if args.json:
+                return _emit_json(code, report)
+            _emit(code, report["message"])
+            if code == 0 and args.dry_run:
+                sys.stdout.write(f"Expected state: {report['expected_state']}\n")
+            return code
         if args.branch_command == "create":
             result = git_branch_create(
                 args.name,
@@ -1657,6 +1811,17 @@ def main(argv: Optional[List[str]] = None) -> int:
             as_json=args.json,
             dry_run=args.dry_run,
         )
+    status_code, recovery_status = lock_status(repo)
+    is_restore = recovery_status.get("recovery", {}).get("operation") == "restore" if status_code == 0 else False
+    if is_restore or args.action is not None or args.expected_state is not None:
+        code, report = git_restore_recover(action=args.action or "", expected_state=args.expected_state,
+                                           confirm=args.confirm, dry_run=args.dry_run, cwd=repo)
+        if args.json:
+            return _emit_json(code, report)
+        _emit(code, report["message"])
+        if code == 0 and args.dry_run:
+            sys.stdout.write(f"Expected state: {report['expected_state']}\n")
+        return code
     if args.dry_run:
         code, message = recover_transaction(repo, confirm=False)
         if code == 2 and "confirmation required" in message.lower():

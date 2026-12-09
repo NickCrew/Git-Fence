@@ -170,7 +170,7 @@ class TestDiagnostics:
         repo = _repo(tmp_path)
         code, status = repository_status(repo)
         assert code == 0
-        assert status["schema_version"] == 1
+        assert status["schema_version"] == 2
         assert status["repository_root"] == str(repo)
         assert status["head"] == _git("rev-parse", "HEAD", cwd=repo)
         assert status["staged_change_count"] == 0

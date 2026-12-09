@@ -109,7 +109,7 @@ Representative shape:
   },
   "repository_root": "/repo",
   "recommended_action": "none",
-  "schema_version": 1,
+  "schema_version": 2,
   "staged_change_count": 0,
   "unfinished_operation": "",
   "unmerged_paths": [],
@@ -414,3 +414,93 @@ installation, even if cleanup needs attention. Inspect `cleanup_complete` after
 errors for leftover temporary files or a preserved link backup. Installation
 uses filesystem operations, without a Git transaction lock or recovery journal.
 An interruption can leave an incomplete copy or temporary file; inspect the reported destination before retrying.
+
+## Unstage reports
+
+`unstage` emits one `UnstageReport` JSON record at schema version 1. It includes
+`operation`, `action`, `outcome`, `intended_paths`, `starting_head`,
+`expected_state`, `old_index`, `prepared_index`, `new_index`, `entries`,
+`blockers`, `cleanup_complete`, `recovery_action`, `message`, and `exit_code`.
+Each entry describes its before/after stage entries and `becomes_untracked`.
+Content appears only with `--dry-run --show-diff`.
+
+Preview returns `ready`. Execution requires its `expected_state` and returns
+`unstaged` or `noop`. Rejection returns exit 1. Exit 2 means publication started
+or preparation cleanup failed and inspection is required. `publication_started`
+means replacement may have occurred; `unstaged` with exit 2 means publication
+occurred but verification or cleanup failed. Use the numeric exit code and
+blockers alongside outcome. Do not automatically retry an uncertain result.
+
+
+## Branch deletion reports
+
+`branch delete` returns one schema-version-1 `BranchDeleteReport`. It includes
+`operation` (`branch.delete`), `action`, `outcome`, `branch_ref`, `old_tip`, `new_tip`,
+`target_ref`, `target_oid`, `starting_head`, `ending_head`, `expected_state`,
+`worktrees`, `ancestry_verified`, `local_observation_only`,
+`configuration_preserved`, `cleanup_complete`, `blockers`, `recovery_command`,
+`message`, and `exit_code`.
+
+`new_tip` is null until inspected and an empty string for verified absence.
+A ready preview returns `ready`; verified deletion returns `deleted`. Rejection
+before mutation or a verified unchanged native failure returns exit 1. A result
+requiring inspection after execution starts returns exit 2 with `deleted` or
+`attention_required`. Do not equate a local remote-tracking target with current
+server state. Recovery command fields are intent for a new guarded preview,
+never an instruction to overwrite a reused branch name.
+
+
+## Single-commit replay reports
+
+`cherry-pick` and `revert` return `ReplayReport` at schema version 1. Every action
+returns one JSON record with `operation`, `action` (`start`, `continue`, or `abort`),
+`outcome`, `starting_head`, `ending_head`, `starting_ref`, `ending_ref`, `source_oid`,
+`source_parent`, `mainline`, `parents`, `patch_sha256`, `intended_paths`,
+`predicted_conflicts`, `prepared_tree`, `abort_head`, `auto_merge_tree`,
+`expected_state`, `blockers`, `cleanup_complete`, `recovery_action`, `message`,
+`exit_code`, and `repository_root`. Parent entries contain number, OID, and subject.
+`auto_merge_tree` is null until verified, empty when absent, or a qualified auxiliary
+tree OID. Diff content appears only with `--dry-run --show-diff`, together with
+`diff_kind` (`prepared_tree`, `source_patch`, or `discarded_working_changes`).
+
+A preview returns `ready` with exit 0. Execution requires the matching action's
+state token; clean starts and continuations also require `prepared_tree` through
+`--expect-tree`. Abort requires confirmation and a state token. Success returns
+`completed` or `aborted`. Rejection before native execution returns exit 1.
+`stopped` or `attention_required`, post-execution verification failure, and
+incomplete preparation cleanup return exit 2. Always inspect exit code and blockers
+alongside outcome. A stopped replay can mean conflicts, an empty change, or a native
+failure; use observed recovery guidance and never automatically skip or retry.
+
+## Working-file restore and recovery
+
+`restore --worktree --files <path>` emits `RestoreReport` at schema version 1.
+`--dry-run` requires neither confirmation nor an expectation. Execution requires
+its `expected_state` and `--confirm`. Only `--show-diff` adds content. Metadata
+includes source commit/blob/mode, old/new content SHA-256, existence, byte counts,
+deletions, starting/ending HEAD and index fingerprints, cleanup and recovery state.
+`discarded_byte_count` is the captured original size when bytes or mode change.
+The state token binds destination identity, parents, attributes, source and context.
+
+`lock status` and `status` now use diagnostics schema version 2. A present valid
+journal has `recovery.operation` equal to `restore` or `commit-or-patch`.
+The restore variant exposes transaction ID, phase, intent, intended path, backup
+and prepared paths without inventing commit or reconciliation-index fields.
+Commit/patch journals retain their existing schema version 2 on disk. Restore
+journals use schema version 3 in the same protocol path. Older schema-2 readers
+reject that version before interpreting recovery fields.
+
+For restore journals, `lock recover --action finish|rollback --dry-run --json`
+emits a schema-version-1 `RestoreReport` with operation `restore.recover`. Execute
+with that preview's `--expect-state` and `--confirm`. A confirmed-dead same-host
+lock is reported by `lock_recovery`; execution revalidates before reclaiming it.
+A recovery preview can return 0 while `recovery_pending` is true and a dead lock
+makes `cleanup_complete` false. No lock is broken by preview. An absent journal
+returns an idempotent `noop` without altering files.
+
+Recovery pins current context. Freshly previewed unrelated staging or HEAD drift
+is acknowledged by `context_drift` and preserved. Destination edits outside the
+captured old/prepared states, corrupt artifacts, foreign paths, and unsupported
+journals return 2 and preserve evidence. Exit 2 also covers an interrupted write
+or incomplete cleanup. Inspect the report and retained backup before another
+explicit recovery preview.

@@ -10,7 +10,7 @@ The executable name may be written as either `git fence` or `git-fence`.
 <!-- cli:global -->
 
 ```text
-git fence [-h] [-C REPO] [--version] {skill,doctor,self-test,completion,status,hunks,commit,patch,push,fetch,resolve,merge,sync,rebase,stash,branch,worktree,lock} ...
+git fence [-h] [-C REPO] [--version] {skill,doctor,self-test,completion,status,hunks,commit,patch,push,fetch,restore,cherry-pick,revert,unstage,resolve,merge,sync,rebase,stash,branch,worktree,lock} ...
 ```
 
 | Argument or option | Meaning |
@@ -244,6 +244,106 @@ git fence fetch [-h] [--prune] [--dry-run] [--json] [remote] [refspec]
 git fence fetch origin --prune
 ```
 
+## `git fence restore`
+
+<!-- cli:restore -->
+
+Prepare one literal tracked file from the active index or an explicit commit. Require a state token and confirmation, preserve HEAD and index, and retain a versioned recovery journal after uncertain replacement.
+
+```text
+git fence restore [-h] --worktree --files FILES [FILES ...] [--source SOURCE] [--expect-state EXPECTED_STATE] [--confirm] [--dry-run] [--show-diff] [--json]
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `--worktree` | Replace only the working file; the index is preserved |
+| `--files FILES` | Exactly one literal tracked file; directories, symlinks, and submodules reject |
+| `--source SOURCE` | Explicit source commit; defaults to the pinned stage-zero index entry |
+| `--expect-state EXPECTED_STATE` | Require the 64-character expected_state returned by preview |
+| `--confirm` | Confirm an operation that can discard or recover state |
+| `--dry-run` | Validate and preview without performing the mutation |
+| `--show-diff` | Emit the exact prepared diff; requires --dry-run and may expose secrets |
+| `--json` | Emit a versioned JSON record |
+
+```bash
+git-fence restore --worktree --files path/to/file --dry-run --json
+```
+
+## `git fence cherry-pick`
+
+<!-- cli:cherry-pick -->
+
+Predict a single-commit native cherry-pick. Require a preview state token and a complete predicted tree when available. Conflicts remain native Git state for explicit resolve, pinned continuation, or confirmed abort.
+
+```text
+git fence cherry-pick [-h] [--continue | --abort] [--expect-state EXPECTED_STATE] [--expect-tree EXPECTED_TREE] [--confirm] [--dry-run] [--show-diff] [--json] [commit]
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `[commit]` | One explicit non-root, non-merge commit; ranges and batches are rejected |
+| `--continue` | Continue only a validated matching single-commit cherry-pick |
+| `--abort` | Abort only matching native state; execution requires --confirm |
+| `--expect-state EXPECTED_STATE` | Require the full expected_state returned by the matching action preview |
+| `--expect-tree EXPECTED_TREE` | Require the complete prepared_tree when prediction is conflict-free or continuing |
+| `--confirm` | Confirm an operation that can discard or recover state |
+| `--dry-run` | Validate and preview without performing the mutation |
+| `--show-diff` | Emit the exact prepared diff; requires --dry-run and may expose secrets |
+| `--json` | Emit a versioned JSON record |
+
+```bash
+git-fence cherry-pick <commit> --dry-run --json
+```
+
+## `git fence revert`
+
+<!-- cli:revert -->
+
+Predict a single-commit inverse change. A merge requires explicit mainline selection. Require a preview state token and the predicted tree when available. Conflicts retain native state for resolve, continuation, or abort.
+
+```text
+git fence revert [-h] [--continue | --abort] [--mainline MAINLINE] [--expect-state EXPECTED_STATE] [--expect-tree EXPECTED_TREE] [--confirm] [--dry-run] [--show-diff] [--json] [commit]
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `[commit]` | One explicit ancestor commit; root commits and batches are rejected |
+| `--continue` | Continue only a validated matching single-commit revert |
+| `--abort` | Abort only matching native state; execution requires --confirm |
+| `--mainline MAINLINE` | Required parent number for a merge; rejected for ordinary commits |
+| `--expect-state EXPECTED_STATE` | Require the full expected_state returned by the matching action preview |
+| `--expect-tree EXPECTED_TREE` | Require the complete prepared_tree when prediction is conflict-free or continuing |
+| `--confirm` | Confirm an operation that can discard or recover state |
+| `--dry-run` | Validate and preview without performing the mutation |
+| `--show-diff` | Emit the exact prepared diff; requires --dry-run and may expose secrets |
+| `--json` | Emit a versioned JSON record |
+
+```bash
+git-fence revert <commit> --dry-run --json
+```
+
+## `git fence unstage`
+
+<!-- cli:unstage -->
+
+Prepare an index-only correction for literal files. Requires a preview state token; preserves working files and unrelated staged entries. Staged additions become untracked. Unborn HEAD removes the selected entries.
+
+```text
+git fence unstage [-h] --files FILES [FILES ...] [--expect-state EXPECTED_STATE] [--dry-run] [--show-diff] [--json]
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `--files FILES` | Explicit tracked or staged files; directories and submodules are rejected |
+| `--expect-state EXPECTED_STATE` | Require the 64-character expected_state returned by preview |
+| `--dry-run` | Validate and preview without performing the mutation |
+| `--show-diff` | Emit the exact prepared diff; requires --dry-run and may expose secrets |
+| `--json` | Emit a versioned JSON record |
+
+```bash
+git-fence unstage --files path/to/file --dry-run --json
+```
+
 ## `git fence resolve`
 
 <!-- cli:resolve -->
@@ -437,10 +537,10 @@ git fence stash drop 0 --confirm
 
 <!-- cli:branch -->
 
-Create or safely switch local branches.
+Create, switch, or conditionally delete local branches.
 
 ```text
-git fence branch [-h] {create,switch} ...
+git fence branch [-h] {create,delete,switch} ...
 ```
 
 ```bash
@@ -466,6 +566,29 @@ git fence branch create [-h] [--from FROM_REF] [--dry-run] [--json] name
 
 ```bash
 git fence branch create feature/example --from main
+```
+
+### `git fence branch delete`
+
+<!-- cli:branch delete -->
+
+Require ancestry in an explicit integration target and a preview state token. Reject protected branches and branches attached to any registered worktree. Preserve branch configuration and report the old tip for deliberate recreation.
+
+```text
+git fence branch delete [-h] --merged-into MERGED_INTO [--expect-state EXPECTED_STATE] [--confirm] [--dry-run] [--json] name
+```
+
+| Argument or option | Meaning |
+| --- | --- |
+| `name` | One local branch name, with no force or bulk selection |
+| `--merged-into MERGED_INTO` | Explicit integration ref or commit; only local observation is verified |
+| `--expect-state EXPECTED_STATE` | Require the 64-character expected_state from preview |
+| `--confirm` | Confirm an operation that can discard or recover state |
+| `--dry-run` | Validate and preview without performing the mutation |
+| `--json` | Emit a versioned JSON record |
+
+```bash
+git-fence branch delete topic --merged-into main --dry-run --json
 ```
 
 ### `git fence branch switch`
@@ -665,17 +788,19 @@ git fence lock break --dry-run
 Verify and reconcile a durable transaction journal after interruption. Recovery validates repository, index, HEAD, and prepared state before mutation.
 
 ```text
-git fence lock recover [-h] [--confirm] [--dry-run] [--json]
+git fence lock recover [-h] [--action {finish,rollback}] [--expect-state EXPECTED_STATE] [--confirm] [--dry-run] [--json]
 ```
 
 | Argument or option | Meaning |
 | --- | --- |
+| `--action ACTION` | Explicit finish or rollback for a restore journal |
+| `--expect-state EXPECTED_STATE` | Require the matching restore recovery preview token |
 | `--confirm` | Confirm an operation that can discard or recover state |
 | `--dry-run` | Validate and preview without performing the mutation |
 | `--json` | Emit a versioned JSON record |
 
 ```bash
-git fence lock recover --dry-run --json
+git fence lock recover --action rollback --dry-run --json
 ```
 
 ## Exit codes
