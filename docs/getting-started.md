@@ -9,6 +9,28 @@ uv tool install git+https://github.com/NickCrew/Git-Fence.git
 git-fence --version
 ```
 
+## Native Windows
+
+Install Git and uv in PowerShell. Reopen the terminal to refresh PATH, then
+install Git Fence from GitHub.
+
+```powershell
+winget install --id Git.Git -e --source winget
+winget install --id astral-sh.uv -e
+uv tool install git+https://github.com/NickCrew/Git-Fence.git
+git-fence --version
+```
+
+From a repository, preview a commit for the named files before applying it.
+
+```powershell
+git-fence commit "docs: update usage" README.md --dry-run --json
+```
+
+Inspect the preview and pass its `prepared_tree` as `--expect-tree` when
+committing the same files. See [Preview, pin, and execute](../README.md#preview-pin-and-execute)
+for the complete flow.
+
 ## Install from a clone
 
 ```bash
